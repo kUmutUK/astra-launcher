@@ -2,6 +2,15 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.6.3-dev
+
+- Make home and app-drawer grids responsive to available screen width.
+- Respect the Android system 12/24-hour clock preference with a locale-aware time pattern; scale the time label for the wider 12-hour form.
+- Debounce package-change bursts and cache unchanged app icon bitmaps across refreshes.
+- Invalidate cached icons for changed packages and prune entries for apps that are no longer launchable.
+- Normalize Unicode text before case- and diacritic-insensitive Turkish app search.
+- Increment Android versionCode to 11.
+
 ## 0.6.2-dev
 
 - Render app icons on the loader thread instead of during composition.

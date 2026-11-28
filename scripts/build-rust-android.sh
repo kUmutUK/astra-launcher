@@ -10,15 +10,8 @@ ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT_DIR="$1"
 API_LEVEL="29"
 
-NDK_ROOT="\${ANDROID_NDK_HOME:-\${ANDROID_NDK_ROOT:-}}"
-if [[ -z "$NDK_ROOT" && -n "\${ANDROID_HOME:-}" && -d "$ANDROID_HOME/ndk" ]]; then
-    NDK_ROOT="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-fi
-
-if [[ -z "$NDK_ROOT" || ! -d "$NDK_ROOT" ]]; then
-    echo "Android NDK not found. Set ANDROID_NDK_HOME or install the pinned NDK through sdkmanager." >&2
-    exit 1
-fi
+NDK_ROOT=""
+HOST_TAG=""
 
 case "$(uname -s)-$(uname -m)" in
     Linux-x86_64) HOST_TAG="linux-x86_64" ;;
@@ -28,6 +21,38 @@ case "$(uname -s)-$(uname -m)" in
         ;;
 esac
 
+resolve_ndk() {
+    local candidate="$1"
+    [[ -n "$candidate" ]] || return 1
+    [[ -x "$candidate/toolchains/llvm/prebuilt/$HOST_TAG/bin/llvm-ar" ]] || return 1
+    NDK_ROOT="$candidate"
+    return 0
+}
+
+# Prefer explicit NDK variables, but do not trust an exported path without
+# verifying its LLVM toolchain. SDK Manager can install a side-by-side NDK at
+# a versioned path even when a runner exports a stale ANDROID_NDK_HOME value.
+resolve_ndk "${ANDROID_NDK_HOME:-}" ||
+    resolve_ndk "${ANDROID_NDK_ROOT:-}" ||
+    resolve_ndk "${ANDROID_HOME:-}/ndk/28.2.13676358" ||
+    resolve_ndk "${ANDROID_SDK_ROOT:-}/ndk/28.2.13676358"
+
+if [[ -z "$NDK_ROOT" ]]; then
+    for sdk_root in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}"; do
+        [[ -d "$sdk_root/ndk" ]] || continue
+        while IFS= read -r linker; do
+            candidate="${linker%/toolchains/llvm/prebuilt/$HOST_TAG/bin/llvm-ar}"
+            if resolve_ndk "$candidate"; then
+                break 2
+            fi
+        done < <(find "$sdk_root/ndk" -type f -path "*/toolchains/llvm/prebuilt/$HOST_TAG/bin/llvm-ar" -print 2>/dev/null)
+    done
+fi
+
+if [[ -z "$NDK_ROOT" ]]; then
+    echo "Android NDK LLVM toolchain not found. ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-<unset>} ANDROID_HOME=${ANDROID_HOME:-<unset>}" >&2
+    exit 1
+fi
 TOOLCHAIN="$NDK_ROOT/toolchains/llvm/prebuilt/$HOST_TAG/bin"
 if [[ ! -x "$TOOLCHAIN/llvm-ar" ]]; then
     echo "Android NDK LLVM toolchain is incomplete: $TOOLCHAIN" >&2

@@ -2,6 +2,14 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.17.0-dev
+
+- Match the supplied Realme Roll reference more closely with a directional, one-edge cylindrical projection driven by swipe progress.
+- Render the home app grid as one continuous surface: icons and widgets bend and compress together instead of being split into independent halves.
+- Keep the favorites dock and page controls outside the rolling grid so they remain stable during the transition.
+- Remove the extra edge-hinged page rotation from the AGSL path; retain a simpler 3D fallback on Android versions without RuntimeShader.
+- Increment Android versionCode to 24.
+
 ## 0.16.0-dev
 
 - Restore the prominent edge-pivoted 72° 3D page Roll while retaining the cylindrical page-surface shader on Android 13+.

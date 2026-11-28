@@ -88,17 +88,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.SolidColor
@@ -140,27 +137,53 @@ private val CardHeight = 168.dp
 private const val LARGE_FOLDER_COLUMNS = 3
 
 /**
- * Realme's Roll preset is a cylindrical page wrap: the page is curved across
- * its horizontal width, not split into separate icon pieces.
+ * Projects the home grid onto a vertical cylinder as it rolls toward the
+ * leading edge. The dock stays outside this layer and therefore remains still.
+ *
+ * Negative pager offsets roll the right edge away; positive offsets roll the
+ * left edge away. Every icon/widget is sampled as part of the same surface.
  */
 private const val CYLINDER_ROLL_SHADER = """
     uniform shader content;
     uniform float2 resolution;
-    uniform float curvature;
+    uniform float progress;
+    uniform float direction;
 
     half4 main(float2 fragCoord) {
-        if (curvature < 0.001) {
+        float width = max(resolution.x, 1.0);
+        float height = max(resolution.y, 1.0);
+        float amount = clamp(progress, 0.0, 1.0);
+        if (amount < 0.001) {
             return content.eval(fragCoord);
         }
 
-        float width = max(resolution.x, 1.0);
-        float normalizedX = clamp((2.0 * fragCoord.x / width) - 1.0, -1.0, 1.0);
-        float maxAngle = curvature * 1.16;
-        float edgeSin = sin(maxAngle);
-        float theta = asin(clamp(normalizedX * edgeSin, -0.999, 0.999));
-        float sourceX = width * 0.5 + (width / (2.0 * maxAngle)) * theta;
-        half4 sampleColor = content.eval(float2(clamp(sourceX, 0.0, width), fragCoord.y));
-        float sideLight = 0.82 + 0.18 * cos(theta);
+        float normalizedX = clamp(fragCoord.x / width, 0.0, 1.0);
+        float activeSide = direction < 0.0 ? normalizedX : 1.0 - normalizedX;
+
+        // A page column is placed on a circular arc. The inverse sine maps the
+        // projected cylinder back to the source texture without slicing icons.
+        float maxAngle = amount * 1.28;
+        float theta = asin(clamp(activeSide * sin(maxAngle), 0.0, 0.999));
+        float arcPosition = theta / max(maxAngle, 0.001);
+        float sourceX = direction < 0.0
+            ? arcPosition * width
+            : (1.0 - arcPosition) * width;
+
+        // The receding side moves farther from the camera and narrows slightly.
+        float depth = 1.0 - cos(theta);
+        float perspective = 1.0 / (1.0 + depth * 0.24);
+        float centerY = height * 0.5;
+        float sourceY = centerY + (fragCoord.y - centerY) / perspective;
+        if (sourceY < 0.0 || sourceY > height) {
+            return half4(0.0, 0.0, 0.0, 0.0);
+        }
+
+        half4 sampleColor = content.eval(
+            float2(clamp(sourceX, 0.0, width), sourceY)
+        );
+        float edgeShade = 1.0 - 0.20 * pow(activeSide, 1.7) * amount;
+        float rimLight = 0.12 * exp(-pow((1.0 - activeSide) * 48.0, 2.0)) * amount;
+        float sideLight = clamp(edgeShade + rimLight, 0.62, 1.04);
         return half4(sampleColor.rgb * sideLight, sampleColor.a);
     }
 """
@@ -183,10 +206,12 @@ private fun createCylinderRollEffect(): CylinderRollEffect {
 private fun RuntimeShader.configureCylinderRoll(
     width: Float,
     height: Float,
-    curvature: Float,
+    progress: Float,
+    direction: Float,
 ) {
     setFloatUniform("resolution", width, height)
-    setFloatUniform("curvature", curvature)
+    setFloatUniform("progress", progress)
+    setFloatUniform("direction", direction)
 }
 
 /** Pre-normalized fields keep per-keystroke search work small. */
@@ -586,30 +611,35 @@ fun AstraHomeScreen(
                                 .graphicsLayer {
                                     val offset = pageOffset.value.coerceIn(-1f, 1f)
                                     val distance = offset.absoluteValue
-                                    cameraDistance = 24f * density
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && cylinderRoll != null) {
                                         cylinderRoll.shader.configureCylinderRoll(
                                             width = size.width,
                                             height = size.height,
-                                            curvature = distance,
+                                            progress = distance,
+                                            direction = if (offset < 0f) -1f else 1f,
                                         )
                                         renderEffect = cylinderRoll.renderEffect
+                                        // AGSL performs the cylindrical projection itself.
+                                        // Do not add a flat, edge-hinged door rotation.
+                                        rotationY = 0f
+                                        scaleX = 1f
+                                        scaleY = 1f
+                                        alpha = 1f
                                     } else {
-                                        // Keep the same page-turn motion on Android versions
-                                        // that do not support AGSL RuntimeShader.
+                                        // Older Android versions use a conventional perspective
+                                        // page turn; Android 13+ uses the cylindrical curl.
                                         renderEffect = null
+                                        cameraDistance = 24f * density
+                                        rotationY = offset * 58f
+                                        transformOrigin = TransformOrigin(
+                                            pivotFractionX = if (offset >= 0f) 1f else 0f,
+                                            pivotFractionY = 0.5f,
+                                        )
+                                        val pageScale = 1f - distance * 0.025f
+                                        scaleX = pageScale
+                                        scaleY = pageScale
+                                        alpha = 1f - distance * 0.05f
                                     }
-                                    // The strong 3D edge-pivoted turn is the primary Roll motion;
-                                    // the shader adds a cylindrical surface to the rotating page.
-                                    rotationY = offset * 72f
-                                    transformOrigin = TransformOrigin(
-                                        pivotFractionX = if (offset >= 0f) 1f else 0f,
-                                        pivotFractionY = 0.5f,
-                                    )
-                                    val pageScale = 1f - distance * 0.035f
-                                    scaleX = pageScale
-                                    scaleY = pageScale
-                                    alpha = 1f - distance * 0.08f
                                 },
                             contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -667,7 +697,6 @@ fun AstraHomeScreen(
                                 AppTile(
                                     app = app,
                                     modifier = Modifier.animateItem(),
-                                    pageOffset = pageOffset,
                                     isPinned = app.componentName in pinnedComponents,
                                     showPinAction = launcherMode == LauncherMode.DRAWER,
                                     isFavorite = app.componentName in favoriteComponents,
@@ -1232,7 +1261,6 @@ private fun SearchField(
 private fun AppTile(
     app: LauncherApp,
     modifier: Modifier = Modifier,
-    pageOffset: State<Float>? = null,
     isPinned: Boolean,
     showPinAction: Boolean,
     isFavorite: Boolean,
@@ -1259,21 +1287,13 @@ private fun AppTile(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(contentAlignment = Alignment.TopEnd) {
-            if (pageOffset == null) {
-                Image(
-                    bitmap = app.icon,
-                    contentDescription = app.label,
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(IconShape),
-                )
-            } else {
-                RollingSplitIcon(
-                    app = app,
-                    pageOffset = pageOffset,
-                    modifier = Modifier.size(56.dp),
-                )
-            }
+            Image(
+                bitmap = app.icon,
+                contentDescription = app.label,
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(IconShape),
+            )
             if (isFavorite) {
                 Surface(
                     modifier = Modifier.size(16.dp),
@@ -1333,87 +1353,6 @@ private fun AppTile(
     }
 }
 
-
-/**
- * Draws one launcher icon as top and bottom clipped copies. During a page turn
- * the halves fold away from the horizontal center seam, then meet at rest.
- * The pager offset is read inside graphics layers to keep frame updates cheap.
- */
-@Composable
-private fun RollingSplitIcon(
-    app: LauncherApp,
-    pageOffset: State<Float>,
-    modifier: Modifier = Modifier,
-) {
-    val iconSize = 56.dp
-
-    Box(
-        modifier = modifier
-            .size(iconSize)
-            .clip(IconShape),
-    ) {
-        Image(
-            bitmap = app.icon,
-            contentDescription = null,
-            modifier = Modifier
-                .size(iconSize)
-                .graphicsLayer {
-                    val offset = pageOffset.value.coerceIn(-1f, 1f)
-                    val splitDistance = offset.absoluteValue
-                    translationY = -splitDistance * 4.dp.toPx()
-                    rotationX = -offset * 16f
-                    transformOrigin = TransformOrigin(0.5f, 0.5f)
-                    cameraDistance = 18f * density
-                    alpha = 1f - splitDistance * 0.04f
-                }
-                .drawWithContent {
-                    clipRect(
-                        left = 0f,
-                        top = 0f,
-                        right = size.width,
-                        bottom = size.height * 0.5f,
-                    ) {
-                        this@drawWithContent.drawContent()
-                    }
-                },
-        )
-        Image(
-            bitmap = app.icon,
-            contentDescription = null,
-            modifier = Modifier
-                .size(iconSize)
-                .graphicsLayer {
-                    val offset = pageOffset.value.coerceIn(-1f, 1f)
-                    val splitDistance = offset.absoluteValue
-                    translationY = splitDistance * 4.dp.toPx()
-                    rotationX = offset * 16f
-                    transformOrigin = TransformOrigin(0.5f, 0.5f)
-                    cameraDistance = 18f * density
-                    alpha = 1f - splitDistance * 0.04f
-                }
-                .drawWithContent {
-                    clipRect(
-                        left = 0f,
-                        top = size.height * 0.5f,
-                        right = size.width,
-                        bottom = size.height,
-                    ) {
-                        this@drawWithContent.drawContent()
-                    }
-                },
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .fillMaxWidth(0.84f)
-                .height(1.dp)
-                .graphicsLayer {
-                    alpha = (pageOffset.value.absoluteValue * 0.62f).coerceIn(0f, 0.62f)
-                }
-                .background(AstraText.copy(alpha = 0.72f)),
-        )
-    }
-}
 
 @Composable
 private fun LargeFolderRow(

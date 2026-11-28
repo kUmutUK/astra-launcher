@@ -2,11 +2,11 @@
 
 ## Current source snapshot
 
-- Version: 0.18.4-dev (versionCode 34)
+- Version: 0.18.5-dev (versionCode 35)
 - Target device: HONOR 200
 - Target platform: MagicOS / Android 16 (API 36)
 - Minimum supported API: 29
-- Architecture: separate system HOME activity, temporary first-run launcher alias, selectable persistent Standard and Drawer modes, searchable adaptive app grid, icon-origin Android ActivityOptions Clip Reveal launches and stationary HOME return without launcher-owned re-entry motion, native 72° edge-pivoted page Roll, retained per-surface graphics layers with draw-phase left/right clipping and folding for app tiles and widget/folder surfaces, stable favorites dock and vertically locked widget page, forty-eight pinned shortcut slots in Drawer mode, two persistent named 3×3 large folders and an independent five-item reorderable favorites dock
+- Architecture: separate system HOME activity, temporary first-run launcher alias, selectable persistent Standard and Drawer modes, searchable adaptive app grid, process-retained app/bitmap snapshot and package callbacks with no full app rescan on normal HOME return, icon-origin Android ActivityOptions Clip Reveal launches and stationary HOME return without launcher-owned re-entry motion, native 72° edge-pivoted page Roll, retained per-surface graphics layers with draw-phase left/right clipping and folding for app tiles and widget/folder surfaces, stable favorites dock and vertically locked widget page, forty-eight pinned shortcut slots in Drawer mode, two persistent named 3×3 large folders and an independent five-item reorderable favorites dock
 - Source-integrity checks for this revision: pending CI
 - Android Lint for this revision: pending CI
 - JVM unit tests for this revision: pending CI
@@ -20,7 +20,7 @@ The owner reported a successful 0.2.0-dev build. The 0.1.0-dev APK was owner-rep
 
 The previous 0.3.1-dev source record explicitly marked its exact APK build and HONOR 200 dock/card checks as pending.
 
-## Required checks for 0.18.4-dev
+## Required checks for 0.18.5-dev
 
 1. Run python3 scripts/test-project-integrity.py.
 2. Run :app:lintDebug and :app:testDebugUnitTest, including HomePagesTest, PinnedAppsTest, FavoritesTest, AppSearchTest (including composed/decomposed Unicode), LargeFoldersTest, ShortcutCleanupTest and LauncherModeTest.
@@ -34,7 +34,8 @@ The previous 0.3.1-dev source record explicitly marked its exact APK build and H
 10. From desktop pages 1, 2 and 3+, launch an app and return with Back; verify HOME restores the exact page instead of jumping to the clock/widget page. Repeat with Recents and verify no page reset.
 11. Verify icon-origin Clip Reveal on desktop, app drawer, folders and favorites dock; verify search launch uses the fade fallback. On HONOR 200, record whether MagicOS honors the Android ActivityOptions animation. Confirm source geometry is correct with status bar, navigation mode and landscape; repeat fast taps.
 12. Confirm the HOME surface has no launcher-owned fade, scale or vertical translation after returning from an app; the selected desktop page must remain unchanged. Record the system/OEM-controlled app-close transition separately; a true synchronized icon-to-window morph requires remote app-transition control that may not be granted to a third-party launcher.
-13. Record exact source SHA, APK SHA-256, full MagicOS build string, Android API, date, tested steps and pass/fail results. Do not infer device compatibility from compileSdk, CI or a previous APK.
+13. Return from an app repeatedly while the HOME Activity remains alive: confirm no full LauncherApps scan, no icon flash/reload, and immediate rendering of the retained app snapshot. Recreate the HOME Activity within the same process and confirm icons, favorites, pinned shortcuts and folders appear without an empty/loading frame. Install, update and remove a test app while Astra is in the background, then confirm the long-lived LauncherApps callback refreshes affected icon-cache entries and updates the app list.
+14. Record exact source SHA, APK SHA-256, full MagicOS build string, Android API, date, tested steps and pass/fail results. Do not infer device compatibility from compileSdk, CI or a previous APK.
 
 Verify that a simulated LauncherApps enumeration failure leaves the last known app list, favorites, pinned shortcuts and folder contents untouched; a later successful scan must still prune genuinely unavailable launcher components. Confirm that icon-cache invalidation does not hold the cache monitor during drawable rasterization and that repeated search keystrokes use the precomputed normalized label/package fields.
 

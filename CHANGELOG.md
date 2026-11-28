@@ -1,10 +1,11 @@
-## 0.18.4-dev
+## 0.18.5-dev
 
-- Replace icon-origin scale-up with Android's Clip Reveal transition from the tapped app icon.
-- Remove the artificial HOME re-entry fade/scale/vertical movement; returning HOME keeps the desktop stationary.
-- Preserve the active desktop page when returning from another app.
-- Keep the search launch fade fallback when no icon origin exists.
-- Increment Android versionCode to 34.
+- Keep the last complete app list and rasterized icon bitmaps in process memory across HOME Activity recreation.
+- Stop rescanning every installed app whenever the user returns from another app; perform the initial scan only when no snapshot exists.
+- Keep LauncherApps package callbacks registered for the HOME Activity lifetime so installs, removals and updates still refresh the list while Astra is in the background.
+- Publish a new app snapshot only when its app models or cached icons actually change, avoiding unnecessary Compose page/grid reconstruction.
+- Restore favorites, pinned shortcuts and folder contents immediately from the retained app snapshot.
+- Increment Android versionCode to 35.
 
 ## 0.18.3-dev
 

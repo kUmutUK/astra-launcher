@@ -1,7 +1,14 @@
 # Astra Launcher
 
-**Current source snapshot: 0.18.4-dev**  
+**Current source snapshot: 0.18.5-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
+
+## 0.18.5-dev — Retained icons and no rescan on return
+
+- Keep the current app snapshot and rasterized icons in process memory if Android recreates the HOME Activity.
+- Do not reload the entire app list on every return from another app.
+- Listen for package changes while Astra is in the background and refresh only when the installed-app set or icon data changes.
+- Restore favorites, pinned shortcuts and folder contents immediately from the retained snapshot.
 
 ## 0.18.4-dev — Icon launch reveal and stationary HOME
 

@@ -49,7 +49,7 @@ private fun View.resolveLaunchBounds(boundsInWindow: Rect): ResolvedLaunchBounds
 }
 
 class MainActivity : ComponentActivity() {
-    private val apps = mutableStateOf<List<LauncherApp>>(emptyList())
+    private val apps = mutableStateOf(retainedApps)
     private val favorites = mutableStateOf<List<LauncherApp>>(emptyList())
     private val pinnedApps = mutableStateOf<List<LauncherApp>>(emptyList())
     private val folderApps = mutableStateOf<List<LauncherApp>>(emptyList())
@@ -127,14 +127,25 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightNavigationBars = false
         }
 
-        launcherApps = getSystemService(LauncherApps::class.java)
-        repository = LauncherRepository(launcherApps, packageName)
+        // Use the application context so the process-retained repository cannot leak this Activity.
+        launcherApps = applicationContext.getSystemService(LauncherApps::class.java)
+        repository = retainedRepository ?: LauncherRepository(launcherApps, packageName).also {
+            retainedRepository = it
+        }
         favoritesStore = FavoritesStore(this)
         pinnedAppsStore = PinnedAppsStore(this)
         largeFolderStore = LargeFolderStore(this)
         launcherModeStore = LauncherModeStore(this)
         folderNames.value = largeFolderStore.loadNames()
         launcherMode.value = launcherModeStore.load()
+        // A recreated HOME Activity can immediately display the last complete
+        // app snapshot and restore its persisted groupings without a blank grid.
+        if (apps.value.isNotEmpty()) restoreAppSelections(apps.value)
+
+        if (!callbackRegistered) {
+            launcherApps.registerCallback(packageCallback, mainHandler)
+            callbackRegistered = true
+        }
 
         setContent {
             AstraTheme {
@@ -173,19 +184,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        if (!callbackRegistered) {
-            launcherApps.registerCallback(packageCallback, mainHandler)
-            callbackRegistered = true
-        }
-    }
-
     override fun onResume() {
         super.onResume()
         if (isHomeRoleHeld()) disableSetupEntry()
         startJankTracking()
-        refreshApps()
+        // Package callbacks keep the snapshot current while HOME is stopped.
+        // Do not rescan every installed app on each return from another app.
+        if (apps.value.isEmpty()) refreshApps()
     }
 
     override fun onPause() {
@@ -193,18 +198,14 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
-    override fun onStop() {
-        if (callbackRegistered) {
-            launcherApps.unregisterCallback(packageCallback)
-            callbackRegistered = false
-        }
-        super.onStop()
-    }
-
     override fun onDestroy() {
         jankStats?.isTrackingEnabled = false
         jankStats = null
         mainHandler.removeCallbacks(refreshRunnable)
+        if (callbackRegistered) {
+            launcherApps.unregisterCallback(packageCallback)
+            callbackRegistered = false
+        }
         loader.shutdownNow()
         super.onDestroy()
     }
@@ -305,19 +306,28 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
                     // Read on the main thread so a concurrent toggle cannot be overwritten.
-                    val availableComponents = result
-                        .mapTo(HashSet()) { it.componentKey }
-                    val isLaunchableComponent: (String) -> Boolean = availableComponents::contains
-                    val favoriteKeys = favoritesStore.prune(isLaunchableComponent)
-                    val pinnedKeys = pinnedAppsStore.prune(isLaunchableComponent)
-                    val folderKeys = largeFolderStore.prune(isLaunchableComponent)
+                    // Keep the exact last-known app/bitmap objects when nothing
+                    // changed. Re-publishing an equivalent scan needlessly rebuilds
+                    // Compose's derived home pages and can flash icons on resume.
+                    if (apps.value == result) return@runOnUiThread
+                    retainedApps = result
                     apps.value = result
-                    folderApps.value = resolveFolderApps(result, folderKeys)
-                    favorites.value = resolveFavoriteApps(result, favoriteKeys)
-                    pinnedApps.value = resolvePinnedApps(result, pinnedKeys)
+                    restoreAppSelections(result)
                 }
             }
         }
+    }
+
+    private fun restoreAppSelections(availableApps: List<LauncherApp>) {
+        val availableComponents = availableApps
+            .mapTo(HashSet()) { it.componentKey }
+        val isLaunchableComponent: (String) -> Boolean = availableComponents::contains
+        val favoriteKeys = favoritesStore.prune(isLaunchableComponent)
+        val pinnedKeys = pinnedAppsStore.prune(isLaunchableComponent)
+        val folderKeys = largeFolderStore.prune(isLaunchableComponent)
+        folderApps.value = resolveFolderApps(availableApps, folderKeys)
+        favorites.value = resolveFavoriteApps(availableApps, favoriteKeys)
+        pinnedApps.value = resolvePinnedApps(availableApps, pinnedKeys)
     }
 
     private fun toggleFavorite(app: LauncherApp) {
@@ -409,6 +419,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        // Retain app models and rasterized ImageBitmaps through HOME Activity
+        // recreation. The repository receives applicationContext-backed services.
+        @Volatile
+        private var retainedRepository: LauncherRepository? = null
+
+        @Volatile
+        private var retainedApps: List<LauncherApp> = emptyList()
+
         const val TAG = "AstraLauncher"
         const val JANK_TAG = "AstraJank"
         const val APP_REFRESH_DEBOUNCE_MS = 180L

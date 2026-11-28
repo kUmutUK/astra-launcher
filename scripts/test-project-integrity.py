@@ -89,7 +89,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.18.4-dev":
+if source_version != "0.18.5-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -210,7 +210,7 @@ for required in (
 if "homeReturnSerial" in main_activity or "awaitingHomeReturnAnimation" in main_activity:
     fail("HOME must not run a launcher-owned re-entry animation")
 
-if "versionCode = 34" not in app_build or 'versionName = "0.18.4-dev"' not in app_build:
+if "versionCode = 35" not in app_build or 'versionName = "0.18.5-dev"' not in app_build:
     fail("reference-matched vertical split Roll must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -345,6 +345,19 @@ if "displayedTime.length > 5" not in home_screen:
     fail("the wider 12-hour clock label must use a compact font size")
 if "invalidatePackage" not in repository or "iconCache" not in repository:
     fail("launcher repository must cache icons and invalidate changed packages")
+if "private val apps = mutableStateOf(retainedApps)" not in main_activity:
+    fail("HOME must restore its process-retained app snapshot immediately")
+if "retainedRepository" not in main_activity or "retainedApps = result" not in main_activity:
+    fail("app models and rasterized icons must survive HOME Activity recreation")
+if "if (apps.value.isEmpty()) refreshApps()" not in main_activity:
+    fail("normal HOME returns must not trigger a full app scan")
+resume_block = main_activity.split("override fun onResume()", 1)[1].split("override fun onPause()", 1)[0]
+if resume_block.count("refreshApps()") != 1:
+    fail("onResume may only scan when no retained app snapshot exists")
+if "registerCallback(packageCallback, mainHandler)" not in main_activity or "unregisterCallback(packageCallback)" not in main_activity:
+    fail("package-change callbacks must stay registered for the HOME Activity lifetime")
+if "if (apps.value == result) return@runOnUiThread" not in main_activity:
+    fail("unchanged app scans must not republish the app snapshot")
 if "val rendered = activityInfo.getIcon(0).asLauncherBitmap()" not in repository or "iconCache.getOrPut(key)" not in repository:
     fail("icon rendering must happen outside the cache monitor")
 if "postDelayed(refreshRunnable" not in main_activity or "removeCallbacks(refreshRunnable)" not in main_activity:

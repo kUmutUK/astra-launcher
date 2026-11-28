@@ -64,9 +64,17 @@ class LauncherRepository(
     private fun cachedIcon(
         activityInfo: LauncherActivityInfo,
         key: IconKey,
-    ): ImageBitmap = synchronized(iconCache) {
-        iconCache[key] ?: activityInfo.getIcon(0).asLauncherBitmap().also { bitmap ->
-            iconCache[key] = bitmap
+    ): ImageBitmap {
+        // Never hold the cache monitor while asking PackageManager for a drawable
+        // or rasterizing it. Package-change callbacks invalidate from the main
+        // thread, so expensive rendering under this lock could stall touch input.
+        synchronized(iconCache) {
+            iconCache[key]?.let { return it }
+        }
+
+        val rendered = activityInfo.getIcon(0).asLauncherBitmap()
+        return synchronized(iconCache) {
+            iconCache.getOrPut(key) { rendered }
         }
     }
 }

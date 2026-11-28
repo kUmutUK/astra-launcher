@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -111,6 +112,7 @@ class MainActivity : ComponentActivity() {
                     onToggleFavorite = ::toggleFavorite,
                     onTogglePinned = ::togglePinned,
                     onToggleFolder = ::toggleFolder,
+                    onMoveFavorite = ::moveFavorite,
                     onRenameFolder = ::renameFolder,
                     onLauncherModeChange = ::setLauncherMode,
                 )
@@ -227,7 +229,16 @@ class MainActivity : ComponentActivity() {
     private fun loadApps() {
         if (!::repository.isInitialized || loader.isShutdown) return
         loader.execute {
-            val result = runCatching(repository::loadLaunchableApps).getOrElse { emptyList() }
+            val scan = runCatching(repository::loadLaunchableApps)
+            val scanError = scan.exceptionOrNull()
+            if (scanError != null) {
+                // A transient PackageManager/LauncherApps failure is not an empty
+                // app list. Keep the last known state and, importantly, do not prune
+                // persisted favorites, shortcuts or folder entries.
+                Log.w(TAG, "App scan failed; keeping the last known launcher state", scanError)
+                return@execute
+            }
+            val result = scan.getOrThrow()
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
                     // Read on the main thread so a concurrent toggle cannot be overwritten.
@@ -255,6 +266,11 @@ class MainActivity : ComponentActivity() {
             else -> "${app.label} dock'tan kaldırıldı"
         }
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun moveFavorite(app: LauncherApp, offset: Int) {
+        val keys = favoritesStore.move(app.componentName.flattenToString(), offset)
+        favorites.value = resolveFavoriteApps(apps.value, keys)
     }
 
     private fun togglePinned(app: LauncherApp) {
@@ -308,6 +324,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val TAG = "AstraLauncher"
         const val APP_REFRESH_DEBOUNCE_MS = 180L
     }
 }

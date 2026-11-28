@@ -1,9 +1,18 @@
 # Astra Launcher
 
-**Current source snapshot: 0.8.1-dev**  
+**Current source snapshot: 0.9.0-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
 Astra is a native Android HOME-role launcher with two selectable layouts. Standard mode is the default and places all launchable apps directly on the desktop across swipeable pages; apps grouped into large folders are represented inside their folder rather than duplicated as loose tiles. Drawer mode keeps a shortcut desktop and opens the full app list with an upward swipe. Both modes retain the clock/date cards, folders and favorites dock, and the selected mode is saved across restarts. Astra does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
+
+## 0.9.0-dev — Smoothness and dock control
+
+- Keep the last known app list and saved shortcuts when Android temporarily fails to enumerate launchable activities; a failed scan no longer prunes user data.
+- Move favorites one position left or right from the dock item's long-press menu.
+- Pre-normalize app labels and package names when the app list changes, reducing repeated Unicode work while typing.
+- Rasterize uncached icons outside the cache lock so package callbacks cannot block the UI on icon rendering.
+- Require a deliberate upward swipe before opening the drawer, avoiding accidental opens from small finger movement.
+- Increment Android versionCode to 16.
 
 ## 0.8.1-dev — Standard and drawer modes
 
@@ -51,7 +60,7 @@ Astra is a native Android HOME-role launcher with two selectable layouts. Standa
 - A dedicated Android HOME activity. A temporary first-run entry requests the HOME role; after approval, its app-drawer shortcut disables itself so Astra is reached through the system Home action instead of being opened like a regular app.
 - Back closes the app drawer first and is consumed at the root desktop; the HOME activity stays out of the ordinary Recents list.
 
-Custom large-folder names are implemented. Real Android AppWidget hosting, drag-to-reorder and wallpaper-derived color extraction remain future milestones.
+Custom large-folder names and dock item reordering are implemented. Free-form desktop drag-and-drop placement, real Android AppWidget hosting and wallpaper-derived color extraction remain future milestones.
 
 ## Toolchain
 

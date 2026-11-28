@@ -24,7 +24,7 @@ The information cards show only local values (date and installed-app count). No 
 
 ## Deliberate scope boundaries
 
-This release does not yet provide resizable service widgets, Android AppWidget hosting, editable large folders, multiple home pages, drag-and-drop placement, icon packs, notification badges or wallpaper-color extraction. These require distinct public Android APIs and their own interaction, permission and device validation. They are not simulated with non-functional UI.
+Astra supports named large folders, swipeable desktop pages and one-slot favorites-dock reordering from the dock item's long-press menu. It does not yet provide resizable service widgets, Android AppWidget hosting, free-form desktop drag-and-drop placement, icon packs, notification badges or wallpaper-color extraction. These require distinct public Android APIs and their own interaction, permission and device validation; they are not simulated with non-functional UI.
 
 Astra does not replace firmware, require root, remove the stock HONOR launcher or claim access to private HarmonyOS services. The system HOME role must be selected by the user through Android's role prompt.
 

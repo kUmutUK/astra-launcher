@@ -60,6 +60,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +74,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
@@ -103,6 +105,13 @@ private val CardShape = RoundedCornerShape(26.dp)
 private val CardHeight = 168.dp
 private const val LARGE_FOLDER_COLUMNS = 3
 
+/** Pre-normalized fields keep per-keystroke search work small. */
+private data class SearchableApp(
+    val app: LauncherApp,
+    val normalizedLabel: String,
+    val normalizedPackageName: String,
+)
+
 /** Keeps white labels readable on bright wallpapers. */
 private val OnWallpaperShadow = TextStyle(
     shadow = Shadow(color = Color(0x80000000), offset = Offset(0f, 1f), blurRadius = 6f),
@@ -121,6 +130,7 @@ fun AstraHomeScreen(
     onToggleFavorite: (LauncherApp) -> Unit,
     onTogglePinned: (LauncherApp) -> Unit,
     onToggleFolder: (LauncherApp) -> Unit,
+    onMoveFavorite: (LauncherApp, Int) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
     onLauncherModeChange: (LauncherMode) -> Unit,
 ) {
@@ -193,8 +203,25 @@ fun AstraHomeScreen(
         }
     }
 
-    val visibleApps = remember(apps, query) {
-        apps.filter { matchesAppQuery(it.label, it.packageName, query) }
+    val searchableApps = remember(apps) {
+        apps.map { app ->
+            SearchableApp(
+                app = app,
+                normalizedLabel = foldForSearch(app.label),
+                normalizedPackageName = foldForSearch(app.packageName),
+            )
+        }
+    }
+    val visibleApps = remember(searchableApps, query) {
+        val normalizedQuery = foldForSearch(query.trim())
+        searchableApps.asSequence()
+            .filter { entry ->
+                normalizedQuery.isEmpty() ||
+                    entry.normalizedLabel.contains(normalizedQuery) ||
+                    entry.normalizedPackageName.contains(normalizedQuery)
+            }
+            .map { it.app }
+            .toList()
     }
     val dateLabel = remember(now.toLocalDate()) {
         now.format(DateTimeFormatter.ofPattern("d MMMM", TurkishLocale))
@@ -467,6 +494,7 @@ fun AstraHomeScreen(
                     favorites = favorites,
                     onLaunchApp = onLaunchApp,
                     onToggleFavorite = onToggleFavorite,
+                    onMoveFavorite = onMoveFavorite,
                     onOpenDrawer = { isDrawerOpen = true },
                     modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
                 )
@@ -582,6 +610,9 @@ private fun AppDrawerHandle(
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    val latestOnOpenDrawer by rememberUpdatedState(onOpenDrawer)
+    val swipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+
     // Search pill: tap it to type right away, swipe it upwards to browse apps.
     Row(
         modifier = modifier
@@ -593,13 +624,31 @@ private fun AppDrawerHandle(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .pointerInput(onOpenDrawer) {
-                    detectVerticalDragGestures { change, dragAmount ->
-                        if (dragAmount < -2f) {
-                            change.consume()
-                            onOpenDrawer()
-                        }
-                    }
+                .pointerInput(swipeThresholdPx) {
+                    var totalDrag = 0f
+                    var drawerRequested = false
+                    detectVerticalDragGestures(
+                        onDragStart = {
+                            totalDrag = 0f
+                            drawerRequested = false
+                        },
+                        onDragEnd = {
+                            totalDrag = 0f
+                            drawerRequested = false
+                        },
+                        onDragCancel = {
+                            totalDrag = 0f
+                            drawerRequested = false
+                        },
+                        onVerticalDrag = { change, dragAmount ->
+                            totalDrag += dragAmount
+                            if (!drawerRequested && totalDrag <= -swipeThresholdPx) {
+                                drawerRequested = true
+                                change.consume()
+                                latestOnOpenDrawer()
+                            }
+                        },
+                    )
                 }
                 .padding(vertical = 4.dp),
             contentAlignment = Alignment.Center,
@@ -1215,6 +1264,7 @@ private fun FavoriteDock(
     favorites: List<LauncherApp>,
     onLaunchApp: (LauncherApp) -> Unit,
     onToggleFavorite: (LauncherApp) -> Unit,
+    onMoveFavorite: (LauncherApp, Int) -> Unit,
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1236,10 +1286,13 @@ private fun FavoriteDock(
                 val app = favorites.getOrNull(index)
                 FavoriteDockItem(
                     app = app,
+                    index = index,
+                    favoriteCount = favorites.size,
                     modifier = Modifier.weight(1f),
                     onClick = {
                         if (app == null) onOpenDrawer() else onLaunchApp(app)
                     },
+                    onMove = { offset -> app?.let { onMoveFavorite(it, offset) } },
                     onRemove = { app?.let(onToggleFavorite) },
                 )
             }
@@ -1250,8 +1303,11 @@ private fun FavoriteDock(
 @Composable
 private fun FavoriteDockItem(
     app: LauncherApp?,
+    index: Int,
+    favoriteCount: Int,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    onMove: (Int) -> Unit,
     onRemove: () -> Unit,
 ) {
     var menuExpanded by remember(app?.componentName) { mutableStateOf(false) }
@@ -1298,6 +1354,24 @@ private fun FavoriteDockItem(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
         ) {
+            if (index > 0) {
+                DropdownMenuItem(
+                    text = { Text("Sola taşı") },
+                    onClick = {
+                        menuExpanded = false
+                        onMove(-1)
+                    },
+                )
+            }
+            if (index < favoriteCount - 1) {
+                DropdownMenuItem(
+                    text = { Text("Sağa taşı") },
+                    onClick = {
+                        menuExpanded = false
+                        onMove(1)
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text("Dock'tan kaldır") },
                 onClick = {

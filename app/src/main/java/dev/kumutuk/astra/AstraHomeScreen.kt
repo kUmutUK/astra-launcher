@@ -1263,8 +1263,8 @@ private fun AppTile(
 
 
 /**
- * Draws one launcher icon as two clipped copies. During a page turn the halves
- * fold away from the center seam, then meet again when the pager settles.
+ * Draws one launcher icon as top and bottom clipped copies. During a page turn
+ * the halves fold away from the horizontal center seam, then meet at rest.
  * The pager offset is read inside graphics layers to keep frame updates cheap.
  */
 @Composable
@@ -1288,8 +1288,8 @@ private fun RollingSplitIcon(
                 .graphicsLayer {
                     val offset = pageOffset.value.coerceIn(-1f, 1f)
                     val splitDistance = offset.absoluteValue
-                    translationX = -splitDistance * 4.dp.toPx()
-                    rotationY = -offset * 16f
+                    translationY = -splitDistance * 4.dp.toPx()
+                    rotationX = -offset * 16f
                     transformOrigin = TransformOrigin(0.5f, 0.5f)
                     cameraDistance = 18f * density
                     alpha = 1f - splitDistance * 0.04f
@@ -1298,8 +1298,8 @@ private fun RollingSplitIcon(
                     clipRect(
                         left = 0f,
                         top = 0f,
-                        right = size.width * 0.5f,
-                        bottom = size.height,
+                        right = size.width,
+                        bottom = size.height * 0.5f,
                     ) {
                         this@drawWithContent.drawContent()
                     }
@@ -1313,16 +1313,16 @@ private fun RollingSplitIcon(
                 .graphicsLayer {
                     val offset = pageOffset.value.coerceIn(-1f, 1f)
                     val splitDistance = offset.absoluteValue
-                    translationX = splitDistance * 4.dp.toPx()
-                    rotationY = offset * 16f
+                    translationY = splitDistance * 4.dp.toPx()
+                    rotationX = offset * 16f
                     transformOrigin = TransformOrigin(0.5f, 0.5f)
                     cameraDistance = 18f * density
                     alpha = 1f - splitDistance * 0.04f
                 }
                 .drawWithContent {
                     clipRect(
-                        left = size.width * 0.5f,
-                        top = 0f,
+                        left = 0f,
+                        top = size.height * 0.5f,
                         right = size.width,
                         bottom = size.height,
                     ) {
@@ -1333,8 +1333,8 @@ private fun RollingSplitIcon(
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .width(1.dp)
-                .fillMaxHeight(0.84f)
+                .fillMaxWidth(0.84f)
+                .height(1.dp)
                 .graphicsLayer {
                     alpha = (pageOffset.value.absoluteValue * 0.62f).coerceIn(0f, 0.62f)
                 }

@@ -80,8 +80,14 @@ root_build = (ROOT / "build.gradle.kts").read_text(encoding="utf-8")
 app_build = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 if "implementation(libs.androidx.compose.animation)" not in app_build:
     fail("the launcher must depend explicitly on Compose Animation")
+if 'metrics-performance = "1.0.0"' not in catalog:
+    fail("JankStats version must remain explicitly pinned")
+if 'androidx-metrics-performance = { module = "androidx.metrics:metrics-performance", version.ref = "metrics-performance" }' not in catalog:
+    fail("JankStats must be declared in the version catalog")
+if "implementation(libs.androidx.metrics.performance)" not in app_build:
+    fail("the app must include JankStats frame diagnostics")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.17.4-dev":
+if source_version != "0.17.5-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -134,6 +140,8 @@ if not greeting_test.exists():
     fail("time-of-day greeting unit tests are missing")
 
 home_screen = (ROOT / "app/src/main/java/dev/kumutuk/astra/AstraHomeScreen.kt").read_text(encoding="utf-8")
+if "PerformanceMetricsState.getHolderForHierarchy(view)" not in home_screen or "snapshotFlow {" not in home_screen or '"home_roll"' not in home_screen:
+    fail("frame diagnostics must distinguish home Roll and drawer interactions without per-frame recomposition")
 for required in (
     "HomeHeroCard(",
     "QuickInfoCard(",
@@ -163,6 +171,11 @@ if "listOfNotNull(background, foreground)" in icon_rendering:
     fail("adaptive icon layers must not be stretched manually")
 
 main_activity = (ROOT / "app/src/main/java/dev/kumutuk/astra/MainActivity.kt").read_text(encoding="utf-8")
+for required in ("JankStats.createAndTrack(window, jankFrameListener)", "frameData.isJank", "jankStats?.isTrackingEnabled = false", 'JANK_TAG = "AstraJank"'):
+    if required not in main_activity:
+        fail(f"debug frame diagnostics are missing required behavior: {required}")
+if not (ROOT / "docs/PERFORMANCE.md").exists():
+    fail("performance investigation and Rust decision notes are missing")
 if "RoleManager.ROLE_HOME" not in activity or "createRequestRoleIntent" not in activity:
     fail("the temporary setup entry must request Android's default HOME role")
 if "LauncherSetup" not in activity or "setComponentEnabledSetting" not in activity:
@@ -172,7 +185,7 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 28" not in app_build or 'versionName = "0.17.4-dev"' not in app_build:
+if "versionCode = 29" not in app_build or 'versionName = "0.17.5-dev"' not in app_build:
     fail("reference-matched vertical split Roll must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -351,7 +364,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.17.4-dev" not in validation_doc:
+if "Required checks for 0.17.5-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")

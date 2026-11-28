@@ -25,4 +25,58 @@ class LauncherModeTest {
         assertEquals("standard", LauncherMode.STANDARD.storageValue)
         assertEquals("drawer", LauncherMode.DRAWER.storageValue)
     }
+
+    @Test
+    fun standardModeShowsEveryLaunchableAppWithoutTheOldShortcutLimit() {
+        val allApps = (1..64).map { "app-$it" }
+
+        assertEquals(
+            allApps,
+            selectDesktopAppKeys(
+                mode = LauncherMode.STANDARD,
+                allAppKeys = allApps,
+                pinnedKeys = listOf("app-2"),
+                folderKeys = emptyList(),
+            ),
+        )
+    }
+
+    @Test
+    fun drawerModeShowsOnlyPinnedAppsOnTheDesktop() {
+        assertEquals(
+            listOf("app-b", "app-a"),
+            selectDesktopAppKeys(
+                mode = LauncherMode.DRAWER,
+                allAppKeys = listOf("app-a", "app-b", "app-c"),
+                pinnedKeys = listOf("app-b", "app-a"),
+                folderKeys = emptyList(),
+            ),
+        )
+    }
+
+    @Test
+    fun appsInsideLargeFoldersAreNotDuplicatedAsDesktopTiles() {
+        assertEquals(
+            listOf("app-a", "app-c"),
+            selectDesktopAppKeys(
+                mode = LauncherMode.STANDARD,
+                allAppKeys = listOf("app-a", "app-b", "app-c"),
+                pinnedKeys = emptyList(),
+                folderKeys = listOf("app-b"),
+            ),
+        )
+    }
+
+    @Test
+    fun desktopSelectionDropsBlankAndDuplicateKeys() {
+        assertEquals(
+            listOf("app-a", "app-b"),
+            selectDesktopAppKeys(
+                mode = LauncherMode.STANDARD,
+                allAppKeys = listOf("app-a", "", "app-a", "app-b"),
+                pinnedKeys = emptyList(),
+                folderKeys = emptyList(),
+            ),
+        )
+    }
 }

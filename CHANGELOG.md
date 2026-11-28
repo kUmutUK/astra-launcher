@@ -2,6 +2,13 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.8.1-dev
+
+- Correct Standard mode so every launchable app is shown on the desktop across as many pages as needed; apps grouped in large folders are represented by their folder instead of duplicate tiles.
+- Make Drawer mode a conventional shortcut desktop with a swipe-up app drawer; both modes always return HOME to the desktop.
+- Keep app pinning available only in Drawer mode and add regression tests for both desktop projections, large-folder de-duplication and more than 48 Standard-mode apps.
+- Increment Android versionCode to 15.
+
 ## 0.8.0-dev
 
 - Add selectable Standard and Drawer launch modes; Standard is the default and the selected mode persists across restarts.

@@ -10,3 +10,29 @@ enum class LauncherMode(val storageValue: String) {
             values().firstOrNull { it.storageValue == rawValue } ?: STANDARD
     }
 }
+
+/**
+ * Chooses desktop entries for the selected layout.
+ *
+ * Standard puts every launchable app on the desktop. Apps explicitly placed
+ * in a large folder are represented by that folder instead of a duplicate tile.
+ * Drawer keeps only user-pinned desktop shortcuts; the full app list remains
+ * available from the swipe-up drawer.
+ */
+internal fun selectDesktopAppKeys(
+    mode: LauncherMode,
+    allAppKeys: List<String>,
+    pinnedKeys: List<String>,
+    folderKeys: List<String>,
+): List<String> {
+    val source = when (mode) {
+        LauncherMode.STANDARD -> allAppKeys
+        LauncherMode.DRAWER -> pinnedKeys
+    }
+    val keysInFolders = folderKeys.filter(String::isNotBlank).toHashSet()
+    return source.asSequence()
+        .filter(String::isNotBlank)
+        .distinct()
+        .filterNot(keysInFolders::contains)
+        .toList()
+}

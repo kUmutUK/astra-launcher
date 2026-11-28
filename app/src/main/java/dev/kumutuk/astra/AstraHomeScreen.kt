@@ -126,8 +126,10 @@ fun AstraHomeScreen(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    // Both modes enter on the desktop. Drawer mode exposes all apps only
+    // after the user opens the swipe-up drawer.
     var isDrawerOpen by remember(launcherMode) {
-        mutableStateOf(launcherMode == LauncherMode.DRAWER)
+        mutableStateOf(false)
     }
     var query by remember { mutableStateOf("") }
     var focusSearch by remember { mutableStateOf(false) }
@@ -142,7 +144,19 @@ fun AstraHomeScreen(
         }
     }
 
-    val homePages = remember(pinnedApps) { pinnedApps.chunked(HOME_PAGE_CAPACITY) }
+    val desktopAppKeys = remember(apps, pinnedApps, folderApps, launcherMode) {
+        selectDesktopAppKeys(
+            mode = launcherMode,
+            allAppKeys = apps.map { it.componentName.flattenToString() },
+            pinnedKeys = pinnedApps.map { it.componentName.flattenToString() },
+            folderKeys = folderApps.map { it.componentName.flattenToString() },
+        )
+    }
+    val desktopApps = remember(apps, desktopAppKeys) {
+        val appsByKey = apps.associateBy { it.componentName.flattenToString() }
+        desktopAppKeys.mapNotNull(appsByKey::get)
+    }
+    val homePages = remember(desktopApps) { desktopApps.chunked(HOME_PAGE_CAPACITY) }
     val homePageCount = homePages.size
     val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
 
@@ -150,7 +164,7 @@ fun AstraHomeScreen(
     // Restore the surface selected in the persistent launcher mode.
     LaunchedEffect(homeLaunchSerial) {
         if (homeLaunchSerial > 0) {
-            isDrawerOpen = launcherMode == LauncherMode.DRAWER
+            isDrawerOpen = false
             query = ""
             keyboardController?.hide()
             focusManager.clearFocus()
@@ -158,8 +172,8 @@ fun AstraHomeScreen(
         }
     }
 
-    // Keep the root Home activity alive. In Standard mode Back closes the
-    // temporary drawer; in Drawer mode the app list remains the HOME surface.
+    // Keep the root HOME activity alive. Back clears search, closes the
+    // temporary app drawer, or remains on the desktop.
     BackHandler(enabled = true) {
         when {
             query.isNotEmpty() -> {
@@ -167,7 +181,7 @@ fun AstraHomeScreen(
                 keyboardController?.hide()
                 focusManager.clearFocus()
             }
-            isDrawerOpen && launcherMode == LauncherMode.STANDARD -> {
+            isDrawerOpen -> {
                 isDrawerOpen = false
                 keyboardController?.hide()
                 focusManager.clearFocus()
@@ -262,7 +276,6 @@ fun AstraHomeScreen(
             if (isDrawerOpen) {
                 AppDrawerHeader(
                     appCount = visibleApps.size,
-                    primaryDrawer = launcherMode == LauncherMode.DRAWER,
                     onBack = {
                         isDrawerOpen = false
                         query = ""
@@ -276,7 +289,7 @@ fun AstraHomeScreen(
                     onSearch = {
                         val first = visibleApps.firstOrNull()
                         if (query.isNotBlank() && first != null) {
-                            isDrawerOpen = launcherMode == LauncherMode.DRAWER
+                            isDrawerOpen = false
                             query = ""
                             keyboardController?.hide()
                             focusManager.clearFocus()
@@ -337,10 +350,11 @@ fun AstraHomeScreen(
                             AppTile(
                                 app = app,
                                 isPinned = pinnedApps.any { it.componentName == app.componentName },
+                                showPinAction = launcherMode == LauncherMode.DRAWER,
                                 isFavorite = favorites.any { it.componentName == app.componentName },
                                 isInFolder = folderApps.any { it.componentName == app.componentName },
                                 onClick = {
-                                    isDrawerOpen = launcherMode == LauncherMode.DRAWER
+                                    isDrawerOpen = false
                                     query = ""
                                     keyboardController?.hide()
                                     focusManager.clearFocus()
@@ -418,7 +432,8 @@ fun AstraHomeScreen(
                         ) { app ->
                             AppTile(
                                 app = app,
-                                isPinned = true,
+                                isPinned = launcherMode == LauncherMode.DRAWER,
+                                showPinAction = launcherMode == LauncherMode.DRAWER,
                                 isFavorite = favorites.any { it.componentName == app.componentName },
                                 isInFolder = folderApps.any { it.componentName == app.componentName },
                                 onClick = { onLaunchApp(app) },
@@ -488,13 +503,13 @@ private fun LauncherModeDialog(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 LauncherModeOption(
                     title = "Standart",
-                    description = "Masaüstü, saat/tarih kartları ve favori dock'u kullan",
+                    description = "Tüm uygulamalar masaüstünde; klasörler ve favori dock",
                     selected = selectedMode == LauncherMode.STANDARD,
                     onClick = { onSelect(LauncherMode.STANDARD) },
                 )
                 LauncherModeOption(
                     title = "Çekmece",
-                    description = "Ana ekran açıldığında tüm uygulamaları göster",
+                    description = "Masaüstünde sabitlediklerin; yukarı kaydırınca tüm uygulamalar",
                     selected = selectedMode == LauncherMode.DRAWER,
                     onClick = { onSelect(LauncherMode.DRAWER) },
                 )
@@ -799,7 +814,6 @@ private fun EmptyHomeShortcuts(
 @Composable
 private fun AppDrawerHeader(
     appCount: Int,
-    primaryDrawer: Boolean,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -809,16 +823,12 @@ private fun AppDrawerHeader(
             .padding(top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (primaryDrawer) {
-            Box(modifier = Modifier.size(42.dp))
-        } else {
-            IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
-                Icon(
-                    imageVector = Icons.Default.ArrowBack,
-                    contentDescription = "Ana ekrana dön",
-                    tint = AstraText,
-                )
-            }
+        IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
+            Icon(
+                imageVector = Icons.Default.ArrowBack,
+                contentDescription = "Ana ekrana dön",
+                tint = AstraText,
+            )
         }
         Column(
             modifier = Modifier
@@ -826,7 +836,7 @@ private fun AppDrawerHeader(
                 .padding(start = 5.dp),
         ) {
             Text(
-                text = if (primaryDrawer) "Uygulama çekmecesi" else "Uygulamalar",
+                text = "Uygulama çekmecesi",
                 color = AstraText,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -928,6 +938,7 @@ private fun SearchField(
 private fun AppTile(
     app: LauncherApp,
     isPinned: Boolean,
+    showPinAction: Boolean,
     isFavorite: Boolean,
     isInFolder: Boolean,
     onClick: () -> Unit,
@@ -988,13 +999,15 @@ private fun AppTile(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
         ) {
-            DropdownMenuItem(
-                text = { Text(if (isPinned) "Ana ekrandan kaldır" else "Ana ekrana sabitle") },
-                onClick = {
-                    menuExpanded = false
-                    onTogglePinned()
-                },
-            )
+            if (showPinAction) {
+                DropdownMenuItem(
+                    text = { Text(if (isPinned) "Ana ekrandan kaldır" else "Ana ekrana sabitle") },
+                    onClick = {
+                        menuExpanded = false
+                        onTogglePinned()
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(if (isFavorite) "Dock'tan kaldır" else "Favori dock'a ekle") },
                 onClick = {

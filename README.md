@@ -1,13 +1,13 @@
 # Astra Launcher
 
-**Current source snapshot: 0.8.0-dev**  
+**Current source snapshot: 0.8.1-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
-Astra is a native Android HOME-role launcher with two selectable surfaces: Standard mode opens a personal desktop with a separate app drawer and favorites dock; Drawer mode opens the full app list directly. Standard is the default. The selected mode is saved across restarts. Astra does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
+Astra is a native Android HOME-role launcher with two selectable layouts. Standard mode is the default and places all launchable apps directly on the desktop across swipeable pages; apps grouped into large folders are represented inside their folder rather than duplicated as loose tiles. Drawer mode keeps a shortcut desktop and opens the full app list with an upward swipe. Both modes retain the clock/date cards, folders and favorites dock, and the selected mode is saved across restarts. Astra does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
 
-## 0.8.0-dev — Standard and drawer modes
+## 0.8.1-dev — Standard and drawer modes
 
-- Add selectable Standard and Drawer launch modes. Standard stays the default; Drawer opens the full app list directly and the preference persists across restarts.
+- Correct Standard mode to show all launchable apps on the desktop; Drawer mode uses pinned desktop shortcuts plus a swipe-up app drawer.
 - Give each large folder a persistent custom name; names are trimmed, whitespace-normalized and safely limited by Unicode code point.
 - Remove stale favorites, home shortcuts and folder entries when their exact launcher activity is no longer available, even if its package remains installed.
 
@@ -45,9 +45,9 @@ Astra is a native Android HOME-role launcher with two selectable surfaces: Stand
 
 - A dedicated home screen with a live clock, Turkish date and restrained information cards.
 - A separate searchable app drawer containing launchable Android apps.
-- Up to forty-eight ordered home shortcuts across horizontally swipeable pages (sixteen positions per page), stored in app-private preferences.
+- In Drawer mode, up to forty-eight ordered desktop shortcuts across horizontally swipeable pages (sixteen positions per page), stored in app-private preferences.
 - A five-slot favorites dock, persisted independently from home shortcuts.
-- Long-press app actions to pin/unpin a home shortcut or add/remove a dock favorite. Swipe horizontally between home pages and swipe up from the bottom handle to open the app drawer.
+- In Drawer mode, long-press apps to pin/unpin desktop shortcuts; in both modes, long-press to add/remove a dock favorite or large-folder entry. Swipe horizontally between pages and swipe up from the bottom handle to open the app drawer.
 - A dedicated Android HOME activity. A temporary first-run entry requests the HOME role; after approval, its app-drawer shortcut disables itself so Astra is reached through the system Home action instead of being opened like a regular app.
 - Back closes the app drawer first and is consumed at the root desktop; the HOME activity stays out of the ordinary Recents list.
 
@@ -59,4 +59,4 @@ AGP 9.5.1 · Gradle 9.9.2 · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.
 
 ## Validation
 
-The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.8.0-dev revision requires CI execution and a fresh HONOR 200 smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.
+The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.8.1-dev revision requires CI execution and a fresh HONOR 200 smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.

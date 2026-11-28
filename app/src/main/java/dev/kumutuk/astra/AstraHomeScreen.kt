@@ -190,7 +190,7 @@ private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
         }
 
         // The gap and inner-edge shade make the split visible without shadows
-        // or an additional offscreen RenderEffect layer.
+        // Keep the split as two direct clipped draws to avoid nested GPU effect layers.
         val seamAlpha = 0.24f * amount
         val leftSeamX = center * panelScale
         val rightSeamX = size.width - center * panelScale

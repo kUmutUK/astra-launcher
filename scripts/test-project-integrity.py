@@ -234,6 +234,16 @@ for required in (
     "configureCylinderRoll(",
     "setFloatUniform(\"progress\", progress)",
     "setFloatUniform(\"direction\", direction)",
+    "VERTICAL_SPLIT_ROLL_SHADER",
+    "uniform float progress;",
+    "createVerticalSplitRollEffect()",
+    "rememberVerticalSplitRollModifier(pageOffset)",
+    "configureVerticalSplitRoll(",
+    "private fun HomeHeroCard(",
+    "private fun QuickInfoCard(",
+    "private fun LargeFolderRow(",
+    "private fun LargeFolder(",
+    "private fun AppTile(",
     "direction = if (offset > 0f) -1f else 1f,",
     "Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && cylinderRoll != null",
     "float activeSide = direction < 0.0 ? normalizedX : 1.0 - normalizedX;",
@@ -247,7 +257,7 @@ for required in (
     if required not in home_screen:
         fail(f"fluid motion or indexed launcher state is missing: {required}")
 if "RollingSplitIcon(" in home_screen or "drawWithContent" in home_screen:
-    fail("Realme Roll must bend the home grid as one surface, not split individual icons")
+    fail("Realme Roll must use vertical left/right surface splitting, not the old horizontal top/bottom icon experiment")
 if "rotationY = offset * 72f" in home_screen:
     fail("the cylindrical Roll shader must not be combined with an edge-hinged page turn")
 if "shadowElevation = distance" in home_screen:
@@ -365,4 +375,4 @@ mode_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherMode.kt").read
 if "LauncherMode.STANDARD -> allAppKeys" not in mode_logic or "LauncherMode.DRAWER -> pinnedKeys" not in mode_logic:
     fail("desktop mode projection must map Standard to all apps and Drawer to pinned shortcuts")
 
-print("OK: HOME role lifecycle, resilient refresh, fixed non-scrolling widget page, directional cylindrical Roll shader, intact grid icons, stable dock, press feedback, folders and tests.")
+print("OK: HOME role lifecycle, directional cylindrical Roll, vertical left/right splitting on home icons, widget cards and folders, stable dock, press feedback and tests.")

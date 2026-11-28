@@ -42,7 +42,7 @@ The mobile palette is intentionally bundled in the app for this increment; it do
 - Horizontal desktop pages settle with a no-bounce spring; one adjacent page stays composed to make the next grid ready.
 - The clock/date widget page is vertically locked and reserves fewer loose app slots (12 without folders, 4 with folders); remaining apps continue on standard 16-item pages.
 - The Roll transition projects the home grid onto a vertical cylinder whose active edge follows swipe direction; an AGSL shader performs one-sided cylindrical mapping, perspective narrowing and edge lighting on Android 13+.
-- Icons, labels and service cards remain one continuous surface while the grid rolls; no individual icon is sliced or separately rotated. The favorites dock, page indicator and drawer handle stay outside the rolling grid.
+- Every home app tile, both information-widget cards and each large-folder preview split along a vertical center seam into left/right panels that rotate apart in sync with the cylindrical page roll. The favorites dock, page indicator, drawer handle and app drawer remain outside this per-item split effect.
 - A small drag-linked counter-parallax and scale runs on the page graphics layer, keeping the gesture responsive without re-laying out every tile.
 - Press feedback is a restrained 0.96–0.985 scale spring without bounce; scale updates are isolated to a graphics layer.
 - App-grid items use stable keys and placement animations, so filtering and list changes do not make unrelated icons jump abruptly.

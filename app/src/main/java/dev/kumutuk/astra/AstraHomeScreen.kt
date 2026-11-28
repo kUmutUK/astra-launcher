@@ -88,6 +88,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -135,6 +136,107 @@ private val IconShape = RoundedCornerShape(percent = 28)
 private val CardShape = RoundedCornerShape(26.dp)
 private val CardHeight = 168.dp
 private const val LARGE_FOLDER_COLUMNS = 3
+
+/**
+ * Splits a home-screen surface along a vertical seam. Left and right panels
+ * rotate away from each other around a top-to-bottom center axis.
+ */
+private const val VERTICAL_SPLIT_ROLL_SHADER = """
+    uniform shader content;
+    uniform float2 resolution;
+    uniform float progress;
+    uniform float direction;
+
+    half4 main(float2 fragCoord) {
+        float width = max(resolution.x, 1.0);
+        float amount = clamp(progress, 0.0, 1.0);
+        if (amount < 0.001) {
+            return content.eval(fragCoord);
+        }
+
+        float center = width * 0.5;
+        float halfWidth = width * 0.5;
+        float angle = amount * 0.95;
+        float projected = max(cos(angle), 0.2);
+        float gap = width * 0.045 * amount;
+        float leftOuter = center - halfWidth * projected;
+        float leftInner = center - gap * 0.5;
+        float rightInner = center + gap * 0.5;
+        float rightOuter = center + halfWidth * projected;
+        float sourceX;
+        float light;
+
+        if (fragCoord.x >= leftOuter && fragCoord.x <= leftInner) {
+            sourceX = center + (fragCoord.x - leftInner) / projected;
+            light = direction > 0.0 ? 0.91 : 0.83;
+        } else if (fragCoord.x >= rightInner && fragCoord.x <= rightOuter) {
+            sourceX = center + (fragCoord.x - rightInner) / projected;
+            light = direction > 0.0 ? 0.83 : 0.91;
+        } else {
+            return half4(0.0, 0.0, 0.0, 0.0);
+        }
+
+        half4 sampleColor = content.eval(float2(clamp(sourceX, 0.0, width), fragCoord.y));
+        float seamGlow = 0.08 * exp(-pow(abs(fragCoord.x - center) / max(width * 0.03, 1.0), 2.0));
+        float panelLight = clamp(light + seamGlow * amount, 0.65, 1.0);
+        return half4(sampleColor.rgb * panelLight, sampleColor.a);
+    }
+"""
+
+private data class VerticalSplitRollEffect(
+    val shader: RuntimeShader,
+    val renderEffect: androidx.compose.ui.graphics.RenderEffect,
+)
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun createVerticalSplitRollEffect(): VerticalSplitRollEffect {
+    val shader = RuntimeShader(VERTICAL_SPLIT_ROLL_SHADER)
+    val effect = PlatformRenderEffect
+        .createRuntimeShaderEffect(shader, "content")
+        .asComposeRenderEffect()
+    return VerticalSplitRollEffect(shader, effect)
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun RuntimeShader.configureVerticalSplitRoll(
+    width: Float,
+    height: Float,
+    progress: Float,
+    direction: Float,
+) {
+    setFloatUniform("resolution", width, height)
+    setFloatUniform("progress", progress)
+    setFloatUniform("direction", direction)
+}
+
+/**
+ * Per-surface split effect. Pager state is read inside graphicsLayer so only
+ * the affected render layer is invalidated during the finger-tracked motion.
+ */
+@Composable
+private fun rememberVerticalSplitRollModifier(
+    pageOffset: State<Float>?,
+): Modifier {
+    if (pageOffset == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        return Modifier
+    }
+    val split = remember(pageOffset) { createVerticalSplitRollEffect() }
+    return Modifier.graphicsLayer {
+        val offset = pageOffset.value.coerceIn(-1f, 1f)
+        val progress = offset.absoluteValue
+        if (progress < 0.001f) {
+            renderEffect = null
+        } else {
+            split.shader.configureVerticalSplitRoll(
+                width = size.width,
+                height = size.height,
+                progress = progress,
+                direction = if (offset > 0f) -1f else 1f,
+            )
+            renderEffect = split.renderEffect
+        }
+    }
+}
 
 /**
  * Projects the home grid onto a vertical cylinder as it rolls toward the
@@ -661,12 +763,14 @@ fun AstraHomeScreen(
                                             date = dateLabel,
                                             greeting = greetingForHour(now.hour),
                                             modifier = Modifier.weight(1f),
+                                            pageOffset = pageOffset,
                                         )
                                         QuickInfoCard(
                                             modifier = Modifier.weight(1f),
                                             label = weekdayLabel,
                                             value = now.dayOfMonth.toString(),
                                             detail = monthLabel,
+                                            pageOffset = pageOffset,
                                         )
                                     }
                                 }
@@ -679,6 +783,7 @@ fun AstraHomeScreen(
                                         onLaunchApp = onLaunchApp,
                                         onRemove = onToggleFolder,
                                         onRenameFolder = onRenameFolder,
+                                        pageOffset = pageOffset,
                                     )
                                 }
                             }
@@ -697,6 +802,7 @@ fun AstraHomeScreen(
                                 AppTile(
                                     app = app,
                                     modifier = Modifier.animateItem(),
+                                    pageOffset = pageOffset,
                                     isPinned = app.componentName in pinnedComponents,
                                     showPinAction = launcherMode == LauncherMode.DRAWER,
                                     isFavorite = app.componentName in favoriteComponents,
@@ -949,9 +1055,12 @@ private fun HomeHeroCard(
     date: String,
     greeting: String,
     modifier: Modifier = Modifier,
+    pageOffset: State<Float>? = null,
 ) {
+    val rollSplit = rememberVerticalSplitRollModifier(pageOffset)
     Box(
         modifier = modifier
+            .then(rollSplit)
             .height(CardHeight)
             .clip(CardShape)
             .background(
@@ -1038,9 +1147,12 @@ private fun QuickInfoCard(
     label: String,
     value: String,
     detail: String,
+    pageOffset: State<Float>? = null,
 ) {
+    val rollSplit = rememberVerticalSplitRollModifier(pageOffset)
     Box(
         modifier = modifier
+            .then(rollSplit)
             .height(CardHeight)
             .clip(CardShape)
             .background(
@@ -1261,6 +1373,7 @@ private fun SearchField(
 private fun AppTile(
     app: LauncherApp,
     modifier: Modifier = Modifier,
+    pageOffset: State<Float>? = null,
     isPinned: Boolean,
     showPinAction: Boolean,
     isFavorite: Boolean,
@@ -1272,9 +1385,11 @@ private fun AppTile(
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
+    val rollSplit = rememberVerticalSplitRollModifier(pageOffset)
 
     Column(
         modifier = modifier
+            .then(rollSplit)
             .fillMaxWidth()
             .pressScale(interactionSource)
             .clip(RoundedCornerShape(18.dp))
@@ -1361,6 +1476,7 @@ private fun LargeFolderRow(
     onLaunchApp: (LauncherApp) -> Unit,
     onRemove: (LauncherApp) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
+    pageOffset: State<Float>? = null,
 ) {
     Row(
         modifier = Modifier
@@ -1383,6 +1499,7 @@ private fun LargeFolderRow(
                     onRemove = onRemove,
                     onRenameFolder = onRenameFolder,
                     modifier = Modifier.weight(1f),
+                    pageOffset = pageOffset,
                 )
             }
         }
@@ -1398,11 +1515,16 @@ private fun LargeFolder(
     onRemove: (LauncherApp) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
     modifier: Modifier = Modifier,
+    pageOffset: State<Float>? = null,
 ) {
     var renameDialogOpen by remember(folderIndex) { mutableStateOf(false) }
     var editedName by remember(folderIndex, folderName) { mutableStateOf(folderName) }
+    val rollSplit = rememberVerticalSplitRollModifier(pageOffset)
 
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = modifier.then(rollSplit),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

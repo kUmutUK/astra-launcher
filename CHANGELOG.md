@@ -2,6 +2,13 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.7.1-dev
+
+- Add persistent, editable names for both large folders with whitespace normalization and safe Unicode code-point limits.
+- Prune favorites, home shortcuts and folder entries by exact launchable activity component instead of package-installed state.
+- Add regression coverage for stale launcher activities and folder-name behavior.
+- Increment Android versionCode to 13.
+
 ## 0.7.0-dev
 
 - Add up to two large folders (3 x 3, direct launch) on the first home page, managed from the app long-press menu.

@@ -1,9 +1,26 @@
 # Astra Launcher
 
-**Current source snapshot: 0.6.2-dev**  
+**Current source snapshot: 0.6.3-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
 Astra is a native Android HOME-role launcher. It is designed as a daily home screen rather than an app-list screen: a personal desktop, a separate app drawer, and a persistent favorites dock. It does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
+
+## 0.6.3-dev — Responsive and refresh refinement
+
+- Adapt home and app-drawer grids to available width instead of assuming a fixed four-column layout.
+- Follow Android's preferred 12/24-hour clock setting and use a locale-aware time pattern.
+- Debounce bursts of package-change callbacks so rapid installs/updates do not queue repeated full app scans.
+- Cache rasterized app icons by package, activity, user and package update timestamp; invalidate only changed packages and always refresh app labels.
+- Normalize Unicode text before Turkish-insensitive search so composed and decomposed accents match consistently.
+- Increment Android versionCode to 11.
+
+## 0.6.2-dev — Search and interaction refinement
+
+- Render app icons on the loader thread instead of during composition.
+- Search ignores Turkish diacritics; the keyboard search key opens the first result; apps sort in Turkish alphabetical order.
+- Forget shortcuts of uninstalled apps so they no longer occupy dock or home slots.
+- Dock long-press opens a menu instead of removing the app immediately.
+- Align the clock to the minute and use a fixed card height with a bounded row width.
 
 ## 0.6.1-dev — HarmonyOS × NixOS visual refinement
 

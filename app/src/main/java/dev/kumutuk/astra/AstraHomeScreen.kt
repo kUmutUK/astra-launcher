@@ -39,8 +39,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -77,6 +80,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,6 +91,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -523,16 +528,17 @@ fun AstraHomeScreen(
                                     val distance = offset.absoluteValue
                                     // Realme-style Roll: each page turns around its vertical edge with perspective.
                                     rotationY = offset * 72f
-                                    cameraDistance = 10f * density
+                                    // Keep the rotating page transparent; a layer shadow creates
+                                    // the dark rectangular flash seen over the live wallpaper.
+                                    cameraDistance = 24f * density
                                     transformOrigin = TransformOrigin(
                                         pivotFractionX = if (offset >= 0f) 1f else 0f,
                                         pivotFractionY = 0.5f,
                                     )
-                                    shadowElevation = distance * 16.dp.toPx()
-                                    val pageScale = 1f - distance * 0.04f
+                                    val pageScale = 1f - distance * 0.035f
                                     scaleX = pageScale
                                     scaleY = pageScale
-                                    alpha = 1f - distance * 0.12f
+                                    alpha = 1f - distance * 0.08f
                                 },
                             contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -587,24 +593,10 @@ fun AstraHomeScreen(
                                 pageApps,
                                 key = { _, app -> app.componentName.flattenToString() + app.user.hashCode() },
                             ) { index, app ->
-                                val iconSeparation = Modifier.graphicsLayer {
-                                    val offset = pageOffset.value.coerceIn(-1f, 1f)
-                                    val distance = offset.absoluteValue
-                                    // Icons fan out independently, then re-align with their grid positions.
-                                    val horizontalSpread = ((index % 5) - 2) * 3.5f
-                                    val verticalSpread = (((index / 5) % 3) - 1) * 3f
-                                    translationX = offset * horizontalSpread * density
-                                    translationY = offset * verticalSpread * density
-                                    rotationY = offset * if (index % 2 == 0) 8f else -8f
-                                    cameraDistance = 18f * density
-                                    val iconScale = 1f - distance * 0.045f
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                    alpha = 1f - distance * 0.08f
-                                }
                                 AppTile(
                                     app = app,
-                                    modifier = Modifier.animateItem().then(iconSeparation),
+                                    modifier = Modifier.animateItem(),
+                                    pageOffset = pageOffset,
                                     isPinned = app.componentName in pinnedComponents,
                                     showPinAction = launcherMode == LauncherMode.DRAWER,
                                     isFavorite = app.componentName in favoriteComponents,
@@ -1169,6 +1161,7 @@ private fun SearchField(
 private fun AppTile(
     app: LauncherApp,
     modifier: Modifier = Modifier,
+    pageOffset: State<Float>? = null,
     isPinned: Boolean,
     showPinAction: Boolean,
     isFavorite: Boolean,
@@ -1195,13 +1188,21 @@ private fun AppTile(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(contentAlignment = Alignment.TopEnd) {
-            Image(
-                bitmap = app.icon,
-                contentDescription = app.label,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(IconShape),
-            )
+            if (pageOffset == null) {
+                Image(
+                    bitmap = app.icon,
+                    contentDescription = app.label,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(IconShape),
+                )
+            } else {
+                RollingSplitIcon(
+                    app = app,
+                    pageOffset = pageOffset,
+                    modifier = Modifier.size(56.dp),
+                )
+            }
             if (isFavorite) {
                 Surface(
                     modifier = Modifier.size(16.dp),
@@ -1258,6 +1259,86 @@ private fun AppTile(
                 },
             )
         }
+    }
+}
+
+
+/**
+ * Draws one launcher icon as two clipped copies. During a page turn the halves
+ * fold away from the center seam, then meet again when the pager settles.
+ * The pager offset is read inside graphics layers to keep frame updates cheap.
+ */
+@Composable
+private fun RollingSplitIcon(
+    app: LauncherApp,
+    pageOffset: State<Float>,
+    modifier: Modifier = Modifier,
+) {
+    val iconSize = 56.dp
+    val halfIconSize = 28.dp
+
+    Box(
+        modifier = modifier
+            .size(iconSize)
+            .clip(IconShape),
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .width(halfIconSize)
+                .fillMaxHeight()
+                .clipToBounds(),
+        ) {
+            Image(
+                bitmap = app.icon,
+                contentDescription = null,
+                modifier = Modifier
+                    .requiredSize(iconSize)
+                    .graphicsLayer {
+                        val offset = pageOffset.value.coerceIn(-1f, 1f)
+                        val splitDistance = offset.absoluteValue
+                        translationX = -splitDistance * 4.dp.toPx()
+                        rotationY = -offset * 24f
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        cameraDistance = 18f * density
+                        alpha = 1f - splitDistance * 0.04f
+                    },
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .width(halfIconSize)
+                .fillMaxHeight()
+                .clipToBounds(),
+        ) {
+            Image(
+                bitmap = app.icon,
+                contentDescription = null,
+                modifier = Modifier
+                    .offset(x = -halfIconSize)
+                    .requiredSize(iconSize)
+                    .graphicsLayer {
+                        val offset = pageOffset.value.coerceIn(-1f, 1f)
+                        val splitDistance = offset.absoluteValue
+                        translationX = splitDistance * 4.dp.toPx()
+                        rotationY = offset * 24f
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        cameraDistance = 18f * density
+                        alpha = 1f - splitDistance * 0.04f
+                    },
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .width(1.dp)
+                .fillMaxHeight(0.84f)
+                .graphicsLayer {
+                    alpha = (pageOffset.value.absoluteValue * 0.62f).coerceIn(0f, 0.62f)
+                }
+                .background(AstraText.copy(alpha = 0.72f)),
+        )
     }
 }
 

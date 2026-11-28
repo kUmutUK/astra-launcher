@@ -528,7 +528,7 @@ fun AstraHomeScreen(
                                         pivotFractionX = if (offset >= 0f) 1f else 0f,
                                         pivotFractionY = 0.5f,
                                     )
-                                    translationZ = -distance * 34.dp.toPx()
+                                    shadowElevation = distance * 16.dp.toPx()
                                     val pageScale = 1f - distance * 0.04f
                                     scaleX = pageScale
                                     scaleY = pageScale

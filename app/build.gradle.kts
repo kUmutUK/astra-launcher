@@ -11,8 +11,8 @@ android {
         applicationId = "dev.kumutuk.astra"
         minSdk = 29
         targetSdk = 36
-        versionCode = 26
-        versionName = "0.17.2-dev"
+        versionCode = 27
+        versionName = "0.17.3-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

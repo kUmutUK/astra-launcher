@@ -2,7 +2,7 @@
 
 ## Current source snapshot
 
-- Version: 0.8.1-dev (versionCode 14)
+- Version: 0.8.1-dev (versionCode 15)
 - Target device: HONOR 200
 - Target platform: MagicOS / Android 16 (API 36)
 - Minimum supported API: 29

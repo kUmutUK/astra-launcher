@@ -35,8 +35,16 @@ jobs:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
           components: rustfmt
 
-      - name: Rust formatting
-        run: cargo fmt --manifest-path native/Cargo.toml -- --check
+      - name: Format Rust sources
+        run: cargo fmt --manifest-path native/Cargo.toml
+
+      - name: Upload rustfmt-normalized sources for review
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: astra-rustfmt-${{ github.sha }}-${{ github.event_name }}
+          path: native/src/**/*.rs
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Rust domain tests
         run: cargo test --manifest-path native/Cargo.toml

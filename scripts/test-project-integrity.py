@@ -223,8 +223,6 @@ for required in (
     "beyondViewportPageCount = 1",
     "snapPositionalThreshold = 0.4f",
     "userScrollEnabled = page != 0",
-    "HOME_WIDGET_PAGE_CAPACITY = 12",
-    "HOME_WIDGET_FOLDER_PAGE_CAPACITY = 4",
     "splitHomePages(",
     "rotationY = offset * 72f",
     "cameraDistance = 10f * density",
@@ -243,7 +241,14 @@ if "createRequestRoleIntent(RoleManager.ROLE_HOME)" not in activity:
 if "hasCategory(Intent.CATEGORY_HOME)" not in main_activity or "homeLaunchSerial.value += 1" not in main_activity:
     fail("reused system HOME intents must restore the desktop instead of stale app UI")
 pinned_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/PinnedApps.kt").read_text(encoding="utf-8")
-for required in ("MAX_HOME_SHORTCUTS = 48", "HOME_PAGE_CAPACITY = 16", "splitHomeShortcutKeys"):
+for required in (
+    "MAX_HOME_SHORTCUTS = 48",
+    "HOME_PAGE_CAPACITY = 16",
+    "HOME_WIDGET_PAGE_CAPACITY = 12",
+    "HOME_WIDGET_FOLDER_PAGE_CAPACITY = 4",
+    "splitHomeShortcutKeys",
+    "splitHomePages",
+):
     if required not in pinned_logic:
         fail(f"multi-page home layout is missing invariant: {required}")
 if not (ROOT / "app/src/test/java/dev/kumutuk/astra/HomePagesTest.kt").exists():

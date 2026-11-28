@@ -76,10 +76,10 @@ if 'activity-compose = "1.13.0"' not in catalog:
     fail("Activity Compose must use the stable 1.13.0 release")
 if 'androidx-compose-animation = { module = "androidx.compose.animation:animation" }' not in catalog:
     fail("Compose Animation must be declared in the Compose version catalog")
-if "implementation(libs.androidx.compose.animation)" not in app_build:
-    fail("the launcher must depend explicitly on Compose Animation")
 root_build = (ROOT / "build.gradle.kts").read_text(encoding="utf-8")
 app_build = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
+if "implementation(libs.androidx.compose.animation)" not in app_build:
+    fail("the launcher must depend explicitly on Compose Animation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
 if source_version != "0.10.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")

@@ -234,6 +234,7 @@ for required in (
     "configureCylinderRoll(",
     "setFloatUniform(\"progress\", progress)",
     "setFloatUniform(\"direction\", direction)",
+    "direction = if (offset > 0f) -1f else 1f,",
     "Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && cylinderRoll != null",
     "float activeSide = direction < 0.0 ? normalizedX : 1.0 - normalizedX;",
     "float maxAngle = amount * 1.28;",

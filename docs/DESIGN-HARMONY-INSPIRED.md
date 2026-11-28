@@ -6,6 +6,10 @@ Astra remains a standard Android launcher using the public HOME role API. The de
 
 The second visual reference is the owner's NixOS + Hyprland + Serpantinum desktop: graphite surfaces, teal/rose/gold accents, soft layered depth, compact system-style labels and restrained typography. Phone UI remains native Android and adapts to Android's own status/navigation bars and app lifecycle.
 
+## 0.6.0-dev visual direction
+
+This section replaces the NixOS palette described below. The system wallpaper is shown behind the desktop (windowShowWallpaper, no permission needed), icons share one rounded-square mask, the first page carries square clock and calendar cards, and a search pill sits above a translucent dock. No Huawei assets, fonts or code are used.
+
 ## 0.5.0-dev home architecture
 
 - **Home desktop:** live local clock/date, concise local information, manually pinned app shortcuts and a persistent five-slot dock.

@@ -4,7 +4,7 @@ import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -12,10 +12,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.using
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -377,7 +375,7 @@ fun AstraHomeScreen(
                             slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 12 } +
                             scaleOut(tween(160), targetScale = 0.985f)
                     }
-                    (enter togetherWith exit).using(SizeTransform(clip = false))
+                    enter togetherWith exit
                 },
                 label = "home-drawer-transition",
             ) { drawerOpen ->

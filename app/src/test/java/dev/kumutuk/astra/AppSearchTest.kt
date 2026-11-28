@@ -1,5 +1,6 @@
 package dev.kumutuk.astra
 
+import java.text.Normalizer
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,6 +31,16 @@ class AppSearchTest {
     fun dottedAndDotlessIMatchEachOther() {
         assertTrue(matchesAppQuery("İletiler", "com.example.sms", "ile"))
         assertTrue(matchesAppQuery("Instagram", "com.example.photos", "ıns"))
+    }
+
+    @Test
+    fun searchMatchesComposedAndDecomposedUnicode() {
+        val decomposedLabel = Normalizer.normalize("Müzik", Normalizer.Form.NFD)
+        val decomposedQuery = Normalizer.normalize("ÇAĞRI", Normalizer.Form.NFD)
+
+        assertTrue(matchesAppQuery("Müzik", "com.example.player", decomposedLabel))
+        assertTrue(matchesAppQuery(decomposedLabel, "com.example.player", "muzik"))
+        assertTrue(matchesAppQuery("Çağrı", "com.example.dialer", decomposedQuery))
     }
 
     @Test

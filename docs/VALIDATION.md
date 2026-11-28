@@ -2,7 +2,7 @@
 
 ## Current source snapshot
 
-- Version: 0.17.4-dev (versionCode 28)
+- Version: 0.17.5-dev (versionCode 29)
 - Target device: HONOR 200
 - Target platform: MagicOS / Android 16 (API 36)
 - Minimum supported API: 29
@@ -11,6 +11,7 @@
 - Android Lint for this revision: pending CI
 - JVM unit tests for this revision: pending CI
 - Debug APK build and SHA-256 for this revision: pending CI
+- Debug frame diagnostics: JankStats (debug builds only), tagged with `home_roll`, `drawer` and `idle` interaction state
 - HONOR 200 runtime verification: pending
 
 ## Previous evidence (0.3.x)
@@ -19,7 +20,7 @@ The owner reported a successful 0.2.0-dev build. The 0.1.0-dev APK was owner-rep
 
 The previous 0.3.1-dev source record explicitly marked its exact APK build and HONOR 200 dock/card checks as pending.
 
-## Required checks for 0.17.4-dev
+## Required checks for 0.17.5-dev
 
 1. Run python3 scripts/test-project-integrity.py.
 2. Run :app:lintDebug and :app:testDebugUnitTest, including HomePagesTest, PinnedAppsTest, FavoritesTest, AppSearchTest (including composed/decomposed Unicode), LargeFoldersTest, ShortcutCleanupTest and LauncherModeTest.
@@ -37,3 +38,6 @@ Verify that a simulated LauncherApps enumeration failure leaves the last known a
 Also verify large folders: add/remove, 18-app limit, direct launch, custom names (including blank-name reset and long Unicode names), name persistence, app removal when its launcher activity disappears while the package remains installed, small and landscape screens; search pill tap opens the keyboard and swipe-up does not.
 
 The owner reported after installing 0.17.2-dev on HONOR 200 that the transition remained unsmooth and the icon/folder/widget split was still invisible. The 0.17.4-dev follow-up keeps the verified split geometry and places retained Compose graphics layers beneath the split draw modifier on the widget cards and folder surfaces; app tiles already use a graphics layer for press feedback. The two split halves can therefore reuse retained child draw instructions rather than repeatedly traversing the full content tree. CI and HONOR 200 performance validation are pending for this revision.
+
+
+The 0.17.5-dev snapshot does not change the working Roll geometry. It adds debug-only JankStats collection so slow frames are logged with their current interaction state. Use the capture steps in PERFORMANCE.md before selecting a Rust/JNI or GPU-renderer implementation; a native call on every Compose frame is not assumed to improve frame pacing.

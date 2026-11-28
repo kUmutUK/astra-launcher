@@ -74,10 +74,14 @@ if 'compose-bom = "2026.04.01"' not in catalog:
     fail("Compose BOM must remain compatible with compileSdk 36")
 if 'activity-compose = "1.13.0"' not in catalog:
     fail("Activity Compose must use the stable 1.13.0 release")
+if 'androidx-compose-animation = { module = "androidx.compose.animation:animation" }' not in catalog:
+    fail("Compose Animation must be declared in the Compose version catalog")
+if "implementation(libs.androidx.compose.animation)" not in app_build:
+    fail("the launcher must depend explicitly on Compose Animation")
 root_build = (ROOT / "build.gradle.kts").read_text(encoding="utf-8")
 app_build = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.9.0-dev":
+if source_version != "0.10.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -168,8 +172,8 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 16" not in app_build or 'versionName = "0.9.0-dev"' not in app_build:
-    fail("smoothness, resilient refresh and dock reordering changes must increment the app version")
+if "versionCode = 17" not in app_build or 'versionName = "0.10.0-dev"' not in app_build:
+    fail("fluid motion and interaction refinement must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -204,6 +208,20 @@ if "rememberUpdatedState" not in home_screen or "swipeThresholdPx" not in home_s
     fail("app drawer swipe must use a deliberate movement threshold")
 if "SearchableApp(" not in home_screen or "normalizedLabel" not in home_screen:
     fail("app search fields must be pre-normalized when the app list changes")
+for required in (
+    'label = "home-drawer-transition"',
+    'label = "drawer-scrim-progress"',
+    "Modifier.animateItem()",
+    'label = "favorite-dock-slot-$index"',
+    'label = "large-folder-cell-$row-$column"',
+    "favoriteComponents = remember(favorites)",
+    "pinnedComponents = remember(pinnedApps)",
+    "folderComponents = remember(folderApps)",
+    "collectIsPressedAsState()",
+    "return graphicsLayer",
+):
+    if required not in home_screen:
+        fail(f"fluid motion or indexed launcher state is missing: {required}")
 if "BackHandler(enabled = true)" not in home_screen:
     fail("the launcher root must consume Back instead of finishing the Home activity")
 if "createRequestRoleIntent(RoleManager.ROLE_HOME)" not in activity:
@@ -222,7 +240,7 @@ if home_screen.count("GridCells.Adaptive(minSize = 76.dp)") != 2:
     fail("home and app-drawer grids must adapt to the available width")
 if "AndroidDateFormat.is24HourFormat(context)" not in home_screen or "getBestDateTimePattern" not in home_screen:
     fail("the home clock must follow Android's 12/24-hour preference")
-if "time.length > 5" not in home_screen:
+if "displayedTime.length > 5" not in home_screen:
     fail("the wider 12-hour clock label must use a compact font size")
 if "invalidatePackage" not in repository or "iconCache" not in repository:
     fail("launcher repository must cache icons and invalidate changed packages")
@@ -288,9 +306,9 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.9.0-dev" not in validation_doc:
+if "Required checks for 0.10.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
-if "Required checks for 0.8.1-dev" in validation_doc:
+if "Required checks for 0.9.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")
 
 readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -310,4 +328,4 @@ mode_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherMode.kt").read
 if "LauncherMode.STANDARD -> allAppKeys" not in mode_logic or "LauncherMode.DRAWER -> pinnedKeys" not in mode_logic:
     fail("desktop mode projection must map Standard to all apps and Drawer to pinned shortcuts")
 
-print("OK: HOME role lifecycle, resilient app refresh, non-blocking icon cache, pre-indexed Turkish search, Standard/Drawer projections, persistent reorderable favorites dock, large folders and tests.")
+print("OK: HOME role lifecycle, resilient refresh, non-blocking icon cache, pre-indexed search, fluid motion, keyed grid placement, press feedback, Standard/Drawer projections, dock, folders and tests.")

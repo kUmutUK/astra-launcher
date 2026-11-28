@@ -2,6 +2,13 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.13.0-dev
+
+- Remove the rotating page's dark drop shadow so the live wallpaper remains visible behind the page turn.
+- Split each home-screen app icon into two clipped halves that fold away from the center seam during Roll motion and rejoin at rest.
+- Keep per-frame split transforms inside graphics layers to avoid rebuilding the full app grid while swiping.
+- Increment Android versionCode to 20.
+
 ## 0.12.0-dev
 
 - Lock vertical scrolling on the clock/date widget page and use a smaller first-page app capacity so its contents fit without hiding overflow behind a scroll gesture.

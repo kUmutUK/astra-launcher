@@ -36,6 +36,14 @@ Astra does not replace firmware, require root, remove the stock HONOR launcher o
 
 The mobile palette is intentionally bundled in the app for this increment; it does not try to read NixOS settings from the phone or require wallpaper permissions.
 
+## Motion language
+
+- Desktop/drawer changes use short fade, slide and scale transitions with a separately blended wallpaper scrim.
+- Press feedback is a restrained 0.96–0.985 scale spring without bounce; scale updates are isolated to a graphics layer.
+- App-grid items use stable keys and placement animations, so filtering and list changes do not make unrelated icons jump abruptly.
+- Folder cells, dock slots, page indicators and the clock minute change use their own short transitions rather than animating the entire screen.
+- Favorite, pinned and folder membership is pre-indexed when state changes, avoiding repeated scans for every visible app tile.
+
 ## Validation
 
 Run python3 scripts/test-project-integrity.py, Android Lint, JVM unit tests and assembleDebug. Then install as an update on the HONOR 200, select Astra as the default Home app, and test Home/Back behavior, app launching/return, drawer search, shortcut pin/unpin, dock pin/unpin, persistence, package removal/reinstall, keyboard insets and enlarged system font scale. Do not mark the feature device-validated until those checks are recorded in docs/VALIDATION.md.

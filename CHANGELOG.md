@@ -1,3 +1,11 @@
+## 0.18.4-dev
+
+- Replace icon-origin scale-up with Android's Clip Reveal transition from the tapped app icon.
+- Remove the artificial HOME re-entry fade/scale/vertical movement; returning HOME keeps the desktop stationary.
+- Preserve the active desktop page when returning from another app.
+- Keep the search launch fade fallback when no icon origin exists.
+- Increment Android versionCode to 34.
+
 ## 0.18.3-dev
 
 - Preserve the currently active desktop page when Android returns to HOME; do not jump to the clock/widget page.

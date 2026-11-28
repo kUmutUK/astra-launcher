@@ -8,6 +8,7 @@ import android.graphics.drawable.Drawable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +70,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -81,16 +83,17 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 
 private val TurkishLocale = Locale("tr", "TR")
-private val AstraText = Color.White
-private val AstraMuted = Color(0xCCFFFFFF)
-private val AstraBlue = Color(0xFF0A59F7)
-private val AstraGold = Color(0xFFFFB400)
-private val CardWhite = Color(0xE6FFFFFF)
-private val CardInk = Color(0xFF182431)
-private val CardInkMuted = Color(0x99182431)
-private val Glass = Color(0x3DFFFFFF)
+private val AstraText = Color(0xFFF0F2F7)
+private val AstraMuted = Color(0xFFA0A9BA)
+private val AstraSurface = Color(0xFF1B202B)
+private val AstraSurfaceRaised = Color(0xFF252C39)
+private val AstraTeal = Color(0xFF76C4D7)
+private val AstraRose = Color(0xFFEAB2C2)
+private val AstraGold = Color(0xFFE2B86B)
+private val Glass = Color(0xD91B202B)
+private val GlassEdge = Color(0x4076C4D7)
 private val IconShape = RoundedCornerShape(percent = 28)
-private val CardShape = RoundedCornerShape(24.dp)
+private val CardShape = RoundedCornerShape(26.dp)
 
 /** Keeps white labels readable on bright wallpapers. */
 private val OnWallpaperShadow = TextStyle(
@@ -186,14 +189,40 @@ fun AstraHomeScreen(
             .fillMaxSize()
             .background(
                 if (isDrawerOpen) {
-                    Brush.verticalGradient(listOf(Color(0xE0101722), Color(0xF00C1119)))
+                    Brush.verticalGradient(
+                        listOf(Color(0xF0111720), Color(0xF51B202B)),
+                    )
                 } else {
                     Brush.verticalGradient(
-                        listOf(Color(0x40000000), Color(0x14000000), Color(0x59000000)),
+                        listOf(Color(0x50111720), Color(0x2C111720), Color(0x78111720)),
                     )
                 },
             ),
     ) {
+        // Subtle teal and rose light fields bring the Hyprland palette through
+        // without hiding the user's wallpaper.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 24.dp, end = 10.dp)
+                .size(230.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color(0x3976C4D7), Color(0x0076C4D7)),
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 4.dp, bottom = 82.dp)
+                .size(210.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color(0x35EAB2C2), Color(0x00EAB2C2)),
+                    ),
+                ),
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -384,7 +413,7 @@ private fun HomePageIndicator(
                     .size(width = if (page == currentPage) 16.dp else 6.dp, height = 6.dp)
                     .clip(CircleShape)
                     .background(
-                        if (page == currentPage) AstraText else AstraText.copy(alpha = 0.4f),
+                        if (page == currentPage) AstraTeal else AstraText.copy(alpha = 0.4f),
                     ),
             )
         }
@@ -415,6 +444,7 @@ private fun AppDrawerHandle(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(Glass)
+                .border(1.dp, GlassEdge, RoundedCornerShape(50))
                 .combinedClickable(onClick = onOpenDrawer)
                 .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -442,24 +472,74 @@ private fun HomeHeroCard(
     greeting: String,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    Box(
         modifier = modifier
             .aspectRatio(1f)
             .clip(CardShape)
-            .background(Brush.linearGradient(listOf(Color(0xFF3F8CFF), AstraBlue)))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        AstraSurfaceRaised.copy(alpha = 0.92f),
+                        AstraSurface.copy(alpha = 0.92f),
+                    ),
+                ),
+            ),
     ) {
-        Text(text = greeting, color = AstraMuted, fontSize = 11.sp, maxLines = 1)
-        Text(
-            text = time,
-            color = AstraText,
-            fontSize = 44.sp,
-            fontWeight = FontWeight.Light,
-            maxLines = 1,
-            softWrap = false,
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(148.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color(0x5076C4D7), Color(0x0076C4D7)),
+                    ),
+                ),
         )
-        Text(text = date, color = AstraMuted, fontSize = 12.sp, maxLines = 1)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(AstraTeal),
+                )
+                Text(
+                    text = "  $greeting",
+                    color = AstraMuted,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.1.sp,
+                )
+                Box(modifier = Modifier.weight(1f))
+                Text(
+                    text = "YEREL SAAT",
+                    color = AstraMuted.copy(alpha = 0.72f),
+                    fontSize = 8.sp,
+                    letterSpacing = 0.8.sp,
+                )
+            }
+            Text(
+                text = time,
+                color = AstraTeal,
+                fontSize = 43.sp,
+                fontWeight = FontWeight.Light,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                softWrap = false,
+            )
+            Text(
+                text = date,
+                color = AstraText,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -470,29 +550,56 @@ private fun QuickInfoCard(
     value: String,
     detail: String,
 ) {
-    Column(
+    Box(
         modifier = modifier
             .aspectRatio(1f)
             .clip(CardShape)
-            .background(CardWhite)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        AstraSurfaceRaised.copy(alpha = 0.92f),
+                        AstraSurface.copy(alpha = 0.92f),
+                    ),
+                ),
+            ),
     ) {
-        Text(
-            text = label,
-            color = Color(0xFFE84026),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 14.dp, bottom = 14.dp)
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(AstraGold),
         )
-        Text(
-            text = value,
-            color = CardInk,
-            fontSize = 52.sp,
-            fontWeight = FontWeight.Light,
-            maxLines = 1,
-        )
-        Text(text = detail, color = CardInkMuted, fontSize = 12.sp, maxLines = 1)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = label.uppercase(TurkishLocale),
+                color = AstraRose,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.7.sp,
+                maxLines = 1,
+            )
+            Text(
+                text = value,
+                color = AstraText,
+                fontSize = 56.sp,
+                fontWeight = FontWeight.Light,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+            )
+            Text(
+                text = detail,
+                color = AstraMuted,
+                fontSize = 12.sp,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -575,7 +682,8 @@ private fun SearchField(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp),
+            .height(48.dp)
+            .border(1.dp, GlassEdge, RoundedCornerShape(50)),
         shape = RoundedCornerShape(50),
         color = Glass,
     ) {
@@ -669,7 +777,7 @@ private fun AppTile(
                     Icon(
                         imageVector = Icons.Default.Star,
                         contentDescription = "Dock favorisi",
-                        tint = Color.White,
+                        tint = AstraSurface,
                         modifier = Modifier.padding(3.dp),
                     )
                 }
@@ -719,7 +827,9 @@ private fun FavoriteDock(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, GlassEdge, RoundedCornerShape(30.dp)),
         shape = RoundedCornerShape(30.dp),
         color = Glass,
     ) {
@@ -797,22 +907,17 @@ private fun FavoriteDockItem(
 }
 
 /**
- * Renders every icon as a full square tile so one rounded mask can be applied.
- * Adaptive layers are drawn directly to bypass the device's own icon mask;
- * legacy icons are inset on a white tile.
+ * Keep Android's AdaptiveIconDrawable mask and effects intact. The launcher
+ * applies one shared rounded-square crop in Compose after rasterization.
  */
 private fun Drawable.asLauncherBitmap(): ImageBitmap {
     val sizePx = 192
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     if (this is AdaptiveIconDrawable) {
-        // Adaptive layers extend a quarter of the visible size past each edge.
-        val overflow = sizePx / 4
-        listOfNotNull(background, foreground).forEach { layer ->
-            layer.drawAt(canvas, -overflow, sizePx + overflow)
-        }
+        drawAt(canvas, 0, sizePx)
     } else {
-        canvas.drawColor(android.graphics.Color.WHITE)
+        canvas.drawColor(android.graphics.Color.rgb(27, 32, 43))
         val inset = sizePx / 10
         drawAt(canvas, inset, sizePx - inset)
     }

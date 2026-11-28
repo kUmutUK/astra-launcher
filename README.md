@@ -1,14 +1,17 @@
 # Astra Launcher
 
-**Current source snapshot: 0.6.0-dev**  
+**Current source snapshot: 0.6.1-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
 Astra is a native Android HOME-role launcher. It is designed as a daily home screen rather than an app-list screen: a personal desktop, a separate app drawer, and a persistent favorites dock. It does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
 
-## 0.6.0-dev — HarmonyOS-inspired redesign
+## 0.6.1-dev — HarmonyOS × NixOS visual refinement
 
-- System wallpaper behind the desktop, uniform rounded-square icons, square clock and calendar cards on the first page, a search pill and a translucent dock.
-- Not yet built or device-tested; see docs/VALIDATION.md.
+- Retain the system wallpaper, rounded-square icons, first-page clock/calendar cards, search pill and translucent dock.
+- Restore the graphite, teal, rose and gold palette from the NixOS/Hyprland desktop, with subtle wallpaper scrims and ambient accent light.
+- Use consistent dark glass cards with restrained outlines and cleaner clock/calendar typography.
+- Keep platform adaptive-icon masking intact and give legacy icons a graphite tile.
+- CI validation and HONOR 200 runtime verification are tracked in docs/VALIDATION.md.
 
 ## 0.5.1-dev — Home launcher
 
@@ -20,7 +23,7 @@ Astra is a native Android HOME-role launcher. It is designed as a daily home scr
 - A dedicated Android HOME activity. A temporary first-run entry requests the HOME role; after approval, its app-drawer shortcut disables itself so Astra is reached through the system Home action instead of being opened like a regular app.
 - Back closes the app drawer first and is consumed at the root desktop; the HOME activity stays out of the ordinary Recents list.
 
-Folders, multiple home pages, real Android AppWidget hosting, drag-to-reorder and wallpaper-derived colors are not claimed as implemented in this version. They remain future milestones.
+Folders, real Android AppWidget hosting, drag-to-reorder and wallpaper-derived color extraction are not claimed as implemented in this version. They remain future milestones.
 
 ## Toolchain
 
@@ -28,4 +31,4 @@ AGP 9.5.1 · Gradle 9.9.2 · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.
 
 ## Validation
 
-The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.5.1-dev revision still requires CI execution and a fresh HONOR 200 smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.
+The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.6.1-dev revision requires CI execution and a fresh HONOR 200 smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.

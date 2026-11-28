@@ -146,6 +146,13 @@ for required in (
 theme = (ROOT / "app/src/main/java/dev/kumutuk/astra/AstraTheme.kt").read_text(encoding="utf-8")
 if "darkColorScheme(" not in theme:
     fail("NixOS-inspired dark surface palette is missing")
+for required in ("0xFF76C4D7", "0xFFEAB2C2", "0xFFE2B86B", "0xFF1B202B"):
+    if required not in home_screen and required not in theme:
+        fail(f"the NixOS/Hyprland accent palette is missing: {required}")
+if "drawAt(canvas, 0, sizePx)" not in home_screen:
+    fail("adaptive icons must retain Android's platform rendering and mask")
+if "listOfNotNull(background, foreground)" in home_screen:
+    fail("adaptive icon layers must not be stretched manually")
 
 main_activity = (ROOT / "app/src/main/java/dev/kumutuk/astra/MainActivity.kt").read_text(encoding="utf-8")
 if "RoleManager.ROLE_HOME" not in activity or "createRequestRoleIntent" not in activity:
@@ -157,8 +164,8 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 8" not in app_build or 'versionName = "0.6.0-dev"' not in app_build:
-    fail("home redesign changes must increment the app version")
+if "versionCode = 9" not in app_build or 'versionName = "0.6.1-dev"' not in app_build:
+    fail("visual refinement changes must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -195,4 +202,4 @@ for required in ("MAX_HOME_SHORTCUTS = 48", "HOME_PAGE_CAPACITY = 16", "splitHom
 if not (ROOT / "app/src/test/java/dev/kumutuk/astra/HomePagesTest.kt").exists():
     fail("multi-page shortcut layout regression tests are missing")
 
-print("OK: dedicated HOME activity, hideable setup entry, HOME role consent, root Back handling, package visibility, pinned toolchain, immutable CI actions, app discovery, home pages, persistent favorites dock, unit tests and app version.")
+print("OK: dedicated HOME activity, hideable setup entry, HOME role consent, root Back handling, NixOS/Hyprland palette, HarmonyOS cards, wallpaper scrims, native adaptive icons, package visibility, pinned toolchain, app discovery, home pages, persistent favorites dock, unit tests and app version.")

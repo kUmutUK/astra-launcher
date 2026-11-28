@@ -140,9 +140,17 @@ pub fn default_folder_name(index: usize) -> Option<String> {
 /// Normalize whitespace and cap names by Unicode scalar value, not UTF-8 byte.
 pub fn normalize_folder_name(index: usize, raw_name: &str) -> Option<String> {
     let default = default_folder_name(index)?;
-    let collapsed = raw_name.trim().split_ascii_whitespace().collect::<Vec<_>>().join(" ");
+    let collapsed = raw_name
+        .trim()
+        .split_ascii_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
     let normalized = collapsed.chars().take(18).collect::<String>();
-    Some(if normalized.is_empty() { default } else { normalized })
+    Some(if normalized.is_empty() {
+        default
+    } else {
+        normalized
+    })
 }
 
 fn read_java_string(env: &mut JNIEnv<'_>, value: JString<'_>) -> String {
@@ -282,10 +290,7 @@ mod tests {
             toggle_keys(&keys(&["a", "b", "a"]), "c", 5),
             keys(&["a", "b", "c"])
         );
-        assert_eq!(
-            toggle_keys(&keys(&["a", "b", "a"]), "a", 5),
-            keys(&["b"])
-        );
+        assert_eq!(toggle_keys(&keys(&["a", "b", "a"]), "a", 5), keys(&["b"]));
     }
 
     #[test]
@@ -347,7 +352,11 @@ mod tests {
     #[test]
     fn search_accepts_composed_and_decomposed_unicode() {
         assert!(matches_app_query("Müzik", "com.example.player", "muzik"));
-        assert!(matches_app_query("Müzik", "com.example.player", "Mu\u{308}zik"));
+        assert!(matches_app_query(
+            "Müzik",
+            "com.example.player",
+            "Mu\u{308}zik"
+        ));
         assert!(matches_app_query("Kamera", "com.honor.camera", "   "));
         assert!(!matches_app_query("Kamera", "com.honor.camera", "takvim"));
     }
@@ -373,7 +382,10 @@ mod tests {
             normalize_folder_name(1, "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"),
             Some("😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀".to_owned())
         );
-        assert_eq!(normalize_folder_name(0, " \t "), Some("Klasör 1".to_owned()));
+        assert_eq!(
+            normalize_folder_name(0, " \t "),
+            Some("Klasör 1".to_owned())
+        );
         assert_eq!(normalize_folder_name(2, "invalid"), None);
     }
 }

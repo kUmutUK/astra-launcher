@@ -21,6 +21,18 @@ class AppSearchTest {
     }
 
     @Test
+    fun searchIgnoresTurkishDiacritics() {
+        assertTrue(matchesAppQuery("Müzik", "com.example.player", "muzik"))
+        assertTrue(matchesAppQuery("Çağrı", "com.example.dialer", "cagri"))
+    }
+
+    @Test
+    fun dottedAndDotlessIMatchEachOther() {
+        assertTrue(matchesAppQuery("İletiler", "com.example.sms", "ile"))
+        assertTrue(matchesAppQuery("Instagram", "com.example.photos", "ıns"))
+    }
+
+    @Test
     fun unrelatedQueryDoesNotMatch() {
         assertFalse(matchesAppQuery("Kamera", "com.hihonor.camera", "takvim"))
     }

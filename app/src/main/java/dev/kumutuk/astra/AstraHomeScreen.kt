@@ -1,10 +1,5 @@
 package dev.kumutuk.astra
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Rect
-import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.Drawable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,7 +19,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -62,10 +58,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -94,6 +88,7 @@ private val Glass = Color(0xD91B202B)
 private val GlassEdge = Color(0x4076C4D7)
 private val IconShape = RoundedCornerShape(percent = 28)
 private val CardShape = RoundedCornerShape(26.dp)
+private val CardHeight = 168.dp
 
 /** Keeps white labels readable on bright wallpapers. */
 private val OnWallpaperShadow = TextStyle(
@@ -119,7 +114,8 @@ fun AstraHomeScreen(
     LaunchedEffect(Unit) {
         while (true) {
             now = LocalDateTime.now()
-            delay(30_000L)
+            // Wake just after the next minute boundary.
+            delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
         }
     }
 
@@ -242,6 +238,16 @@ fun AstraHomeScreen(
                 SearchField(
                     value = query,
                     onValueChange = { query = it },
+                    onSearch = {
+                        val first = visibleApps.firstOrNull()
+                        if (query.isNotBlank() && first != null) {
+                            isDrawerOpen = false
+                            query = ""
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            onLaunchApp(first)
+                        }
+                    },
                     modifier = Modifier.padding(top = 16.dp),
                 )
                 Row(
@@ -327,6 +333,8 @@ fun AstraHomeScreen(
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 Row(
                                     modifier = Modifier
+                                        .wrapContentWidth()
+                                        .widthIn(max = 420.dp)
                                         .fillMaxWidth()
                                         .padding(bottom = 8.dp),
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -474,7 +482,7 @@ private fun HomeHeroCard(
 ) {
     Box(
         modifier = modifier
-            .aspectRatio(1f)
+            .height(CardHeight)
             .clip(CardShape)
             .background(
                 Brush.linearGradient(
@@ -552,7 +560,7 @@ private fun QuickInfoCard(
 ) {
     Box(
         modifier = modifier
-            .aspectRatio(1f)
+            .height(CardHeight)
             .clip(CardShape)
             .background(
                 Brush.linearGradient(
@@ -677,6 +685,7 @@ private fun AppDrawerHeader(
 private fun SearchField(
     value: String,
     onValueChange: (String) -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -709,7 +718,7 @@ private fun SearchField(
                 ),
                 cursorBrush = SolidColor(AstraText),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {}),
+                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 decorationBox = { innerTextField ->
                     Box {
                         if (value.isEmpty()) {
@@ -746,7 +755,6 @@ private fun AppTile(
     onTogglePinned: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
-    val bitmap = remember(app.componentName, app.icon) { app.icon.asLauncherBitmap() }
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
 
     Column(
@@ -762,7 +770,7 @@ private fun AppTile(
     ) {
         Box(contentAlignment = Alignment.TopEnd) {
             Image(
-                bitmap = bitmap,
+                bitmap = app.icon,
                 contentDescription = app.label,
                 modifier = Modifier
                     .size(56.dp)
@@ -848,9 +856,7 @@ private fun FavoriteDock(
                     onClick = {
                         if (app == null) onOpenDrawer() else onLaunchApp(app)
                     },
-                    onLongClick = if (app == null) null else {
-                        { onToggleFavorite(app) }
-                    },
+                    onRemove = { app?.let(onToggleFavorite) },
                 )
             }
         }
@@ -862,71 +868,59 @@ private fun FavoriteDockItem(
     app: LauncherApp?,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)?,
+    onRemove: () -> Unit,
 ) {
-    val bitmap = if (app == null) {
-        null
-    } else {
-        remember(app.componentName, app.icon) { app.icon.asLauncherBitmap() }
-    }
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
-            .padding(horizontal = 2.dp, vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = app?.label,
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(IconShape),
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(IconShape)
-                    .background(Glass),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Dock'a uygulama ekle",
-                    tint = AstraText,
-                    modifier = Modifier.size(22.dp),
+    var menuExpanded by remember(app?.componentName) { mutableStateOf(false) }
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = if (app == null) null else {
+                        { menuExpanded = true }
+                    },
                 )
+                .padding(horizontal = 2.dp, vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (app != null) {
+                Image(
+                    bitmap = app.icon,
+                    contentDescription = app.label,
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(IconShape),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(IconShape)
+                        .background(Glass),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Dock'a uygulama ekle",
+                        tint = AstraText,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
         }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text("Dock'tan kaldır") },
+                onClick = {
+                    menuExpanded = false
+                    onRemove()
+                },
+            )
+        }
     }
-}
-
-/**
- * Keep Android's AdaptiveIconDrawable mask and effects intact. The launcher
- * applies one shared rounded-square crop in Compose after rasterization.
- */
-private fun Drawable.asLauncherBitmap(): ImageBitmap {
-    val sizePx = 192
-    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    if (this is AdaptiveIconDrawable) {
-        drawAt(canvas, 0, sizePx)
-    } else {
-        canvas.drawColor(android.graphics.Color.rgb(27, 32, 43))
-        val inset = sizePx / 10
-        drawAt(canvas, inset, sizePx - inset)
-    }
-    return bitmap.asImageBitmap()
-}
-
-private fun Drawable.drawAt(canvas: Canvas, start: Int, end: Int) {
-    val previousBounds = Rect(bounds)
-    setBounds(start, start, end, end)
-    draw(canvas)
-    bounds = previousBounds
 }

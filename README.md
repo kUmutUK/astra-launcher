@@ -1,6 +1,6 @@
 # Astra Launcher
 
-**Current source snapshot: 0.6.1-dev**  
+**Current source snapshot: 0.6.2-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
 Astra is a native Android HOME-role launcher. It is designed as a daily home screen rather than an app-list screen: a personal desktop, a separate app drawer, and a persistent favorites dock. It does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
@@ -31,4 +31,4 @@ AGP 9.5.1 · Gradle 9.9.2 · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.
 
 ## Validation
 
-The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.6.1-dev revision requires CI execution and a fresh HONOR 200 smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.
+The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.6.2-dev revision requires CI execution and a fresh HONOR 200 smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.

@@ -1,9 +1,22 @@
 # Astra Launcher
 
-**Current source snapshot: 0.13.0-dev**  
+**Current source snapshot: 0.17.1-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
 Astra is a native Android HOME-role launcher with two selectable layouts. Standard mode is the default and places all launchable apps directly on the desktop across swipeable pages; apps grouped into large folders are represented inside their folder rather than duplicated as loose tiles. Drawer mode keeps a shortcut desktop and opens the full app list with an upward swipe. Both modes retain the clock/date cards, folders and favorites dock, and the selected mode is saved across restarts. Astra does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
+
+## 0.17.1-dev — Visible Realme Roll and vertical split
+
+- Restore the visible 72° edge-pivoted page turn on every supported Android version; keep the AGSL cylinder shader as the surface treatment.
+- Keep the vertical left/right split on home app tiles, clock/date cards, info cards and large-folder previews.
+- Keep the favorites dock and page controls stable outside the animated page surface.
+
+## 0.17.0-dev — Reference-matched cylindrical Roll
+
+- Use a directional, one-edge cylindrical projection that follows the swipe direction.
+- Keep icons, labels and service cards on one continuous rolling grid surface; do not split individual icons.
+- Keep the favorites dock and page controls stable while the grid rolls.
+
 
 ## 0.13.0-dev — Split icon Roll and clean page depth
 

@@ -478,7 +478,10 @@ private fun HomeHeroCard(
             .clip(CardShape)
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xE62B3544), Color(0xE61B202B)),
+                    listOf(
+                        AstraSurfaceRaised.copy(alpha = 0.92f),
+                        AstraSurface.copy(alpha = 0.92f),
+                    ),
                 ),
             ),
     ) {
@@ -553,7 +556,10 @@ private fun QuickInfoCard(
             .clip(CardShape)
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xE62B303B), Color(0xE61B202B)),
+                    listOf(
+                        AstraSurfaceRaised.copy(alpha = 0.92f),
+                        AstraSurface.copy(alpha = 0.92f),
+                    ),
                 ),
             ),
     ) {

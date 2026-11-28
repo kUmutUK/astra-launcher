@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
     private val apps = mutableStateOf<List<LauncherApp>>(emptyList())
     private val favorites = mutableStateOf<List<LauncherApp>>(emptyList())
     private val pinnedApps = mutableStateOf<List<LauncherApp>>(emptyList())
+    private val folderApps = mutableStateOf<List<LauncherApp>>(emptyList())
     private val homeLaunchSerial = mutableStateOf(0)
     private val loader = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var repository: LauncherRepository
     private lateinit var favoritesStore: FavoritesStore
     private lateinit var pinnedAppsStore: PinnedAppsStore
+    private lateinit var largeFolderStore: LargeFolderStore
     private var callbackRegistered = false
     private var homeRoleRequestInFlight = false
 
@@ -87,6 +89,7 @@ class MainActivity : ComponentActivity() {
         repository = LauncherRepository(launcherApps, packageName)
         favoritesStore = FavoritesStore(this)
         pinnedAppsStore = PinnedAppsStore(this)
+        largeFolderStore = LargeFolderStore(this)
 
         setContent {
             AstraTheme {
@@ -94,10 +97,12 @@ class MainActivity : ComponentActivity() {
                     apps = apps.value,
                     favorites = favorites.value,
                     pinnedApps = pinnedApps.value,
+                    folderApps = folderApps.value,
                     homeLaunchSerial = homeLaunchSerial.value,
                     onLaunchApp = ::launchApp,
                     onToggleFavorite = ::toggleFavorite,
                     onTogglePinned = ::togglePinned,
+                    onToggleFolder = ::toggleFolder,
                 )
             }
         }
@@ -218,7 +223,9 @@ class MainActivity : ComponentActivity() {
                     // Read on the main thread so a concurrent toggle cannot be overwritten.
                     val favoriteKeys = favoritesStore.prune(::isPackageInstalled)
                     val pinnedKeys = pinnedAppsStore.prune(::isPackageInstalled)
+                    val folderKeys = largeFolderStore.prune(::isPackageInstalled)
                     apps.value = result
+                    folderApps.value = resolveFolderApps(result, folderKeys)
                     favorites.value = resolveFavoriteApps(result, favoriteKeys)
                     pinnedApps.value = resolvePinnedApps(result, pinnedKeys)
                 }
@@ -253,6 +260,25 @@ class MainActivity : ComponentActivity() {
             else -> "${app.label} ana ekrandan kaldırıldı"
         }
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun toggleFolder(app: LauncherApp) {
+        val result = largeFolderStore.toggle(app.componentName.flattenToString())
+        folderApps.value = resolveFolderApps(apps.value, result.keys)
+        val message = when {
+            result.limitReached -> "Büyük klasörler en fazla $MAX_FOLDER_APPS uygulama tutabilir"
+            result.isPinned -> "${app.label} klasöre eklendi"
+            else -> "${app.label} klasörden çıkarıldı"
+        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun resolveFolderApps(
+        available: List<LauncherApp>,
+        keys: List<String>,
+    ): List<LauncherApp> {
+        val byKey = available.associateBy { it.componentName.flattenToString() }
+        return keys.mapNotNull(byKey::get)
     }
 
     private fun launchApp(app: LauncherApp) {

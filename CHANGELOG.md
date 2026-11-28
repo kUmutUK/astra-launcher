@@ -1,3 +1,10 @@
+## 0.18.2-dev
+
+- Add native Android scale-up launch transitions anchored to the tapped app icon across desktop, drawer, large folders and favorites dock.
+- Animate HOME re-entry with a restrained spring fade/scale/vertical settle after returning from an app.
+- Keep target-app close and predictive-back transitions under Android's control; do not add an artificial launcher-side delay.
+- Increment Android versionCode to 32.
+
 ## 0.18.1-dev
 
 - Extend the desktop pager to the full available screen width so the 72° page turn no longer exposes the old 16 dp side gutters.

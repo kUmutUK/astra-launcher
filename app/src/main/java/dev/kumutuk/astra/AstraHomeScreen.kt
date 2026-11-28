@@ -922,7 +922,7 @@ private fun HomeHeroCard(
     modifier: Modifier = Modifier,
     pageOffset: State<Float>? = null,
 ) {
-    val rollSplit = verticalSplitRoll(pageOffset)
+    val rollSplit = Modifier.verticalSplitRoll(pageOffset)
     Box(
         modifier = modifier
             .then(rollSplit)
@@ -1014,7 +1014,7 @@ private fun QuickInfoCard(
     detail: String,
     pageOffset: State<Float>? = null,
 ) {
-    val rollSplit = verticalSplitRoll(pageOffset)
+    val rollSplit = Modifier.verticalSplitRoll(pageOffset)
     Box(
         modifier = modifier
             .then(rollSplit)
@@ -1250,7 +1250,7 @@ private fun AppTile(
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
-    val rollSplit = verticalSplitRoll(pageOffset)
+    val rollSplit = Modifier.verticalSplitRoll(pageOffset)
 
     Column(
         modifier = modifier
@@ -1384,7 +1384,7 @@ private fun LargeFolder(
 ) {
     var renameDialogOpen by remember(folderIndex) { mutableStateOf(false) }
     var editedName by remember(folderIndex, folderName) { mutableStateOf(folderName) }
-    val rollSplit = verticalSplitRoll(pageOffset)
+    val rollSplit = Modifier.verticalSplitRoll(pageOffset)
 
     Column(
         modifier = modifier.then(rollSplit),

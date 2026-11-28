@@ -206,7 +206,9 @@ for required in (
     "startBoundsInSourceView = localBounds",
 ):
     if required not in main_activity:
-        fail(f"native app launch/return animation is missing: {required}")
+        fail(f"icon-origin app launch transition is missing: {required}")
+if "homeReturnSerial" in main_activity or "awaitingHomeReturnAnimation" in main_activity:
+    fail("HOME must not run a launcher-owned re-entry animation")
 
 if "versionCode = 34" not in app_build or 'versionName = "0.18.4-dev"' not in app_build:
     fail("reference-matched vertical split Roll must increment the app version")
@@ -405,7 +407,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.18.3-dev" not in validation_doc:
+if "Required checks for 0.18.4-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")

@@ -42,7 +42,7 @@ The mobile palette is intentionally bundled in the app for this increment; it do
 - Horizontal desktop pages settle with a no-bounce spring; one adjacent page stays composed to make the next grid ready.
 - The clock/date widget page is vertically locked and reserves fewer loose app slots (12 without folders, 4 with folders); remaining apps continue on standard 16-item pages.
 - The Roll page effect rotates each page around its vertical edge with perspective and depth, without an opaque drop shadow so the live wallpaper remains visible behind it.
-- Each home app icon is rendered as two clipped halves; the halves fold in opposite directions around the center seam during the page turn and align into one icon at rest.
+- Each home app icon is rendered as top and bottom clipped halves; they fold in opposite directions around a horizontal center seam with X-axis rotation, then align into one icon at rest.
 - A small drag-linked counter-parallax and scale runs on the page graphics layer, keeping the gesture responsive without re-laying out every tile.
 - Press feedback is a restrained 0.96–0.985 scale spring without bounce; scale updates are isolated to a graphics layer.
 - App-grid items use stable keys and placement animations, so filtering and list changes do not make unrelated icons jump abruptly.

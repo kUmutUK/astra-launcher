@@ -209,7 +209,7 @@ if "LauncherSetupActivity::class.java" not in setup_activity or "setComponentEna
     fail("the separate setup Activity must disable itself after HOME role consent")
 if ".addCategory(Intent.CATEGORY_HOME)" not in setup_activity:
     fail("the separate setup Activity must launch the HOME intent after role consent")
-for required in ('"HOME_TASK event=$event taskId=$taskId"', 'taskId=$taskId', 'root=$isTaskRoot', 'roleHeld=${isHomeRoleHeld()}'):
+for required in ('HOME_TASK event=$event taskId=$taskId', 'taskId=$taskId', 'root=$isTaskRoot', 'roleHeld=${isHomeRoleHeld()}'):
     if required not in main_activity:
         fail(f"debug HOME task diagnostics are missing: {required}")
 if "isAppearanceLightStatusBars = false" not in main_activity:

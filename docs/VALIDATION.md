@@ -6,7 +6,7 @@
 - Target device: HONOR 200
 - Target platform: MagicOS / Android 16 (API 36)
 - Minimum supported API: 29
-- Architecture: native Android HOME launcher with a dedicated home desktop, searchable app drawer, forty-eight home-shortcut slots across swipeable pages and independent five-item favorites dock
+- Architecture: separate system HOME activity, temporary first-run launcher alias, dedicated home desktop, searchable app drawer, forty-eight home-shortcut slots across swipeable pages and independent five-item favorites dock
 - Source-integrity checks for this revision: pending CI
 - Android Lint for this exact source revision: pending CI
 - JVM unit tests for this exact source revision: pending CI
@@ -19,7 +19,7 @@ The owner reported a successful 0.2.0-dev build. The 0.1.0-dev APK was owner-rep
 
 The previous 0.3.1-dev source record explicitly marked its exact APK build and HONOR 200 dock/card checks as pending.
 
-## Required checks for 0.5.0-dev
+## Required checks for 0.5.1-dev
 
 1. Run python3 scripts/test-project-integrity.py.
 2. Run :app:lintDebug and :app:testDebugUnitTest, including HomePagesTest, PinnedAppsTest, FavoritesTest, AppSearchTest and HomeGreetingTest.
@@ -30,4 +30,4 @@ The previous 0.3.1-dev source record explicitly marked its exact APK build and H
 7. Check portrait/landscape, keyboard/IME insets, default and enlarged system font scales, status/navigation bar contrast and process/device restart.
 8. Record exact source SHA, APK SHA-256, full MagicOS build string, Android API, date, tested steps and pass/fail results. Do not infer device compatibility from compileSdk, CI or a previous APK.
 
-Until these checks are recorded, the 0.5.0-dev revision is source-authored but not device-validated.
+Until these checks are recorded, the 0.5.1-dev revision is source-authored but not device-validated.

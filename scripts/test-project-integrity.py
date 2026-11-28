@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Fast source-level regression checks for launcher behavior and release invariants."""
+from pathlib import Path
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parent.parent
+MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
+WORKFLOW = ROOT / ".github/workflows/check.yml"
+CATALOG = ROOT / "gradle/libs.versions.toml"
+
+
+def fail(message: str) -> None:
+    print(f"FAIL: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+manifest = ET.parse(MANIFEST).getroot()
+android_ns = "{http://schemas.android.com/apk/res/android}"
+activities = manifest.findall("application/activity")
+home_activities = []
+for activity in activities:
+    for intent_filter in activity.findall("intent-filter"):
+        actions = {node.get(android_ns + "name") for node in intent_filter.findall("action")}
+        categories = {node.get(android_ns + "name") for node in intent_filter.findall("category")}
+        if (
+            "android.intent.action.MAIN" in actions
+            and "android.intent.category.HOME" in categories
+            and "android.intent.category.DEFAULT" in categories
+        ):
+            home_activities.append(activity)
+if len(home_activities) != 1:
+    fail(f"expected exactly one MAIN/HOME/DEFAULT activity, found {len(home_activities)}")
+if home_activities[0].get(android_ns + "exported") != "true":
+    fail("the HOME activity must explicitly set android:exported=true")
+
+manifest_text = MANIFEST.read_text(encoding="utf-8")
+if "QUERY_ALL_PACKAGES" in manifest_text:
+    fail("broad QUERY_ALL_PACKAGES permission is not allowed")
+if "android.intent.category.LAUNCHER" not in manifest_text:
+    fail("manifest must declare targeted launcher-intent package visibility")
+
+catalog = CATALOG.read_text(encoding="utf-8")
+if re.search(r'(?m)^\w+\s*=\s*"[^"\n]*(?:\\+|latest\.release|latest\.integration)', catalog):
+    fail("dynamic dependency version selector found in the version catalog")
+if "org.jetbrains.kotlin.android" in catalog:
+    fail("AGP 9 built-in Kotlin must not be combined with kotlin-android plugin")
+if "org.jetbrains.kotlin.plugin.compose" not in catalog:
+    fail("Jetpack Compose compiler plugin must be explicitly pinned")
+if 'compose-bom = "2026.04.01"' not in catalog:
+    fail("Compose BOM must remain compatible with compileSdk 36")
+if 'activity-compose = "1.13.0"' not in catalog:
+    fail("Activity Compose must use the stable 1.13.0 release")
+root_build = (ROOT / "build.gradle.kts").read_text(encoding="utf-8")
+app_build = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
+if "kotlin.android" in root_build or "kotlin.android" in app_build:
+    fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
+
+wrapper_path = ROOT / "gradle/wrapper/gradle-wrapper.properties"
+if not wrapper_path.exists():
+    fail("Gradle wrapper properties are missing")
+wrapper = wrapper_path.read_text(encoding="utf-8")
+if not re.search(r"(?m)^distributionSha256Sum=[0-9a-f]{64}$", wrapper):
+    fail("Gradle distribution checksum must be a 64-character SHA-256")
+if "gradle-9.9.2-bin.zip" not in wrapper:
+    fail("Gradle wrapper URL does not match the documented pinned version")
+if "971fcd7150ca4ba04852c0b2ca0d2d0ab9468e14b03473eab19528809914c76b" not in wrapper:
+    fail("Gradle wrapper SHA-256 does not match the official Gradle 9.9.2 checksum")
+if 'agp = "9.5.1"' not in catalog or 'kotlin = "2.4.21"' not in catalog:
+    fail("AGP/Kotlin pins do not match the validated toolchain")
+for workflow_path in (ROOT / ".github/workflows").glob("*.yml"):
+    workflow_text = workflow_path.read_text(encoding="utf-8")
+    if "gradle-version: '9.9.2'" not in workflow_text:
+        fail(f"{workflow_path.name} must use Gradle 9.9.2")
+    if "build-tools;36.0.0" not in workflow_text:
+        fail(f"{workflow_path.name} must install Android Build Tools 36.0.0")
+
+workflow = WORKFLOW.read_text(encoding="utf-8")
+for required in ("testDebugUnitTest", "lintDebug", "assembleDebug", "test-project-integrity.py"):
+    if required not in workflow:
+        fail(f"CI workflow does not run required gate: {required}")
+release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+for required in ("GITHUB_SHA", "gh run list", "merge-base --is-ancestor", "vMAJOR.MINOR.PATCH"):
+    if required not in release_workflow:
+        fail(f"release workflow is missing provenance gate: {required}")
+
+for workflow_path in (ROOT / ".github/workflows").glob("*.yml"):
+    workflow_text = workflow_path.read_text(encoding="utf-8")
+    for line_number, line in enumerate(workflow_text.splitlines(), start=1):
+        if " uses: " in f" {line}" and not re.search(r"uses:\s+[^@\s]+@[0-9a-f]{40}(?:\s+#|\s*$)", line):
+            fail(f"{workflow_path.name}:{line_number} action is not pinned to a commit SHA")
+
+repository = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherRepository.kt").read_text(encoding="utf-8")
+activity = (ROOT / "app/src/main/java/dev/kumutuk/astra/MainActivity.kt").read_text(encoding="utf-8")
+if "getActivityList" not in repository or "startMainActivity" not in activity:
+    fail("launcher must use LauncherApps discovery and launch APIs")
+
+test_file = ROOT / "app/src/test/java/dev/kumutuk/astra/AppSearchTest.kt"
+if not test_file.exists():
+    fail("launcher search unit tests are missing")
+
+greeting_test = ROOT / "app/src/test/java/dev/kumutuk/astra/HomeGreetingTest.kt"
+if not greeting_test.exists():
+    fail("time-of-day greeting unit tests are missing")
+
+home_screen = (ROOT / "app/src/main/java/dev/kumutuk/astra/AstraHomeScreen.kt").read_text(encoding="utf-8")
+for required in ("ClockCard(", "ServiceInfoCard(", "SearchField(", "LazyVerticalGrid(", "greetingForHour(now.hour)"):
+    if required not in home_screen:
+        fail(f"Harmony-inspired home screen is missing required component: {required}")
+if "lightColorScheme(" not in (ROOT / "app/src/main/java/dev/kumutuk/astra/AstraTheme.kt").read_text(encoding="utf-8"):
+    fail("Harmony-inspired light surface palette is missing")
+main_activity = (ROOT / "app/src/main/java/dev/kumutuk/astra/MainActivity.kt").read_text(encoding="utf-8")
+if "isAppearanceLightStatusBars = true" not in main_activity:
+    fail("light status-bar icon contrast must be configured for the light home surface")
+if "versionCode = 4" not in app_build or 'versionName = "0.3.1-dev"' not in app_build:
+    fail("adaptive card hotfix must increment the app version")
+if "import androidx.compose.foundation.layout.heightIn" not in home_screen:
+    fail("adaptive summary-card sizing must import heightIn")
+if "modifier = modifier.heightIn(min = 116.dp)" not in home_screen:
+    fail("summary cards must allow content-driven expansion from a 116dp minimum")
+if "modifier = modifier.height(94.dp)" in home_screen:
+    fail("fixed summary-card height can clip the detail row")
+
+favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
+favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
+for required in ("toggleFavoriteKey", "MAX_FAVORITES", "limitReached"):
+    if required not in favorites_logic:
+        fail(f"favorite dock logic is missing invariant: {required}")
+if "getSharedPreferences" not in favorites_store or "favorite_components" not in favorites_store:
+    fail("favorite dock selections must persist in app-private preferences")
+if "combinedClickable" not in home_screen or "FavoriteDock(" not in home_screen:
+    fail("home screen must expose long-press favorite controls and the dock")
+if not (ROOT / "app/src/test/java/dev/kumutuk/astra/FavoritesTest.kt").exists():
+    fail("favorite toggle regression tests are missing")
+
+print("OK: HOME role, package visibility, pinned toolchain, immutable CI actions, app discovery, Harmony-inspired cards, adaptive summary-card height, persistent favorites dock, unit tests and app version.")

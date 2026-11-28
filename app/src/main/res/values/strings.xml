@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Astra Launcher</string>
+    <string name="home_tagline">Akıllı ana ekran</string>
+    <string name="search_hint">Uygulama veya özellik ara</string>
+    <string name="search_apps">Uygulama ara</string>
+    <string name="set_as_default">Varsayılan ana ekran yap</string>
+    <string name="empty_apps">Gösterilecek uygulama bulunamadı.</string>
+    <string name="apps_count">Uygulamalar</string>
+</resources>

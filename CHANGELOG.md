@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to Astra Launcher are recorded here.
+
+## [Unreleased]
+
+## 0.3.1-dev
+
+- Fix clipped detail text in the date and app-count summary cards by replacing the fixed 94dp height with a content-responsive minimum height of 116dp.
+- Increment Android versionCode to 4 so this development build updates the installed 0.3.0-dev package in place.
+- Extend the source-integrity gate to prevent reintroducing the fixed-height card regression.
+
+## 0.3.0-dev
+
+- Add a persistent five-app favorites dock under the app grid.
+- Add long-press pin/unpin gestures to app tiles and dock items, with a visual favorite marker on pinned apps.
+- Persist dock order in app-private SharedPreferences; no new runtime permissions or external storage are required.
+- Increment Android versionCode to 3 for safe in-place updates from 0.2.0-dev.
+- Add six JVM regression cases for dock state transitions and limits.
+
+## 0.2.0-dev
+
+- Introduce the first HarmonyOS-inspired visual pass: spacious rounded information cards, cool gradient background, large clock/date, localized greeting and larger app icons.
+- Increment Android versionCode to 2 so the new debug APK can update the previously installed development build.
+- Large folders, configurable dock, home-page navigation and real Android AppWidget hosting remain future milestones.
+
+## 0.1.0-dev toolchain and launcher baseline
+
+- Add Android Home role support, launchable-app discovery, search, app launching and package-change refresh.
+- Add source integrity checks, unit tests and Android CI/release workflows.
+- Pin stable AGP 9.5.1, Gradle 9.9.2, Kotlin/Compose compiler plugin 2.4.21, Compose BOM 2026.04.01, Activity Compose 1.13.0, Android API 36, Build Tools 36.0.0 and JDK 17.
+- The owner reported five basic HONOR 200 device checks passing on the 0.1.0-dev APK; exact source/APK hashes and the full device build string were not retained.

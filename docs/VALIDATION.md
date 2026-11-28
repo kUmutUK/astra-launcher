@@ -7,10 +7,10 @@
 - Target platform: MagicOS / Android 16 (API 36)
 - Minimum supported API: 29
 - Architecture: separate system HOME activity, temporary first-run launcher alias, selectable persistent Standard (default: all launchable apps across desktop pages) and Drawer (pinned desktop shortcuts plus swipe-up app drawer) modes, searchable adaptive app grid with pre-normalized search fields keyed placement animations, animated desktop/drawer transitions, spring press feedback, graphics-layer page Roll motion, top/bottom horizontally split app icons and a vertically locked widget page, forty-eight pinned shortcut slots in Drawer mode, two persistent named 3×3 large folders and an independent five-item reorderable favorites dock
-- Source-integrity checks for this revision: pending CI
-- Android Lint for this exact source revision: pending CI
-- JVM unit tests for this exact source revision: pending CI
-- Debug APK build and SHA-256 for this exact source revision: pending CI
+- Source-integrity checks: passed (PR CI run [#46164852012](https://github.com/kUmutUK/astra-launcher/actions/runs/46164852012), source commit `bfbbb2573c19ee066bdf6830b5c0d2a6a9771364`)
+- Android Lint: passed in CI run #46164852012
+- JVM unit tests: passed in CI run #46164852012
+- Debug APK build and SHA-256: passed in CI run #46164852012; APK SHA-256: `64fd340b918bc5c6e977a74bcc92dce79cdf6c1f7dd482b81045f3a999bc7490`
 - HONOR 200 runtime verification: pending
 
 ## Previous evidence (0.3.x)
@@ -36,4 +36,4 @@ Verify that a simulated LauncherApps enumeration failure leaves the last known a
 
 Also verify large folders: add/remove, 18-app limit, direct launch, custom names (including blank-name reset and long Unicode names), name persistence, app removal when its launcher activity disappears while the package remains installed, small and landscape screens; search pill tap opens the keyboard and swipe-up does not.
 
-The 0.13.0-dev CI run passed source integrity, Android Lint, JVM unit tests, debug APK assembly, checksum creation, clean-checkout verification and artifact upload. Its split-icon appearance and page-background behavior have not yet been device-verified. The 0.14.0-dev revision remains pending its own CI run and HONOR 200 horizontal-split-icon runtime validation.
+The 0.13.0-dev CI run passed source integrity, Android Lint, JVM unit tests, debug APK assembly, checksum creation, clean-checkout verification and artifact upload. Its split-icon appearance and page-background behavior have not yet been device-verified. The 0.14.0-dev CI run (#46164852012) also passed source integrity, Android Lint, JVM unit tests, debug APK assembly, checksum creation, clean-checkout verification and artifact upload. The horizontal top/bottom split appearance remains pending HONOR 200 runtime validation.

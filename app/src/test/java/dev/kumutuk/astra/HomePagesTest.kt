@@ -47,7 +47,10 @@ class HomePagesTest {
         val pages = splitHomePages(items, firstPageSize = HOME_WIDGET_PAGE_CAPACITY)
 
         assertEquals(items, pages.flatten())
-        assertEquals(emptyList<Int>(), splitHomePages(emptyList(), firstPageSize = HOME_WIDGET_PAGE_CAPACITY).flatten())
+        assertEquals(
+            emptyList<Int>(),
+            splitHomePages(emptyList<String>(), firstPageSize = HOME_WIDGET_PAGE_CAPACITY).flatten(),
+        )
     }
 
     @Test(expected = IllegalArgumentException::class)

@@ -248,6 +248,12 @@ for store_path in (
 if "availableComponents" not in main_activity or "isPackageInstalled" in main_activity:
     fail("Activity refresh must prune shortcuts from the current launchable component list")
 
+validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
+if "Required checks for 0.7.1-dev" not in validation_doc:
+    fail("validation checklist must match the current source version")
+if "Required checks for 0.7.0-dev" in validation_doc:
+    fail("validation checklist must not retain the previous source version")
+
 readme = (ROOT / "README.md").read_text(encoding="utf-8")
 if "Folders, real Android AppWidget hosting" in readme:
     fail("README must not list implemented large folders as a future milestone")

@@ -158,8 +158,8 @@ fun AstraHomeScreen(
         }
     }
 
-    // Keep the root Home activity alive. Back closes the app drawer first and
-    // otherwise leaves the user on the launcher instead of finishing it.
+    // Keep the root Home activity alive. In Standard mode Back closes the
+    // temporary drawer; in Drawer mode the app list remains the HOME surface.
     BackHandler(enabled = true) {
         when {
             query.isNotEmpty() -> {
@@ -463,6 +463,10 @@ fun AstraHomeScreen(
         LauncherModeDialog(
             selectedMode = launcherMode,
             onSelect = { selected ->
+                query = ""
+                focusSearch = false
+                keyboardController?.hide()
+                focusManager.clearFocus()
                 onLauncherModeChange(selected)
                 showModeDialog = false
             },
@@ -484,7 +488,7 @@ private fun LauncherModeDialog(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 LauncherModeOption(
                     title = "Standart",
-                    description = "Masaüstü, widget kartları ve favori dock'u kullan",
+                    description = "Masaüstü, saat/tarih kartları ve favori dock'u kullan",
                     selected = selectedMode == LauncherMode.STANDARD,
                     onClick = { onSelect(LauncherMode.STANDARD) },
                 )

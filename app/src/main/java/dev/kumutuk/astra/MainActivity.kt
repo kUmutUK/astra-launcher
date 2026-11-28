@@ -24,6 +24,9 @@ class MainActivity : ComponentActivity() {
     private val pinnedApps = mutableStateOf<List<LauncherApp>>(emptyList())
     private val homeLaunchSerial = mutableStateOf(0)
     private val loader = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val refreshRunnable = Runnable { loadApps() }
+
     private lateinit var launcherApps: LauncherApps
     private lateinit var repository: LauncherRepository
     private lateinit var favoritesStore: FavoritesStore
@@ -48,20 +51,26 @@ class MainActivity : ComponentActivity() {
     }
 
     private val packageCallback = object : LauncherApps.Callback() {
-        override fun onPackageAdded(packageName: String, user: UserHandle) = refreshApps()
-        override fun onPackageRemoved(packageName: String, user: UserHandle) = refreshApps()
-        override fun onPackageChanged(packageName: String, user: UserHandle) = refreshApps()
+        override fun onPackageAdded(packageName: String, user: UserHandle) =
+            refreshApps(packageName)
+
+        override fun onPackageRemoved(packageName: String, user: UserHandle) =
+            refreshApps(packageName)
+
+        override fun onPackageChanged(packageName: String, user: UserHandle) =
+            refreshApps(packageName)
+
         override fun onPackagesAvailable(
             packageNames: Array<out String>,
             user: UserHandle,
             replacing: Boolean,
-        ) = refreshApps()
+        ) = refreshApps(*packageNames)
 
         override fun onPackagesUnavailable(
             packageNames: Array<out String>,
             user: UserHandle,
             replacing: Boolean,
-        ) = refreshApps()
+        ) = refreshApps(*packageNames)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,7 +121,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (!callbackRegistered) {
-            launcherApps.registerCallback(packageCallback, Handler(Looper.getMainLooper()))
+            launcherApps.registerCallback(packageCallback, mainHandler)
             callbackRegistered = true
         }
     }
@@ -132,6 +141,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(refreshRunnable)
         loader.shutdownNow()
         super.onDestroy()
     }
@@ -188,7 +198,18 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun refreshApps() {
+    /**
+     * Burst package callbacks are debounced. Only invalidated icons are
+     * rerendered; other app bitmaps are reused by the repository.
+     */
+    private fun refreshApps(vararg changedPackages: String) {
+        if (!::repository.isInitialized || loader.isShutdown) return
+        changedPackages.forEach(repository::invalidatePackage)
+        mainHandler.removeCallbacks(refreshRunnable)
+        mainHandler.postDelayed(refreshRunnable, APP_REFRESH_DEBOUNCE_MS)
+    }
+
+    private fun loadApps() {
         if (!::repository.isInitialized || loader.isShutdown) return
         loader.execute {
             val result = runCatching(repository::loadLaunchableApps).getOrElse { emptyList() }
@@ -244,5 +265,9 @@ class MainActivity : ComponentActivity() {
                 Toast.LENGTH_SHORT,
             ).show()
         }
+    }
+
+    private companion object {
+        const val APP_REFRESH_DEBOUNCE_MS = 180L
     }
 }

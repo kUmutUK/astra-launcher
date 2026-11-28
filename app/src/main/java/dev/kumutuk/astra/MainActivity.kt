@@ -15,6 +15,8 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.metrics.performance.JankStats
+import androidx.metrics.performance.PerformanceMetricsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.view.WindowCompat
 import java.util.concurrent.Executors
@@ -39,6 +41,15 @@ class MainActivity : ComponentActivity() {
     private lateinit var launcherModeStore: LauncherModeStore
     private var callbackRegistered = false
     private var homeRoleRequestInFlight = false
+    private var jankStats: JankStats? = null
+
+    // Debug-only frame reporting. Healthy frames do not allocate log messages.
+    private val jankFrameListener = JankStats.OnFrameListener { frameData ->
+        if (frameData.isJank) {
+            val durationMs = frameData.frameDurationUiNanos / 1_000_000L
+            Log.w(JANK_TAG, "slow frame ${durationMs}ms $frameData")
+        }
+    }
 
     private val homeRoleRequest = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -146,7 +157,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (isHomeRoleHeld()) disableSetupEntry()
+        startJankTracking()
         refreshApps()
+    }
+
+    override fun onPause() {
+        jankStats?.isTrackingEnabled = false
+        super.onPause()
     }
 
     override fun onStop() {
@@ -158,9 +175,28 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        jankStats?.isTrackingEnabled = false
+        jankStats = null
         mainHandler.removeCallbacks(refreshRunnable)
         loader.shutdownNow()
         super.onDestroy()
+    }
+
+    private fun startJankTracking() {
+        if (!BuildConfig.DEBUG) return
+
+        val tracker = jankStats ?: runCatching {
+            JankStats.createAndTrack(window, jankFrameListener)
+        }.onFailure { error ->
+            Log.w(TAG, "Unable to initialize frame pacing diagnostics", error)
+        }.getOrNull() ?: return
+
+        jankStats = tracker
+        PerformanceMetricsState.getHolderForHierarchy(window.decorView).state?.apply {
+            putState("Activity", "AstraHome")
+            putState("AstraInteraction", "idle")
+        }
+        tracker.isTrackingEnabled = true
     }
 
     private fun isLauncherSetupIntent(intent: Intent?): Boolean =
@@ -325,6 +361,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "AstraLauncher"
+        const val JANK_TAG = "AstraJank"
         const val APP_REFRESH_DEBOUNCE_MS = 180L
     }
 }

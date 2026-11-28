@@ -2,11 +2,11 @@
 
 ## Current source snapshot
 
-- Version: 0.17.3-dev (versionCode 27)
+- Version: 0.17.4-dev (versionCode 28)
 - Target device: HONOR 200
 - Target platform: MagicOS / Android 16 (API 36)
 - Minimum supported API: 29
-- Architecture: separate system HOME activity, temporary first-run launcher alias, selectable persistent Standard and Drawer modes, searchable adaptive app grid, native 72° edge-pivoted page Roll, direct draw-phase left/right clipping and folding for app tiles and widget/folder surfaces, stable favorites dock and vertically locked widget page, forty-eight pinned shortcut slots in Drawer mode, two persistent named 3×3 large folders and an independent five-item reorderable favorites dock
+- Architecture: separate system HOME activity, temporary first-run launcher alias, selectable persistent Standard and Drawer modes, searchable adaptive app grid, native 72° edge-pivoted page Roll, record-once GraphicsLayer replay with draw-phase left/right clipping and folding for app tiles and widget/folder surfaces, stable favorites dock and vertically locked widget page, forty-eight pinned shortcut slots in Drawer mode, two persistent named 3×3 large folders and an independent five-item reorderable favorites dock
 - Source-integrity checks for this revision: pending CI
 - Android Lint for this revision: pending CI
 - JVM unit tests for this revision: pending CI
@@ -19,7 +19,7 @@ The owner reported a successful 0.2.0-dev build. The 0.1.0-dev APK was owner-rep
 
 The previous 0.3.1-dev source record explicitly marked its exact APK build and HONOR 200 dock/card checks as pending.
 
-## Required checks for 0.17.3-dev
+## Required checks for 0.17.4-dev
 
 1. Run python3 scripts/test-project-integrity.py.
 2. Run :app:lintDebug and :app:testDebugUnitTest, including HomePagesTest, PinnedAppsTest, FavoritesTest, AppSearchTest (including composed/decomposed Unicode), LargeFoldersTest, ShortcutCleanupTest and LauncherModeTest.
@@ -36,4 +36,4 @@ Verify that a simulated LauncherApps enumeration failure leaves the last known a
 
 Also verify large folders: add/remove, 18-app limit, direct launch, custom names (including blank-name reset and long Unicode names), name persistence, app removal when its launcher activity disappears while the package remains installed, small and landscape screens; search pill tap opens the keyboard and swipe-up does not.
 
-The owner reported after installing 0.17.2-dev on HONOR 200 that the transition remained unsmooth and the icon/folder/widget split was still invisible. The 0.17.3-dev follow-up removes RuntimeShader/RenderEffect entirely and redraws each affected surface through two independently clipped and transformed halves in Compose's draw phase. CI and HONOR 200 visual validation are pending for this revision.
+The owner reported after installing 0.17.2-dev on HONOR 200 that the transition remained unsmooth and the icon/folder/widget split was still invisible. The 0.17.4-dev follow-up keeps the verified split geometry but records each affected surface into one Compose GraphicsLayer per frame, then replays that recorded content through the two independently clipped halves. This reduces repeated child draw work during swipes; CI and HONOR 200 performance validation are pending for this revision.

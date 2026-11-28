@@ -2,11 +2,29 @@ package dev.kumutuk.astra
 
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,6 +90,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -118,6 +138,26 @@ private val OnWallpaperShadow = TextStyle(
 )
 
 @Composable
+private fun Modifier.pressScale(
+    interactionSource: MutableInteractionSource,
+    pressedScale: Float = 0.96f,
+): Modifier {
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "press-scale",
+    )
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+@Composable
 fun AstraHomeScreen(
     apps: List<LauncherApp>,
     favorites: List<LauncherApp>,
@@ -152,6 +192,21 @@ fun AstraHomeScreen(
             // Wake just after the next minute boundary.
             delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
         }
+    }
+
+    val drawerScrimProgress by animateFloatAsState(
+        targetValue = if (isDrawerOpen) 1f else 0f,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "drawer-scrim-progress",
+    )
+    val favoriteComponents = remember(favorites) {
+        favorites.mapTo(HashSet()) { it.componentName }
+    }
+    val pinnedComponents = remember(pinnedApps) {
+        pinnedApps.mapTo(HashSet()) { it.componentName }
+    }
+    val folderComponents = remember(folderApps) {
+        folderApps.mapTo(HashSet()) { it.componentName }
     }
 
     val desktopAppKeys = remember(apps, pinnedApps, folderApps, launcherMode) {
@@ -258,15 +313,13 @@ fun AstraHomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                if (isDrawerOpen) {
-                    Brush.verticalGradient(
-                        listOf(Color(0xF0111720), Color(0xF51B202B)),
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        listOf(Color(0x50111720), Color(0x2C111720), Color(0x78111720)),
-                    )
-                },
+                Brush.verticalGradient(
+                    listOf(
+                        lerp(Color(0x50111720), Color(0xF0111720), drawerScrimProgress),
+                        lerp(Color(0x2C111720), Color(0xF51B202B), drawerScrimProgress),
+                        lerp(Color(0x78111720), Color(0xF51B202B), drawerScrimProgress),
+                    ),
+                ),
             ),
     ) {
         // Subtle teal and rose light fields bring the Hyprland palette through
@@ -300,67 +353,94 @@ fun AstraHomeScreen(
                 .imePadding()
                 .padding(horizontal = 16.dp),
         ) {
-            if (isDrawerOpen) {
-                AppDrawerHeader(
-                    appCount = visibleApps.size,
-                    onBack = {
-                        isDrawerOpen = false
-                        query = ""
-                        focusManager.clearFocus()
-                    },
-                    onOpenSettings = { showModeDialog = true },
-                )
-                SearchField(
-                    value = query,
-                    onValueChange = { query = it },
-                    onSearch = {
-                        val first = visibleApps.firstOrNull()
-                        if (query.isNotBlank() && first != null) {
+            AnimatedContent(
+                targetState = isDrawerOpen,
+                modifier = Modifier.weight(1f),
+                transitionSpec = {
+                    val enter = if (targetState) {
+                        fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                            slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 12 } +
+                            scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = 0.985f)
+                    } else {
+                        fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                            slideInVertically(tween(260, easing = FastOutSlowInEasing)) { -it / 28 } +
+                            scaleIn(tween(240, easing = FastOutSlowInEasing), initialScale = 0.99f)
+                    }
+                    val exit = if (targetState) {
+                        fadeOut(tween(130, easing = FastOutSlowInEasing)) +
+                            slideOutVertically(tween(160, easing = FastOutSlowInEasing)) { -it / 32 } +
+                            scaleOut(tween(150), targetScale = 0.985f)
+                    } else {
+                        fadeOut(tween(130, easing = FastOutSlowInEasing)) +
+                            slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 12 } +
+                            scaleOut(tween(160), targetScale = 0.985f)
+                    }
+                    enter togetherWith exit
+                },
+                label = "home-drawer-transition",
+            ) { drawerOpen ->
+                if (drawerOpen) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                    AppDrawerHeader(
+                        appCount = visibleApps.size,
+                        onBack = {
                             isDrawerOpen = false
                             query = ""
-                            keyboardController?.hide()
                             focusManager.clearFocus()
-                            onLaunchApp(first)
-                        }
-                    },
-                    autoFocus = focusSearch,
-                    onAutoFocused = { focusSearch = false },
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 20.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = if (query.isBlank()) "Tüm uygulamalar" else "Arama sonuçları",
-                        color = AstraText,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        },
+                        onOpenSettings = { showModeDialog = true },
                     )
-                }
-
-                if (visibleApps.isEmpty()) {
-                    Box(
+                    SearchField(
+                        value = query,
+                        onValueChange = { query = it },
+                        onSearch = {
+                            val first = visibleApps.firstOrNull()
+                            if (query.isNotBlank() && first != null) {
+                                isDrawerOpen = false
+                                query = ""
+                                keyboardController?.hide()
+                                focusManager.clearFocus()
+                                onLaunchApp(first)
+                            }
+                        },
+                        autoFocus = focusSearch,
+                        onAutoFocused = { focusSearch = false },
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center,
+                            .padding(top = 20.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = if (apps.isEmpty()) "Uygulamalar yükleniyor…" else "Eşleşen uygulama yok",
-                                color = AstraMuted,
-                                textAlign = TextAlign.Center,
-                            )
-                            Text(
-                                text = "Başka bir ad veya paket adı dene",
-                                modifier = Modifier.padding(top = 6.dp),
-                                color = AstraMuted.copy(alpha = 0.65f),
-                                fontSize = 11.sp,
-                            )
-                        }
+                        Text(
+                            text = if (query.isBlank()) "Tüm uygulamalar" else "Arama sonuçları",
+                            color = AstraText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+
+                    if (visibleApps.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = if (apps.isEmpty()) "Uygulamalar yükleniyor…" else "Eşleşen uygulama yok",
+                                    color = AstraMuted,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Text(
+                                    text = "Başka bir ad veya paket adı dene",
+                                    modifier = Modifier.padding(top = 6.dp),
+                                    color = AstraMuted.copy(alpha = 0.65f),
+                                    fontSize = 11.sp,
+                                )
+                            }
                     }
                 } else {
                     LazyVerticalGrid(
@@ -376,10 +456,11 @@ fun AstraHomeScreen(
                         ) { app ->
                             AppTile(
                                 app = app,
-                                isPinned = pinnedApps.any { it.componentName == app.componentName },
+                                modifier = Modifier.animateItem(),
+                                isPinned = app.componentName in pinnedComponents,
                                 showPinAction = launcherMode == LauncherMode.DRAWER,
-                                isFavorite = favorites.any { it.componentName == app.componentName },
-                                isInFolder = folderApps.any { it.componentName == app.componentName },
+                                isFavorite = app.componentName in favoriteComponents,
+                                isInFolder = app.componentName in folderComponents,
                                 onClick = {
                                     isDrawerOpen = false
                                     query = ""
@@ -394,110 +475,115 @@ fun AstraHomeScreen(
                         }
                     }
                 }
-            } else {
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.weight(1f),
-                    key = { page -> page },
-                ) { page ->
-                    val pageApps = homePages.getOrNull(page).orEmpty()
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 76.dp),
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        // Service cards live on the first page only.
-                        if (page == 0) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                Row(
-                                    modifier = Modifier
-                                        .wrapContentWidth()
-                                        .widthIn(max = 420.dp)
-                                        .fillMaxWidth()
-                                        .padding(bottom = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                ) {
-                                    HomeHeroCard(
-                                        time = timeLabel,
-                                        date = dateLabel,
-                                        greeting = greetingForHour(now.hour),
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    QuickInfoCard(
-                                        modifier = Modifier.weight(1f),
-                                        label = weekdayLabel,
-                                        value = now.dayOfMonth.toString(),
-                                        detail = monthLabel,
+                    }
+                } else {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.weight(1f),
+                        key = { page -> page },
+                    ) { page ->
+                        val pageApps = homePages.getOrNull(page).orEmpty()
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 76.dp),
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            // Service cards live on the first page only.
+                            if (page == 0) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    Row(
+                                        modifier = Modifier
+                                            .wrapContentWidth()
+                                            .widthIn(max = 420.dp)
+                                            .fillMaxWidth()
+                                            .padding(bottom = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    ) {
+                                        HomeHeroCard(
+                                            time = timeLabel,
+                                            date = dateLabel,
+                                            greeting = greetingForHour(now.hour),
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        QuickInfoCard(
+                                            modifier = Modifier.weight(1f),
+                                            label = weekdayLabel,
+                                            value = now.dayOfMonth.toString(),
+                                            detail = monthLabel,
+                                        )
+                                    }
+                                }
+                            }
+                            if (page == 0 && folderApps.isNotEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    LargeFolderRow(
+                                        folders = splitIntoLargeFolders(folderApps),
+                                        folderNames = folderNames,
+                                        onLaunchApp = onLaunchApp,
+                                        onRemove = onToggleFolder,
+                                        onRenameFolder = onRenameFolder,
                                     )
                                 }
                             }
-                        }
-                        if (page == 0 && folderApps.isNotEmpty()) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                LargeFolderRow(
-                                    folders = splitIntoLargeFolders(folderApps),
-                                    folderNames = folderNames,
-                                    onLaunchApp = onLaunchApp,
-                                    onRemove = onToggleFolder,
-                                    onRenameFolder = onRenameFolder,
+                            if (pageApps.isEmpty() && (page != 0 || folderApps.isEmpty())) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    EmptyHomeShortcuts(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onOpenDrawer = { isDrawerOpen = true },
+                                    )
+                                }
+                            }
+                            items(
+                                pageApps,
+                                key = { it.componentName.flattenToString() + it.user.hashCode() },
+                            ) { app ->
+                                AppTile(
+                                    app = app,
+                                    modifier = Modifier.animateItem(),
+                                    isPinned = app.componentName in pinnedComponents,
+                                    showPinAction = launcherMode == LauncherMode.DRAWER,
+                                    isFavorite = app.componentName in favoriteComponents,
+                                    isInFolder = app.componentName in folderComponents,
+                                    onClick = { onLaunchApp(app) },
+                                    onTogglePinned = { onTogglePinned(app) },
+                                    onToggleFavorite = { onToggleFavorite(app) },
+                                    onToggleFolder = { onToggleFolder(app) },
                                 )
                             }
-                        }
-                        if (pageApps.isEmpty() && (page != 0 || folderApps.isEmpty())) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                EmptyHomeShortcuts(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onOpenDrawer = { isDrawerOpen = true },
-                                )
-                            }
-                        }
-                        items(
-                            pageApps,
-                            key = { it.componentName.flattenToString() + it.user.hashCode() },
-                        ) { app ->
-                            AppTile(
-                                app = app,
-                                isPinned = launcherMode == LauncherMode.DRAWER,
-                                showPinAction = launcherMode == LauncherMode.DRAWER,
-                                isFavorite = favorites.any { it.componentName == app.componentName },
-                                isInFolder = folderApps.any { it.componentName == app.componentName },
-                                onClick = { onLaunchApp(app) },
-                                onTogglePinned = { onTogglePinned(app) },
-                                onToggleFavorite = { onToggleFavorite(app) },
-                                onToggleFolder = { onToggleFolder(app) },
-                            )
                         }
                     }
-                }
 
-                if (homePageCount > 1) {
-                    HomePageIndicator(
-                        pageCount = homePageCount,
-                        currentPage = pagerState.currentPage,
-                        modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+                    if (homePageCount > 1) {
+                        HomePageIndicator(
+                            pageCount = homePageCount,
+                            currentPage = pagerState.currentPage,
+                            modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+                        )
+                    }
+
+                    AppDrawerHandle(
+                        modifier = Modifier.padding(top = 4.dp),
+                        onOpenDrawer = { isDrawerOpen = true },
+                        onOpenSearch = {
+                            focusSearch = true
+                            isDrawerOpen = true
+                        },
+                        onOpenSettings = { showModeDialog = true },
                     )
+
+                    FavoriteDock(
+                        favorites = favorites,
+                        onLaunchApp = onLaunchApp,
+                        onToggleFavorite = onToggleFavorite,
+                        onMoveFavorite = onMoveFavorite,
+                        onOpenDrawer = { isDrawerOpen = true },
+                        modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
+                    )
+                    }
                 }
-
-                AppDrawerHandle(
-                    modifier = Modifier.padding(top = 4.dp),
-                    onOpenDrawer = { isDrawerOpen = true },
-                    onOpenSearch = {
-                        focusSearch = true
-                        isDrawerOpen = true
-                    },
-                    onOpenSettings = { showModeDialog = true },
-                )
-
-                FavoriteDock(
-                    favorites = favorites,
-                    onLaunchApp = onLaunchApp,
-                    onToggleFavorite = onToggleFavorite,
-                    onMoveFavorite = onMoveFavorite,
-                    onOpenDrawer = { isDrawerOpen = true },
-                    modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
-                )
             }
         }
     }
@@ -590,14 +676,26 @@ private fun HomePageIndicator(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(pageCount) { page ->
+            val selected = page == currentPage
+            val indicatorWidth by animateDpAsState(
+                targetValue = if (selected) 16.dp else 6.dp,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+                label = "page-indicator-width",
+            )
+            val indicatorColor by animateColorAsState(
+                targetValue = if (selected) AstraTeal else AstraText.copy(alpha = 0.4f),
+                animationSpec = tween(180, easing = FastOutSlowInEasing),
+                label = "page-indicator-color",
+            )
             Box(
                 modifier = Modifier
                     .padding(horizontal = 3.dp)
-                    .size(width = if (page == currentPage) 16.dp else 6.dp, height = 6.dp)
+                    .size(width = indicatorWidth, height = 6.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (page == currentPage) AstraTeal else AstraText.copy(alpha = 0.4f),
-                    ),
+                    .background(indicatorColor),
             )
         }
     }
@@ -612,6 +710,7 @@ private fun AppDrawerHandle(
 ) {
     val latestOnOpenDrawer by rememberUpdatedState(onOpenDrawer)
     val swipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+    val searchInteractionSource = remember { MutableInteractionSource() }
 
     // Search pill: tap it to type right away, swipe it upwards to browse apps.
     Row(
@@ -658,7 +757,11 @@ private fun AppDrawerHandle(
                     .clip(RoundedCornerShape(50))
                     .background(Glass)
                     .border(1.dp, GlassEdge, RoundedCornerShape(50))
-                    .combinedClickable(onClick = onOpenSearch)
+                    .pressScale(searchInteractionSource, pressedScale = 0.97f)
+                    .combinedClickable(
+                        interactionSource = searchInteractionSource,
+                        onClick = onOpenSearch,
+                    )
                     .padding(horizontal = 18.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -744,15 +847,26 @@ private fun HomeHeroCard(
                     letterSpacing = 0.8.sp,
                 )
             }
-            Text(
-                text = time,
-                color = AstraTeal,
-                fontSize = if (time.length > 5) 34.sp else 43.sp,
-                fontWeight = FontWeight.Light,
-                fontFamily = FontFamily.Monospace,
-                maxLines = 1,
-                softWrap = false,
-            )
+            AnimatedContent(
+                targetState = time,
+                transitionSpec = {
+                    (slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 } +
+                        fadeIn(tween(150))) togetherWith
+                        (slideOutVertically(tween(150, easing = FastOutSlowInEasing)) { -it / 2 } +
+                            fadeOut(tween(110)))
+                },
+                label = "clock-minute-transition",
+            ) { displayedTime ->
+                Text(
+                    text = displayedTime,
+                    color = AstraTeal,
+                    fontSize = if (displayedTime.length > 5) 34.sp else 43.sp,
+                    fontWeight = FontWeight.Light,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
             Text(
                 text = date,
                 color = AstraText,
@@ -829,11 +943,13 @@ private fun EmptyHomeShortcuts(
     modifier: Modifier = Modifier,
     onOpenDrawer: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
+            .pressScale(interactionSource, pressedScale = 0.985f)
             .clip(CardShape)
             .background(Glass)
-            .combinedClickable(onClick = onOpenDrawer)
+            .combinedClickable(interactionSource = interactionSource, onClick = onOpenDrawer)
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -969,7 +1085,11 @@ private fun SearchField(
                     }
                 },
             )
-            if (value.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = value.isNotEmpty(),
+                enter = fadeIn(tween(120)) + scaleIn(tween(160), initialScale = 0.82f),
+                exit = fadeOut(tween(100)) + scaleOut(tween(100), targetScale = 0.82f),
+            ) {
                 IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(32.dp)) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -986,6 +1106,7 @@ private fun SearchField(
 @Composable
 private fun AppTile(
     app: LauncherApp,
+    modifier: Modifier = Modifier,
     isPinned: Boolean,
     showPinAction: Boolean,
     isFavorite: Boolean,
@@ -996,12 +1117,15 @@ private fun AppTile(
     onToggleFolder: () -> Unit,
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .pressScale(interactionSource)
             .clip(RoundedCornerShape(18.dp))
             .combinedClickable(
+                interactionSource = interactionSource,
                 onClick = onClick,
                 onLongClick = { menuExpanded = true },
             )
@@ -1147,12 +1271,22 @@ private fun LargeFolder(
                                 .fillMaxHeight(),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (app != null) {
-                                LargeFolderIcon(
-                                    app = app,
-                                    onClick = { onLaunchApp(app) },
-                                    onRemove = { onRemove(app) },
-                                )
+                            AnimatedContent(
+                                targetState = app,
+                                transitionSpec = {
+                                    (fadeIn(tween(150)) +
+                                        scaleIn(tween(210, easing = FastOutSlowInEasing), initialScale = 0.9f)) togetherWith
+                                        (fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.9f))
+                                },
+                                label = "large-folder-cell-$row-$column",
+                            ) { displayedApp ->
+                                if (displayedApp != null) {
+                                    LargeFolderIcon(
+                                        app = displayedApp,
+                                        onClick = { onLaunchApp(displayedApp) },
+                                        onRemove = { onRemove(displayedApp) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -1230,6 +1364,7 @@ private fun LargeFolderIcon(
     onRemove: () -> Unit,
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
     Box {
         Image(
             bitmap = app.icon,
@@ -1239,7 +1374,9 @@ private fun LargeFolderIcon(
                 .padding(4.dp)
                 .aspectRatio(1f)
                 .clip(IconShape)
+                .pressScale(interactionSource)
                 .combinedClickable(
+                    interactionSource = interactionSource,
                     onClick = onClick,
                     onLongClick = { menuExpanded = true },
                 ),
@@ -1311,12 +1448,15 @@ private fun FavoriteDockItem(
     onRemove: () -> Unit,
 ) {
     var menuExpanded by remember(app?.componentName) { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .pressScale(interactionSource)
                 .clip(RoundedCornerShape(16.dp))
                 .combinedClickable(
+                    interactionSource = interactionSource,
                     onClick = onClick,
                     onLongClick = if (app == null) null else {
                         { menuExpanded = true }
@@ -1325,28 +1465,38 @@ private fun FavoriteDockItem(
                 .padding(horizontal = 2.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (app != null) {
-                Image(
-                    bitmap = app.icon,
-                    contentDescription = app.label,
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(IconShape),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(IconShape)
-                        .background(Glass),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Dock'a uygulama ekle",
-                        tint = AstraText,
-                        modifier = Modifier.size(22.dp),
+            AnimatedContent(
+                targetState = app,
+                transitionSpec = {
+                    (fadeIn(tween(160)) +
+                        scaleIn(tween(220, easing = FastOutSlowInEasing), initialScale = 0.88f)) togetherWith
+                        (fadeOut(tween(110)) + scaleOut(tween(140), targetScale = 0.9f))
+                },
+                label = "favorite-dock-slot-$index",
+            ) { displayedApp ->
+                if (displayedApp != null) {
+                    Image(
+                        bitmap = displayedApp.icon,
+                        contentDescription = displayedApp.label,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(IconShape),
                     )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(IconShape)
+                            .background(Glass),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Dock'a uygulama ekle",
+                            tint = AstraText,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
             }
         }

@@ -2,6 +2,15 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.10.0-dev
+
+- Animate transitions between the home desktop and app drawer with restrained slide, scale and fade motion plus a smoothly blended wallpaper scrim.
+- Add a consistent spring-based press response to app tiles, folder icons, the search pill, empty desktop card and favorites dock.
+- Animate keyed grid-item placement while filtering, and animate dock slots, folder cells, page indicators and the minute clock.
+- Precompute favorite, pinned and folder membership sets so visible tiles do not repeatedly scan the same lists during composition.
+- Add the explicitly pinned-by-BOM Compose Animation module.
+- Increment Android versionCode to 17.
+
 ## 0.9.0-dev
 
 - Keep the last known app list and saved shortcuts when a temporary LauncherApps scan fails; do not prune favorites, pinned apps or folders from a failed scan.

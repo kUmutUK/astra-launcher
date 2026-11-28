@@ -105,22 +105,30 @@ if not greeting_test.exists():
     fail("time-of-day greeting unit tests are missing")
 
 home_screen = (ROOT / "app/src/main/java/dev/kumutuk/astra/AstraHomeScreen.kt").read_text(encoding="utf-8")
-for required in ("ClockCard(", "ServiceInfoCard(", "SearchField(", "LazyVerticalGrid(", "greetingForHour(now.hour)"):
+for required in (
+    "HomeHeroCard(",
+    "QuickInfoCard(",
+    "AppDrawerHeader(",
+    "SearchField(",
+    "FavoriteDock(",
+    "EmptyHomeShortcuts(",
+    "BackHandler(enabled = true)",
+):
     if required not in home_screen:
-        fail(f"Harmony-inspired home screen is missing required component: {required}")
-if "lightColorScheme(" not in (ROOT / "app/src/main/java/dev/kumutuk/astra/AstraTheme.kt").read_text(encoding="utf-8"):
-    fail("Harmony-inspired light surface palette is missing")
+        fail(f"Home launcher is missing required component or behavior: {required}")
+
+theme = (ROOT / "app/src/main/java/dev/kumutuk/astra/AstraTheme.kt").read_text(encoding="utf-8")
+if "darkColorScheme(" not in theme:
+    fail("NixOS-inspired dark surface palette is missing")
+
 main_activity = (ROOT / "app/src/main/java/dev/kumutuk/astra/MainActivity.kt").read_text(encoding="utf-8")
-if "isAppearanceLightStatusBars = true" not in main_activity:
-    fail("light status-bar icon contrast must be configured for the light home surface")
-if "versionCode = 4" not in app_build or 'versionName = "0.3.1-dev"' not in app_build:
-    fail("adaptive card hotfix must increment the app version")
-if "import androidx.compose.foundation.layout.heightIn" not in home_screen:
-    fail("adaptive summary-card sizing must import heightIn")
-if "modifier = modifier.heightIn(min = 116.dp)" not in home_screen:
-    fail("summary cards must allow content-driven expansion from a 116dp minimum")
-if "modifier = modifier.height(94.dp)" in home_screen:
-    fail("fixed summary-card height can clip the detail row")
+if "RoleManager.ROLE_HOME" not in home_screen:
+    fail("launcher must request Android's default HOME role")
+if "isAppearanceLightStatusBars = false" not in main_activity:
+    fail("dark status-bar icon contrast must match the dark home surface")
+
+if "versionCode = 5" not in app_build or 'versionName = "0.4.0-dev"' not in app_build:
+    fail("home-screen architecture change must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -130,8 +138,23 @@ for required in ("toggleFavoriteKey", "MAX_FAVORITES", "limitReached"):
 if "getSharedPreferences" not in favorites_store or "favorite_components" not in favorites_store:
     fail("favorite dock selections must persist in app-private preferences")
 if "combinedClickable" not in home_screen or "FavoriteDock(" not in home_screen:
-    fail("home screen must expose long-press favorite controls and the dock")
+    fail("home screen must expose app context actions and the persistent dock")
 if not (ROOT / "app/src/test/java/dev/kumutuk/astra/FavoritesTest.kt").exists():
     fail("favorite toggle regression tests are missing")
+
+pinned_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/PinnedApps.kt").read_text(encoding="utf-8")
+pinned_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/PinnedAppsStore.kt").read_text(encoding="utf-8")
+for required in ("togglePinnedAppKey", "MAX_HOME_SHORTCUTS", "limitReached"):
+    if required not in pinned_logic:
+        fail(f"home shortcut logic is missing invariant: {required}")
+if "getSharedPreferences" not in pinned_store or "home_pinned_components" not in pinned_store:
+    fail("home shortcuts must persist in app-private preferences")
+if not (ROOT / "app/src/test/java/dev/kumutuk/astra/PinnedAppsTest.kt").exists():
+    fail("home shortcut regression tests are missing")
+
+if "BackHandler(enabled = true)" not in home_screen:
+    fail("the launcher root must consume Back instead of finishing the Home activity")
+if "createRequestRoleIntent(RoleManager.ROLE_HOME)" not in home_screen:
+    fail("the launcher must expose Android's default HOME role request")
 
 print("OK: HOME role, package visibility, pinned toolchain, immutable CI actions, app discovery, Harmony-inspired cards, adaptive summary-card height, persistent favorites dock, unit tests and app version.")

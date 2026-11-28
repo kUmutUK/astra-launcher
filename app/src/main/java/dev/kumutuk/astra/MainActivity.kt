@@ -1,6 +1,7 @@
 package dev.kumutuk.astra
 
 import android.content.pm.LauncherApps
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -15,10 +16,12 @@ import java.util.concurrent.Executors
 class MainActivity : ComponentActivity() {
     private val apps = mutableStateOf<List<LauncherApp>>(emptyList())
     private val favorites = mutableStateOf<List<LauncherApp>>(emptyList())
+    private val pinnedApps = mutableStateOf<List<LauncherApp>>(emptyList())
     private val loader = Executors.newSingleThreadExecutor()
     private lateinit var launcherApps: LauncherApps
     private lateinit var repository: LauncherRepository
     private lateinit var favoritesStore: FavoritesStore
+    private lateinit var pinnedAppsStore: PinnedAppsStore
     private var callbackRegistered = false
 
     private val packageCallback = object : LauncherApps.Callback() {
@@ -41,21 +44,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = AndroidColor.TRANSPARENT
+        window.navigationBarColor = AndroidColor.TRANSPARENT
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = true
-            isAppearanceLightNavigationBars = true
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
         }
+
         launcherApps = getSystemService(LauncherApps::class.java)
         repository = LauncherRepository(launcherApps, packageName)
         favoritesStore = FavoritesStore(this)
+        pinnedAppsStore = PinnedAppsStore(this)
 
         setContent {
             AstraTheme {
                 AstraHomeScreen(
                     apps = apps.value,
                     favorites = favorites.value,
+                    pinnedApps = pinnedApps.value,
                     onLaunchApp = ::launchApp,
                     onToggleFavorite = ::toggleFavorite,
+                    onTogglePinned = ::togglePinned,
                 )
             }
         }
@@ -91,10 +100,13 @@ class MainActivity : ComponentActivity() {
         if (!::repository.isInitialized || loader.isShutdown) return
         loader.execute {
             val result = runCatching(repository::loadLaunchableApps).getOrElse { emptyList() }
+            val favoriteKeys = favoritesStore.loadKeys()
+            val pinnedKeys = pinnedAppsStore.loadKeys()
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
                     apps.value = result
-                    favorites.value = resolveFavoriteApps(result, favoritesStore.loadKeys())
+                    favorites.value = resolveFavoriteApps(result, favoriteKeys)
+                    pinnedApps.value = resolvePinnedApps(result, pinnedKeys)
                 }
             }
         }
@@ -104,9 +116,20 @@ class MainActivity : ComponentActivity() {
         val result = favoritesStore.toggle(app.componentName.flattenToString())
         favorites.value = resolveFavoriteApps(apps.value, result.keys)
         val message = when {
-            result.limitReached -> "En fazla $MAX_FAVORITES favori sabitleyebilirsin"
-            result.isPinned -> "${app.label} favori dock'a eklendi"
-            else -> "${app.label} favorilerden kaldırıldı"
+            result.limitReached -> "Favori dock en fazla $MAX_FAVORITES uygulama tutabilir"
+            result.isPinned -> "${app.label} dock'a eklendi"
+            else -> "${app.label} dock'tan kaldırıldı"
+        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun togglePinned(app: LauncherApp) {
+        val result = pinnedAppsStore.toggle(app.componentName.flattenToString())
+        pinnedApps.value = resolvePinnedApps(apps.value, result.keys)
+        val message = when {
+            result.limitReached -> "Ana ekranda en fazla $MAX_HOME_SHORTCUTS kısayol olabilir"
+            result.isPinned -> "${app.label} ana ekrana eklendi"
+            else -> "${app.label} ana ekrandan kaldırıldı"
         }
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }

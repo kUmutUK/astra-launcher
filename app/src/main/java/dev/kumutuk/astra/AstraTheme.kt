@@ -1,21 +1,22 @@
 package dev.kumutuk.astra
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val AstraColors = lightColorScheme(
-    primary = Color(0xFF667FC9),
-    onPrimary = Color(0xFFFFFFFF),
-    secondary = Color(0xFF8B78C8),
-    onSecondary = Color(0xFFFFFFFF),
-    background = Color(0xFFF1F3F9),
-    surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFE6EAF4),
-    onBackground = Color(0xFF293149),
-    onSurface = Color(0xFF293149),
-    onSurfaceVariant = Color(0xFF727D96),
+private val AstraColors = darkColorScheme(
+    primary = Color(0xFF76C4D7),
+    onPrimary = Color(0xFF10232A),
+    secondary = Color(0xFFEAB2C2),
+    onSecondary = Color(0xFF2B1D24),
+    tertiary = Color(0xFFE2B86B),
+    background = Color(0xFF11151D),
+    surface = Color(0xFF1B202B),
+    surfaceVariant = Color(0xFF262D3A),
+    onBackground = Color(0xFFF0F2F7),
+    onSurface = Color(0xFFF0F2F7),
+    onSurfaceVariant = Color(0xFFA0A9BA),
 )
 
 @Composable

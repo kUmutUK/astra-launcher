@@ -35,8 +35,10 @@ jobs:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
           components: rustfmt
 
-      - name: Format Rust sources
-        run: cargo fmt --manifest-path native/Cargo.toml
+      - name: Format and verify Rust sources
+        run: |
+          cargo fmt --manifest-path native/Cargo.toml
+          cargo fmt --manifest-path native/Cargo.toml -- --check
 
       - name: Upload rustfmt-normalized sources for review
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

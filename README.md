@@ -10,7 +10,7 @@ Astra is a native Android HOME-role launcher. It is designed as a daily home scr
 - Adapt home and app-drawer grids to available width instead of assuming a fixed four-column layout.
 - Follow Android's preferred 12/24-hour clock setting and use a locale-aware time pattern.
 - Debounce bursts of package-change callbacks so rapid installs/updates do not queue repeated full app scans.
-- Cache rasterized app icons by package, activity, user and package update timestamp; invalidate only changed packages and always refresh app labels.
+- Cache rasterized app icons by package, activity and user, with package-specific invalidation; invalidate only changed packages and always refresh app labels.
 - Normalize Unicode text before Turkish-insensitive search so composed and decomposed accents match consistently.
 - Increment Android versionCode to 11.
 

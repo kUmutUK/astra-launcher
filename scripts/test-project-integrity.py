@@ -234,8 +234,8 @@ for required in (
     "left = size.width * 0.5f",
     "translationX = -splitDistance * 4.dp.toPx()",
     "translationX = splitDistance * 4.dp.toPx()",
-    "rotationY = -offset * 24f",
-    "rotationY = offset * 24f",
+    "rotationY = -offset * 16f",
+    "rotationY = offset * 16f",
 ):
     if required not in home_screen:
         fail(f"fluid motion or indexed launcher state is missing: {required}")

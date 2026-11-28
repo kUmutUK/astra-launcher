@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
     private val pinnedApps = mutableStateOf<List<LauncherApp>>(emptyList())
     private val folderApps = mutableStateOf<List<LauncherApp>>(emptyList())
     private val folderNames = mutableStateOf<List<String>>(emptyList())
+    private val launcherMode = mutableStateOf(LauncherMode.STANDARD)
     private val homeLaunchSerial = mutableStateOf(0)
     private val loader = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -34,6 +35,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var favoritesStore: FavoritesStore
     private lateinit var pinnedAppsStore: PinnedAppsStore
     private lateinit var largeFolderStore: LargeFolderStore
+    private lateinit var launcherModeStore: LauncherModeStore
     private var callbackRegistered = false
     private var homeRoleRequestInFlight = false
 
@@ -91,7 +93,9 @@ class MainActivity : ComponentActivity() {
         favoritesStore = FavoritesStore(this)
         pinnedAppsStore = PinnedAppsStore(this)
         largeFolderStore = LargeFolderStore(this)
+        launcherModeStore = LauncherModeStore(this)
         folderNames.value = largeFolderStore.loadNames()
+        launcherMode.value = launcherModeStore.load()
 
         setContent {
             AstraTheme {
@@ -101,12 +105,14 @@ class MainActivity : ComponentActivity() {
                     pinnedApps = pinnedApps.value,
                     folderApps = folderApps.value,
                     folderNames = folderNames.value,
+                    launcherMode = launcherMode.value,
                     homeLaunchSerial = homeLaunchSerial.value,
                     onLaunchApp = ::launchApp,
                     onToggleFavorite = ::toggleFavorite,
                     onTogglePinned = ::togglePinned,
                     onToggleFolder = ::toggleFolder,
                     onRenameFolder = ::renameFolder,
+                    onLauncherModeChange = ::setLauncherMode,
                 )
             }
         }
@@ -283,6 +289,10 @@ class MainActivity : ComponentActivity() {
 
     private fun renameFolder(index: Int, name: String) {
         folderNames.value = largeFolderStore.rename(index, name)
+    }
+
+    private fun setLauncherMode(mode: LauncherMode) {
+        launcherMode.value = launcherModeStore.save(mode)
     }
 
     private fun launchApp(app: LauncherApp) {

@@ -165,7 +165,7 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 13" not in app_build or 'versionName = "0.7.1-dev"' not in app_build:
+if "versionCode = 14" not in app_build or 'versionName = "0.8.0-dev"' not in app_build:
     fail("large folder changes must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -248,14 +248,31 @@ for store_path in (
 if "availableComponents" not in main_activity or "isPackageInstalled" in main_activity:
     fail("Activity refresh must prune shortcuts from the current launchable component list")
 
+mode_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherMode.kt").read_text(encoding="utf-8")
+mode_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherModeStore.kt").read_text(encoding="utf-8")
+for required in ("STANDARD", "DRAWER", 'STANDARD("standard")', 'DRAWER("drawer")', "?: STANDARD"):
+    if required not in mode_logic:
+        fail(f"launcher mode model is missing invariant: {required}")
+for required in ("getSharedPreferences", "KEY_LAUNCHER_MODE", "LauncherMode.fromStorage", "preferences.edit()"):
+    if required not in mode_store:
+        fail(f"launcher mode persistence is missing: {required}")
+if "launcherMode = launcherMode.value" not in main_activity or "onLauncherModeChange = ::setLauncherMode" not in main_activity:
+    fail("launcher mode must be loaded and wired through Activity state")
+if "remember(launcherMode)" not in home_screen or "LauncherModeDialog(" not in home_screen:
+    fail("launcher mode selection must update the home surface and expose its settings dialog")
+if "launcherMode == LauncherMode.DRAWER" not in home_screen or "primaryDrawer = launcherMode == LauncherMode.DRAWER" not in home_screen:
+    fail("drawer mode must open the app list as the primary Home surface")
+if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists():
+    fail("launcher mode default and persistence regression tests are missing")
+
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.7.1-dev" not in validation_doc:
+if "Required checks for 0.8.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
-if "Required checks for 0.7.0-dev" in validation_doc:
+if "Required checks for 0.7.1-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")
 
 readme = (ROOT / "README.md").read_text(encoding="utf-8")
 if "Folders, real Android AppWidget hosting" in readme:
     fail("README must not list implemented large folders as a future milestone")
 
-print("OK: HOME role lifecycle, wallpaper and adaptive icons, pinned toolchain, responsive grids, system clock preference, cached/debounced package refresh, Unicode-aware Turkish search, persistent shortcuts, favorites dock, large folders, unit tests and app version.")
+print("OK: HOME role lifecycle, persisted standard/drawer modes, wallpaper and adaptive icons, responsive grids, cached package refresh, Turkish search, persistent shortcuts, favorites dock, large folders and tests.")

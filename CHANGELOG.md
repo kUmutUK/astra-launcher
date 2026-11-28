@@ -2,6 +2,13 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.8.0-dev
+
+- Add selectable Standard and Drawer launch modes; Standard is the default and the selected mode persists across restarts.
+- Drawer mode opens the full app list directly from Android HOME, while Standard retains the existing desktop and swipe-up app drawer.
+- Add regression coverage for the Standard default, saved mode values and safe fallback for unknown preferences.
+- Increment Android versionCode to 14.
+
 ## 0.7.1-dev
 
 - Add persistent, editable names for both large folders with whitespace normalization and safe Unicode code-point limits.

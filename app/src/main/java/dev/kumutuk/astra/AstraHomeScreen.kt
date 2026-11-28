@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -50,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -113,18 +115,23 @@ fun AstraHomeScreen(
     pinnedApps: List<LauncherApp>,
     folderApps: List<LauncherApp>,
     folderNames: List<String>,
+    launcherMode: LauncherMode,
     homeLaunchSerial: Int,
     onLaunchApp: (LauncherApp) -> Unit,
     onToggleFavorite: (LauncherApp) -> Unit,
     onTogglePinned: (LauncherApp) -> Unit,
     onToggleFolder: (LauncherApp) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
+    onLauncherModeChange: (LauncherMode) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    var isDrawerOpen by remember { mutableStateOf(false) }
+    var isDrawerOpen by remember(launcherMode) {
+        mutableStateOf(launcherMode == LauncherMode.DRAWER)
+    }
     var query by remember { mutableStateOf("") }
     var focusSearch by remember { mutableStateOf(false) }
+    var showModeDialog by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
 
     LaunchedEffect(Unit) {
@@ -140,10 +147,10 @@ fun AstraHomeScreen(
     val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
 
     // Android reuses this singleTask activity for the system HOME intent.
-    // Restore the desktop instead of keeping a stale drawer/search surface.
+    // Restore the surface selected in the persistent launcher mode.
     LaunchedEffect(homeLaunchSerial) {
         if (homeLaunchSerial > 0) {
-            isDrawerOpen = false
+            isDrawerOpen = launcherMode == LauncherMode.DRAWER
             query = ""
             keyboardController?.hide()
             focusManager.clearFocus()
@@ -151,18 +158,17 @@ fun AstraHomeScreen(
         }
     }
 
-    // Keep the root Home activity alive. Back closes the app drawer first and
-    // otherwise leaves the user on the launcher instead of finishing it.
+    // Keep the root Home activity alive. In Standard mode Back closes the
+    // temporary drawer; in Drawer mode the app list remains the HOME surface.
     BackHandler(enabled = true) {
         when {
-            isDrawerOpen -> {
-                isDrawerOpen = false
+            query.isNotEmpty() -> {
                 query = ""
                 keyboardController?.hide()
                 focusManager.clearFocus()
             }
-            query.isNotEmpty() -> {
-                query = ""
+            isDrawerOpen && launcherMode == LauncherMode.STANDARD -> {
+                isDrawerOpen = false
                 keyboardController?.hide()
                 focusManager.clearFocus()
             }
@@ -256,11 +262,13 @@ fun AstraHomeScreen(
             if (isDrawerOpen) {
                 AppDrawerHeader(
                     appCount = visibleApps.size,
+                    primaryDrawer = launcherMode == LauncherMode.DRAWER,
                     onBack = {
                         isDrawerOpen = false
                         query = ""
                         focusManager.clearFocus()
                     },
+                    onOpenSettings = { showModeDialog = true },
                 )
                 SearchField(
                     value = query,
@@ -268,7 +276,7 @@ fun AstraHomeScreen(
                     onSearch = {
                         val first = visibleApps.firstOrNull()
                         if (query.isNotBlank() && first != null) {
-                            isDrawerOpen = false
+                            isDrawerOpen = launcherMode == LauncherMode.DRAWER
                             query = ""
                             keyboardController?.hide()
                             focusManager.clearFocus()
@@ -332,7 +340,7 @@ fun AstraHomeScreen(
                                 isFavorite = favorites.any { it.componentName == app.componentName },
                                 isInFolder = folderApps.any { it.componentName == app.componentName },
                                 onClick = {
-                                    isDrawerOpen = false
+                                    isDrawerOpen = launcherMode == LauncherMode.DRAWER
                                     query = ""
                                     keyboardController?.hide()
                                     focusManager.clearFocus()
@@ -437,6 +445,7 @@ fun AstraHomeScreen(
                         focusSearch = true
                         isDrawerOpen = true
                     },
+                    onOpenSettings = { showModeDialog = true },
                 )
 
                 FavoriteDock(
@@ -447,6 +456,81 @@ fun AstraHomeScreen(
                     modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
                 )
             }
+        }
+    }
+
+    if (showModeDialog) {
+        LauncherModeDialog(
+            selectedMode = launcherMode,
+            onSelect = { selected ->
+                query = ""
+                focusSearch = false
+                keyboardController?.hide()
+                focusManager.clearFocus()
+                onLauncherModeChange(selected)
+                showModeDialog = false
+            },
+            onDismiss = { showModeDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun LauncherModeDialog(
+    selectedMode: LauncherMode,
+    onSelect: (LauncherMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ana ekran modu") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LauncherModeOption(
+                    title = "Standart",
+                    description = "Masaüstü, saat/tarih kartları ve favori dock'u kullan",
+                    selected = selectedMode == LauncherMode.STANDARD,
+                    onClick = { onSelect(LauncherMode.STANDARD) },
+                )
+                LauncherModeOption(
+                    title = "Çekmece",
+                    description = "Ana ekran açıldığında tüm uygulamaları göster",
+                    selected = selectedMode == LauncherMode.DRAWER,
+                    onClick = { onSelect(LauncherMode.DRAWER) },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Kapat")
+            }
+        },
+    )
+}
+
+@Composable
+private fun LauncherModeOption(
+    title: String,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .combinedClickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Column(modifier = Modifier.padding(start = 8.dp)) {
+            Text(text = title, color = AstraText, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = description,
+                color = AstraMuted,
+                fontSize = 11.sp,
+            )
         }
     }
 }
@@ -481,42 +565,58 @@ private fun AppDrawerHandle(
     modifier: Modifier = Modifier,
     onOpenDrawer: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     // Search pill: tap it to type right away, swipe it upwards to browse apps.
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .pointerInput(onOpenDrawer) {
-                detectVerticalDragGestures { change, dragAmount ->
-                    if (dragAmount < -2f) {
-                        change.consume()
-                        onOpenDrawer()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.size(42.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .pointerInput(onOpenDrawer) {
+                    detectVerticalDragGestures { change, dragAmount ->
+                        if (dragAmount < -2f) {
+                            change.consume()
+                            onOpenDrawer()
+                        }
                     }
                 }
-            }
-            .padding(vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(Glass)
-                .border(1.dp, GlassEdge, RoundedCornerShape(50))
-                .combinedClickable(onClick = onOpenSearch)
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(vertical = 4.dp),
+            contentAlignment = Alignment.Center,
         ) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Glass)
+                    .border(1.dp, GlassEdge, RoundedCornerShape(50))
+                    .combinedClickable(onClick = onOpenSearch)
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = "Uygulama ara",
+                    tint = AstraText,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = "Ara",
+                    modifier = Modifier.padding(start = 6.dp),
+                    color = AstraText,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+        IconButton(onClick = onOpenSettings, modifier = Modifier.size(42.dp)) {
             Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = "Uygulama ara",
+                imageVector = Icons.Default.Settings,
+                contentDescription = "Ana ekran modu ayarları",
                 tint = AstraText,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = "Ara",
-                modifier = Modifier.padding(start = 6.dp),
-                color = AstraText,
-                fontSize = 12.sp,
             )
         }
     }
@@ -699,7 +799,9 @@ private fun EmptyHomeShortcuts(
 @Composable
 private fun AppDrawerHeader(
     appCount: Int,
+    primaryDrawer: Boolean,
     onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -707,16 +809,24 @@ private fun AppDrawerHeader(
             .padding(top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
-            Icon(
-                imageVector = Icons.Default.ArrowBack,
-                contentDescription = "Ana ekrana dön",
-                tint = AstraText,
-            )
+        if (primaryDrawer) {
+            Box(modifier = Modifier.size(42.dp))
+        } else {
+            IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = "Ana ekrana dön",
+                    tint = AstraText,
+                )
+            }
         }
-        Column(modifier = Modifier.padding(start = 5.dp)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 5.dp),
+        ) {
             Text(
-                text = "Uygulamalar",
+                text = if (primaryDrawer) "Uygulama çekmecesi" else "Uygulamalar",
                 color = AstraText,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -725,6 +835,13 @@ private fun AppDrawerHeader(
                 text = "$appCount uygulama",
                 color = AstraMuted,
                 fontSize = 11.sp,
+            )
+        }
+        IconButton(onClick = onOpenSettings, modifier = Modifier.size(42.dp)) {
+            Icon(
+                imageVector = Icons.Default.Settings,
+                contentDescription = "Ana ekran modu ayarları",
+                tint = AstraText,
             )
         }
     }

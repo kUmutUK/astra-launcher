@@ -280,7 +280,7 @@ class MainActivity : ComponentActivity() {
                 if (!isFinishing && !isDestroyed) {
                     // Read on the main thread so a concurrent toggle cannot be overwritten.
                     val availableComponents = result
-                        .mapTo(HashSet()) { it.componentName.flattenToString() }
+                        .mapTo(HashSet()) { it.componentKey }
                     val isLaunchableComponent: (String) -> Boolean = availableComponents::contains
                     val favoriteKeys = favoritesStore.prune(isLaunchableComponent)
                     val pinnedKeys = pinnedAppsStore.prune(isLaunchableComponent)
@@ -295,7 +295,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toggleFavorite(app: LauncherApp) {
-        val result = favoritesStore.toggle(app.componentName.flattenToString())
+        val result = favoritesStore.toggle(app.componentKey)
         favorites.value = resolveFavoriteApps(apps.value, result.keys)
         val message = when {
             result.limitReached -> "Favori dock en fazla $MAX_FAVORITES uygulama tutabilir"
@@ -306,12 +306,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun moveFavorite(app: LauncherApp, offset: Int) {
-        val keys = favoritesStore.move(app.componentName.flattenToString(), offset)
+        val keys = favoritesStore.move(app.componentKey, offset)
         favorites.value = resolveFavoriteApps(apps.value, keys)
     }
 
     private fun togglePinned(app: LauncherApp) {
-        val result = pinnedAppsStore.toggle(app.componentName.flattenToString())
+        val result = pinnedAppsStore.toggle(app.componentKey)
         pinnedApps.value = resolvePinnedApps(apps.value, result.keys)
         val message = when {
             result.limitReached -> "Ana ekranda en fazla $MAX_HOME_SHORTCUTS kısayol olabilir"
@@ -322,7 +322,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toggleFolder(app: LauncherApp) {
-        val result = largeFolderStore.toggle(app.componentName.flattenToString())
+        val result = largeFolderStore.toggle(app.componentKey)
         folderApps.value = resolveFolderApps(apps.value, result.keys)
         val message = when {
             result.limitReached -> "Büyük klasörler en fazla $MAX_FOLDER_APPS uygulama tutabilir"
@@ -336,7 +336,7 @@ class MainActivity : ComponentActivity() {
         available: List<LauncherApp>,
         keys: List<String>,
     ): List<LauncherApp> {
-        val byKey = available.associateBy { it.componentName.flattenToString() }
+        val byKey = available.associateBy { it.componentKey }
         return keys.mapNotNull(byKey::get)
     }
 

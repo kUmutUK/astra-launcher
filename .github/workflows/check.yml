@@ -54,8 +54,14 @@ jobs:
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug
 
+      - name: Assemble preview APK
+        run: gradle --no-daemon :app:assemblePreview
+
       - name: Create debug APK checksum
         run: sha256sum app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/app-debug.apk.sha256"
+
+      - name: Create preview APK checksum
+        run: sha256sum app/build/outputs/apk/preview/app-preview.apk > "$RUNNER_TEMP/app-preview.apk.sha256"
 
       - name: Verify validation left the source checkout clean
         run: |
@@ -73,5 +79,15 @@ jobs:
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             ${{ runner.temp }}/app-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload preview APK
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: astra-launcher-preview-${{ github.sha }}
+          path: |
+            app/build/outputs/apk/preview/app-preview.apk
+            ${{ runner.temp }}/app-preview.apk.sha256
           if-no-files-found: error
           retention-days: 14

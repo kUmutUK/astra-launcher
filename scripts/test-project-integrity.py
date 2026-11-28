@@ -86,8 +86,10 @@ if 'androidx-metrics-performance = { module = "androidx.metrics:metrics-performa
     fail("JankStats must be declared in the version catalog")
 if "implementation(libs.androidx.metrics.performance)" not in app_build:
     fail("the app must include JankStats frame diagnostics")
+if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
+    fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.17.5-dev":
+if source_version != "0.18.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -112,7 +114,7 @@ for workflow_path in (ROOT / ".github/workflows").glob("*.yml"):
         fail(f"{workflow_path.name} must install Android Build Tools 36.0.0")
 
 workflow = WORKFLOW.read_text(encoding="utf-8")
-for required in ("testDebugUnitTest", "lintDebug", "assembleDebug", "test-project-integrity.py"):
+for required in ("testDebugUnitTest", "lintDebug", "assembleDebug", "assemblePreview", "test-project-integrity.py"):
     if required not in workflow:
         fail(f"CI workflow does not run required gate: {required}")
 release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
@@ -164,7 +166,11 @@ if "darkColorScheme(" not in theme:
 for required in ("0xFF76C4D7", "0xFFEAB2C2", "0xFFE2B86B", "0xFF1B202B"):
     if required not in home_screen and required not in theme:
         fail(f"the NixOS/Hyprland accent palette is missing: {required}")
-icon_rendering = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherApp.kt").read_text(encoding="utf-8")
+launcher_app = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherApp.kt").read_text(encoding="utf-8")
+for required in ("@Immutable", "val componentKey: String", "val listKey: String", "bitmap.prepareToDraw()"):
+    if required not in launcher_app:
+        fail(f"launcher app hot-path optimisation is missing: {required}")
+icon_rendering = launcher_app
 if "drawAt(canvas, 0, sizePx)" not in icon_rendering:
     fail("adaptive icons must retain Android's platform rendering and mask")
 if "listOfNotNull(background, foreground)" in icon_rendering:
@@ -185,7 +191,7 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 29" not in app_build or 'versionName = "0.17.5-dev"' not in app_build:
+if "versionCode = 30" not in app_build or 'versionName = "0.18.0-dev"' not in app_build:
     fail("reference-matched vertical split Roll must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -255,6 +261,9 @@ for required in (
         fail(f"fluid motion or indexed launcher state is missing: {required}")
 if "RuntimeShader" in home_screen or "RenderEffect" in home_screen:
     fail("home surface splitting must reuse retained Compose drawing layers, not runtime shader effects")
+for required in ("private fun HomeServiceCards(", ".drawBehind {", "currentPage = { pagerState.currentPage }", "val largeFolders = remember(folderApps)"):
+    if required not in home_screen:
+        fail(f"animation-time recomposition isolation is missing: {required}")
 
 
 def composable_block(source: str, function_name: str) -> str:
@@ -364,7 +373,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.17.5-dev" not in validation_doc:
+if "Required checks for 0.18.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")
@@ -386,4 +395,4 @@ mode_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherMode.kt").read
 if "LauncherMode.STANDARD -> allAppKeys" not in mode_logic or "LauncherMode.DRAWER -> pinnedKeys" not in mode_logic:
     fail("desktop mode projection must map Standard to all apps and Drawer to pinned shortcuts")
 
-print("OK: HOME role lifecycle, native 3D page Roll with direct-drawn vertical left/right splitting on home icons, widget cards and folders, stable dock, press feedback and tests.")
+print("OK: HOME role lifecycle, optimized 72-degree Roll with retained vertical split animation, scoped Compose state, preview build and tests.")

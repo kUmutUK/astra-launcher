@@ -78,6 +78,6 @@ internal fun resolvePinnedApps(
     apps: List<LauncherApp>,
     pinnedKeys: List<String>,
 ): List<LauncherApp> {
-    val byKey = apps.associateBy { it.componentName.flattenToString() }
+    val byKey = apps.associateBy { it.componentKey }
     return pinnedKeys.distinct().mapNotNull(byKey::get).take(MAX_HOME_SHORTCUTS)
 }

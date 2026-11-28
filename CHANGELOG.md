@@ -1,3 +1,12 @@
+## 0.18.0-dev
+
+- Preserve the 72° edge-pivoted page Roll and vertical left/right split on app tiles, widget cards and large-folder previews.
+- Move the drawer scrim animation read into the draw phase and isolate the clock/date minute tick inside its own card subtree.
+- Precompute launcher component/list keys, mark launcher app models immutable, pre-upload icon bitmaps and cache large-folder grouping.
+- Add a release-optimised, debug-signed preview build for on-device smoothness comparisons; CI publishes its APK and SHA-256.
+- Keep JankStats debug-only for diagnosis; do not add a per-frame JNI/Rust hop without evidence that it addresses the measured bottleneck.
+- Increment Android versionCode to 30.
+
 ## 0.17.3-dev
 
 - Replace the ineffective RuntimeShader split with two direct, clipped drawing passes for each home app tile, widget card and large-folder preview.

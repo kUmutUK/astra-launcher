@@ -89,6 +89,7 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -270,17 +271,7 @@ fun AstraHomeScreen(
     var query by remember { mutableStateOf("") }
     var focusSearch by remember { mutableStateOf(false) }
     var showModeDialog by remember { mutableStateOf(false) }
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = LocalDateTime.now()
-            // Wake just after the next minute boundary.
-            delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
-        }
-    }
-
-    val drawerScrimProgress by animateFloatAsState(
+    val drawerScrimProgress = animateFloatAsState(
         targetValue = if (isDrawerOpen) 1f else 0f,
         animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
         label = "drawer-scrim-progress",
@@ -298,13 +289,13 @@ fun AstraHomeScreen(
     val desktopAppKeys = remember(apps, pinnedApps, folderApps, launcherMode) {
         selectDesktopAppKeys(
             mode = launcherMode,
-            allAppKeys = apps.map { it.componentName.flattenToString() },
-            pinnedKeys = pinnedApps.map { it.componentName.flattenToString() },
-            folderKeys = folderApps.map { it.componentName.flattenToString() },
+            allAppKeys = apps.map { it.componentKey },
+            pinnedKeys = pinnedApps.map { it.componentKey },
+            folderKeys = folderApps.map { it.componentKey },
         )
     }
     val desktopApps = remember(apps, desktopAppKeys) {
-        val appsByKey = apps.associateBy { it.componentName.flattenToString() }
+        val appsByKey = apps.associateBy { it.componentKey }
         desktopAppKeys.mapNotNull(appsByKey::get)
     }
     val firstPageCapacity = if (folderApps.isNotEmpty()) {
@@ -316,6 +307,7 @@ fun AstraHomeScreen(
         splitHomePages(items = desktopApps, firstPageSize = firstPageCapacity)
     }
     val homePageCount = homePages.size
+    val largeFolders = remember(folderApps) { splitIntoLargeFolders(folderApps) }
     val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
 
     // Attach interaction labels without reading animated progress every frame.
@@ -388,29 +380,6 @@ fun AstraHomeScreen(
             .map { it.app }
             .toList()
     }
-    val dateLabel = remember(now.toLocalDate()) {
-        now.format(DateTimeFormatter.ofPattern("d MMMM", TurkishLocale))
-    }
-    val weekdayLabel = remember(now.toLocalDate()) {
-        now.format(DateTimeFormatter.ofPattern("EEEE", TurkishLocale))
-            .replaceFirstChar { it.titlecase(TurkishLocale) }
-    }
-    val monthLabel = remember(now.toLocalDate()) {
-        now.format(DateTimeFormatter.ofPattern("MMMM", TurkishLocale))
-            .replaceFirstChar { it.titlecase(TurkishLocale) }
-    }
-    val context = LocalContext.current
-    val use24HourClock = AndroidDateFormat.is24HourFormat(context)
-    val timePattern = remember(use24HourClock) {
-        AndroidDateFormat.getBestDateTimePattern(
-            TurkishLocale,
-            if (use24HourClock) "Hm" else "hma",
-        )
-    }
-    val timeFormatter = remember(timePattern) {
-        DateTimeFormatter.ofPattern(timePattern, TurkishLocale)
-    }
-    val timeLabel = now.format(timeFormatter)
 
     LaunchedEffect(homePageCount) {
         if (homePageCount > 0 && pagerState.currentPage >= homePageCount) {
@@ -422,15 +391,19 @@ fun AstraHomeScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        lerp(Color(0x50111720), Color(0xF0111720), drawerScrimProgress),
-                        lerp(Color(0x2C111720), Color(0xF51B202B), drawerScrimProgress),
-                        lerp(Color(0x78111720), Color(0xF51B202B), drawerScrimProgress),
+            // Read the animated value in the draw phase, not during composition.
+            .drawBehind {
+                val progress = drawerScrimProgress.value
+                drawRect(
+                    Brush.verticalGradient(
+                        listOf(
+                            lerp(Color(0x50111720), Color(0xF0111720), progress),
+                            lerp(Color(0x2C111720), Color(0xF51B202B), progress),
+                            lerp(Color(0x78111720), Color(0xF51B202B), progress),
+                        ),
                     ),
-                ),
-            ),
+                )
+            },
     ) {
         // Subtle teal and rose light fields bring the Hyprland palette through
         // without hiding the user's wallpaper.
@@ -562,7 +535,7 @@ fun AstraHomeScreen(
                     ) {
                         items(
                             visibleApps,
-                            key = { it.componentName.flattenToString() + it.user.hashCode() },
+                            key = { it.listKey },
                         ) { app ->
                             AppTile(
                                 app = app,
@@ -630,35 +603,13 @@ fun AstraHomeScreen(
                             // Service cards live on the first page only.
                             if (page == 0) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
-                                    Row(
-                                        modifier = Modifier
-                                            .wrapContentWidth()
-                                            .widthIn(max = 420.dp)
-                                            .fillMaxWidth()
-                                            .padding(bottom = 8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    ) {
-                                        HomeHeroCard(
-                                            time = timeLabel,
-                                            date = dateLabel,
-                                            greeting = greetingForHour(now.hour),
-                                            modifier = Modifier.weight(1f),
-                                            pageOffset = pageOffset,
-                                                )
-                                        QuickInfoCard(
-                                            modifier = Modifier.weight(1f),
-                                            label = weekdayLabel,
-                                            value = now.dayOfMonth.toString(),
-                                            detail = monthLabel,
-                                            pageOffset = pageOffset,
-                                                )
-                                    }
+                                    HomeServiceCards(pageOffset = pageOffset)
                                 }
                             }
                             if (page == 0 && folderApps.isNotEmpty()) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
                                     LargeFolderRow(
-                                        folders = splitIntoLargeFolders(folderApps),
+                                        folders = largeFolders,
                                         folderNames = folderNames,
                                         onLaunchApp = onLaunchApp,
                                         onRemove = onToggleFolder,
@@ -677,7 +628,7 @@ fun AstraHomeScreen(
                             }
                             itemsIndexed(
                                 pageApps,
-                                key = { _, app -> app.componentName.flattenToString() + app.user.hashCode() },
+                                key = { _, app -> app.componentKey + app.user.hashCode() },
                             ) { index, app ->
                                 AppTile(
                                     app = app,
@@ -699,7 +650,7 @@ fun AstraHomeScreen(
                     if (homePageCount > 1) {
                         HomePageIndicator(
                             pageCount = homePageCount,
-                            currentPage = pagerState.currentPage,
+                            currentPage = { pagerState.currentPage },
                             modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
                         )
                     }
@@ -807,7 +758,7 @@ private fun LauncherModeOption(
 @Composable
 private fun HomePageIndicator(
     pageCount: Int,
-    currentPage: Int,
+    currentPage: () -> Int,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -816,7 +767,7 @@ private fun HomePageIndicator(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(pageCount) { page ->
-            val selected = page == currentPage
+            val selected = page == currentPage()
             val indicatorWidth by animateDpAsState(
                 targetValue = if (selected) 16.dp else 6.dp,
                 animationSpec = spring(
@@ -926,6 +877,67 @@ private fun AppDrawerHandle(
                 tint = AstraText,
             )
         }
+    }
+}
+
+/**
+ * Keeps minute ticks and date formatting inside the service-card subtree.
+ * The original page-linked left/right split remains attached to both cards.
+ */
+@Composable
+private fun HomeServiceCards(pageOffset: State<Float>?) {
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = LocalDateTime.now()
+            delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
+        }
+    }
+
+    val today = now.toLocalDate()
+    val dateLabel = remember(today) {
+        today.format(DateTimeFormatter.ofPattern("d MMMM", TurkishLocale))
+    }
+    val weekdayLabel = remember(today) {
+        today.format(DateTimeFormatter.ofPattern("EEEE", TurkishLocale))
+            .replaceFirstChar { it.titlecase(TurkishLocale) }
+    }
+    val monthLabel = remember(today) {
+        today.format(DateTimeFormatter.ofPattern("MMMM", TurkishLocale))
+            .replaceFirstChar { it.titlecase(TurkishLocale) }
+    }
+    val context = LocalContext.current
+    val use24HourClock = AndroidDateFormat.is24HourFormat(context)
+    val timeFormatter = remember(use24HourClock) {
+        val pattern = AndroidDateFormat.getBestDateTimePattern(
+            TurkishLocale,
+            if (use24HourClock) "Hm" else "hma",
+        )
+        DateTimeFormatter.ofPattern(pattern, TurkishLocale)
+    }
+
+    Row(
+        modifier = Modifier
+            .wrapContentWidth()
+            .widthIn(max = 420.dp)
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        HomeHeroCard(
+            time = now.format(timeFormatter),
+            date = dateLabel,
+            greeting = greetingForHour(now.hour),
+            modifier = Modifier.weight(1f),
+            pageOffset = pageOffset,
+        )
+        QuickInfoCard(
+            modifier = Modifier.weight(1f),
+            label = weekdayLabel,
+            value = now.dayOfMonth.toString(),
+            detail = monthLabel,
+            pageOffset = pageOffset,
+        )
     }
 }
 

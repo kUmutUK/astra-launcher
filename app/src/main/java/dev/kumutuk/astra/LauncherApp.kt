@@ -8,9 +8,11 @@ import android.graphics.Rect
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.UserHandle
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 
+@Immutable
 data class LauncherApp(
     val label: String,
     val packageName: String,
@@ -18,7 +20,13 @@ data class LauncherApp(
     val user: UserHandle,
     /** Pre-rendered off the main thread; see [asLauncherBitmap]. */
     val icon: ImageBitmap,
-)
+) {
+    /** Stable persisted launcher key, calculated once when the app is loaded. */
+    val componentKey: String = componentName.flattenToString()
+
+    /** Stable lazy-list key, including the Android user profile. */
+    val listKey: String = componentKey + user.hashCode()
+}
 
 internal fun LauncherActivityInfo.toLauncherApp(icon: ImageBitmap): LauncherApp = LauncherApp(
     label = label.toString(),
@@ -43,6 +51,7 @@ internal fun Drawable.asLauncherBitmap(): ImageBitmap {
         val inset = sizePx / 10
         drawAt(canvas, inset, sizePx - inset)
     }
+    bitmap.prepareToDraw()
     return bitmap.asImageBitmap()
 }
 

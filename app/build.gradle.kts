@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
 }
 
 val rustJniLibsDir = layout.buildDirectory.dir("generated/rustJniLibs")
@@ -14,9 +13,8 @@ android {
         applicationId = "dev.kumutuk.astra"
         minSdk = 29
         targetSdk = 36
-        versionCode = 36
-        versionName = "0.18.6-dev"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        versionCode = 37
+        versionName = "0.19.0-dev"
         ndk {
             abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
         }
@@ -32,21 +30,10 @@ android {
                 "proguard-rules.pro",
             )
         }
-        // Release-optimised, debug-signed build for real-device smoothness tests.
-        // This variant is for testing, not distribution.
         create("preview") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
         }
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    buildFeatures {
-        compose = true
     }
 
     lint {
@@ -55,8 +42,9 @@ android {
 }
 
 val buildRustAndroid by tasks.registering(Exec::class) {
-    inputs.file(rootProject.file("native/Cargo.toml"))
-    inputs.dir(rootProject.file("native/src"))
+    inputs.files(fileTree(rootProject.file("native")) {
+        include("Cargo.toml", "src/**")
+    })
     inputs.file(rootProject.file("rust-toolchain.toml"))
     inputs.file(rootProject.file("scripts/build-rust-android.sh"))
     outputs.dir(rustJniLibsDir)
@@ -71,29 +59,8 @@ tasks.named("preBuild").configure {
     dependsOn(buildRustAndroid)
 }
 
-kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-    }
-}
-
 dependencies {
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.animation)
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons)
-    implementation(libs.androidx.metrics.performance)
-
-    testImplementation(libs.junit)
-
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    // Official AndroidX GameActivity provides only the Android keyboard/input bridge.
+    // All Astra-owned application logic and UI are implemented in Rust.
+    implementation("androidx.games:games-activity:4.4.2")
 }

@@ -1,8 +1,8 @@
-name: Android Launcher Check
+name: Astra Rust Android Check
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, feat/rust-core-port]
   pull_request:
     branches: [main, master]
 
@@ -10,13 +10,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-check-${{ github.ref }}
+  group: astra-rust-check-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -26,19 +26,20 @@ jobs:
           python-version: '3.13'
 
       - name: Source integrity checks
-        run: python scripts/test-project-integrity.py
+        run: python3 scripts/test-project-integrity.py
 
-      - name: Set up Rust toolchain
+      - name: Set up pinned Rust toolchain
         uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # pinned toolchain action
         with:
-          toolchain: 1.90.0
+          toolchain: 1.95.0
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
           components: rustfmt
 
-      - name: Rust formatting and unit tests
-        run: |
-          cargo fmt --manifest-path native/Cargo.toml -- --check
-          cargo test --manifest-path native/Cargo.toml
+      - name: Rust formatting
+        run: cargo fmt --manifest-path native/Cargo.toml -- --check
+
+      - name: Rust domain tests
+        run: cargo test --manifest-path native/Cargo.toml
 
       - name: Set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -62,10 +63,7 @@ jobs:
       - name: Android Lint
         run: gradle --no-daemon :app:lintDebug
 
-      - name: JVM unit tests
-        run: gradle --no-daemon :app:testDebugUnitTest
-
-      - name: Assemble debug APK
+      - name: Assemble debug APK and four Rust ABIs
         run: gradle --no-daemon :app:assembleDebug
 
       - name: Create debug APK checksum
@@ -74,14 +72,14 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: astra-launcher-debug-${{ github.sha }}
+          name: astra-rust-debug-\${{ github.sha }}
           path: |
             app/build/outputs/apk/debug/app-debug.apk
-            ${{ runner.temp }}/app-debug.apk.sha256
+            \${{ runner.temp }}/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 14
 
-      - name: Assemble preview APK
+      - name: Assemble release-optimised preview APK
         run: gradle --no-daemon :app:assemblePreview
 
       - name: Create preview APK checksum
@@ -94,14 +92,14 @@ jobs:
             git status --short
             exit 1
           fi
-          echo "  source checkout clean"
+          echo "source checkout clean"
 
       - name: Upload preview APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: astra-launcher-preview-${{ github.sha }}
+          name: astra-rust-preview-\${{ github.sha }}
           path: |
             app/build/outputs/apk/preview/app-preview.apk
-            ${{ runner.temp }}/app-preview.apk.sha256
+            \${{ runner.temp }}/app-preview.apk.sha256
           if-no-files-found: error
           retention-days: 14

@@ -1,56 +1,51 @@
-# Astra frame-pacing investigation
+# Astra Rust launcher performance
 
-## Scope
+## Current rendering path
 
-This stage keeps the working Compose Roll transition and its left/right split unchanged. It adds debug-only frame diagnostics so performance decisions can be based on the HONOR 200 rather than guesses.
+Astra's app UI is now authored in Rust and rendered by egui/eframe with the
+Glow backend. AndroidX GameActivity is used for Android Activity lifecycle and
+text input. Rust calls Android services through the JNI bridge.
 
-## Current Rust core pilot
+This is a language and architecture migration, not an asserted speedup.
+Rendering cost depends on UI composition, OpenGL driver behavior, icon upload,
+input latency and the device's frame scheduler. No frame-rate improvement is
+claimed until measurements are made on the HONOR 200.
 
-The separate `feat/rust-core-port` branch moves deterministic, non-rendering
-launcher rules into `native/`: Turkish-insensitive search, favorites and
-pinned-shortcut ordering, desktop mode projection, greeting selection, and
-large-folder name normalization. Android calls these functions through a
-narrow JNI adapter. A Kotlin compatibility path remains for host-side JVM
-unit tests.
+## Device capture
 
-This is an architecture/language migration, not a claimed frame-rate
-optimization. Rust is deliberately not called once per animation frame, and
-the Compose UI, HOME Activity, LauncherApps, PackageManager, SharedPreferences,
-accessibility, and gesture handling remain in Kotlin.
-
-## Capture on the HONOR 200
-
-Install the 0.18.0-dev **debug APK** for frame logs, then run:
+Use the preview APK for ordinary smoothness checks. To inspect the platform:
 
 ```bash
 adb logcat -c
-adb logcat -v time -s AstraJank:W
+adb logcat -v time -s AstraLauncher:V
 ```
 
-While the log is open, perform the same repeatable sequence:
+Repeat the same sequence on each build:
 
-1. Leave the launcher idle for a few seconds.
-2. Swipe between home pages slowly several times.
-3. Flick quickly, reverse direction mid-swipe, and repeat at both page edges.
-4. Open and close the app drawer a few times.
-5. Leave the launcher idle again.
+1. Leave the HOME screen idle.
+2. Swipe between desktop pages and open/close the app drawer.
+3. Type Turkish and Latin search queries with the software keyboard.
+4. Open applications from the desktop, drawer, folders and dock.
+5. Return from applications, switch through Recents and repeat.
+6. Add/remove favorites, reorder dock items and open both large folders.
 
-Stop the log capture with Ctrl+C and share the `AstraJank` lines. The log includes frame duration and the tagged interaction state (`home_roll`, `drawer`, or `idle`). JankStats is enabled only in debug builds, and healthy frames are not logged. Use the release-optimised, debug-signed **preview APK** for smoothness comparisons; it omits debug-only frame logging.
+For frame timing, capture an Android Studio System Trace or Perfetto trace.
+Compare UI-thread work, RenderThread/GPU completion, SurfaceFlinger and missed
+frame deadlines. Record display refresh mode, battery/thermal state, wallpaper,
+APK SHA-256 and source commit so comparisons are repeatable.
 
-For deeper diagnosis, record an Android Studio **System Trace** while repeating the same sequence. Inspect the Display/Janky frames track and compare the main thread, RenderThread, and GPU completion. This tells us whether missed frames are dominated by app CPU work or rendering/GPU work.
+## Decision gate
 
-## Rust renderer decision gate
-
-A Rust library is not automatically a faster Android UI. The current transition is driven by Compose state and graphics layers. Calling Rust through JNI for every animation frame would add a Kotlin/native boundary to the hot path and is not the first optimization to try.
-
-The implementation path depends on the trace:
-
-- **App/main-thread CPU bound:** first reduce expensive Compose work and allocations. Rust is only worth prototyping for a measured, app-owned CPU-heavy calculation that can run off the UI thread in batches.
-- **RenderThread/GPU bound:** a Rust helper that only calculates progress will not fix the bottleneck. The meaningful Rust experiment would be a separate native GPU renderer (for example, a single-pass GLES/Vulkan renderer) that batches the split surfaces and accepts gesture progress without per-item JNI calls.
-- **Neither is consistently bound:** keep the current Compose renderer and focus on input/gesture tuning and frame pacing.
-
-Any native-renderer prototype must live on a separate branch and be compared against the Compose implementation on the same HONOR 200 build, refresh-rate setting, gesture sequence, and wallpaper. It must preserve icon launch, folders, widgets, the dock, accessibility semantics, and the existing launcher/back behavior before it can replace the Compose path.
+- If Rust-side app/domain processing is expensive, profile it before changing
+  data structures or adding background work.
+- If UI composition is expensive, reduce widget churn and avoid rebuilding icon
+  textures on every frame.
+- If GPU/RenderThread is the bottleneck, reducing Rust CPU work will not resolve
+  it; inspect texture uploads, overdraw and GL rendering first.
+- Avoid JNI calls inside frame rendering. Android service calls should remain
+  discrete and outside the per-frame paint path.
 
 ## Release boundary
 
-CI can prove compilation, lint, unit tests, and artifact integrity. It cannot prove smoothness on the HONOR 200. Do not mark the Rust renderer or a frame-rate improvement as complete until the device trace and side-by-side test demonstrate it.
+CI can verify native compilation, lint, tests and APK packaging. Only the
+physical-device trace and a repeated comparison can support performance claims.

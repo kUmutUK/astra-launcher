@@ -1,4 +1,4 @@
-name: Android APK Candidate
+name: Astra Rust APK Release Candidate
 
 on:
   push:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-release-${{ github.ref }}
+  group: astra-rust-release-\${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build-apk:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -38,7 +38,7 @@ jobs:
       - name: Require successful CI for this exact source commit
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: \${{ github.token }}
         run: |
           set -euo pipefail
           ci_runs="$(gh run list --workflow check.yml --branch main --commit "$GITHUB_SHA" \
@@ -51,10 +51,10 @@ jobs:
             exit 1
           fi
 
-      - name: Set up Rust toolchain
+      - name: Set up pinned Rust toolchain
         uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # pinned toolchain action
         with:
-          toolchain: 1.90.0
+          toolchain: 1.95.0
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
           components: rustfmt
 
@@ -63,33 +63,43 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+
+      - name: Set up Gradle 9.9.2
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           gradle-version: '9.9.2'
-      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+
       - name: Install Android 16 SDK and NDK
         run: |
           sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
-      - name: Verify source invariants and Rust tests
+
+      - name: Verify Rust source and tests
         run: |
           python3 scripts/test-project-integrity.py
           cargo fmt --manifest-path native/Cargo.toml -- --check
           cargo test --manifest-path native/Cargo.toml
-      - name: Run tests and lint
-        run: gradle --no-daemon :app:lintRelease :app:testReleaseUnitTest
+
+      - name: Android Lint
+        run: gradle --no-daemon :app:lintRelease
+
       - name: Build release APK
         run: gradle --no-daemon :app:assembleRelease
+
       - name: Record source identity and APK checksum
         shell: bash
         run: |
           set -euo pipefail
           printf 'tag=%s\nsource_sha=%s\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" > astra-launcher-build-info.txt
           sha256sum app/build/outputs/apk/release/app-release-unsigned.apk > app-release-unsigned.apk.sha256
+
       - name: Upload release candidate
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: astra-launcher-${{ github.ref_name }}
+          name: astra-rust-\${{ github.ref_name }}
           path: |
             app/build/outputs/apk/release/app-release-unsigned.apk
             app-release-unsigned.apk.sha256

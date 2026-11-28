@@ -1,28 +1,29 @@
-# Astra Rust core
+# Astra Launcher — Rust application
 
-This crate owns deterministic launcher rules that do not need Android framework
-objects: Turkish-insensitive app search, shortcut ordering and limits, desktop
-mode projection, time-of-day greeting selection, and large-folder name
-normalization.
+Astra's application UI and application/domain logic are implemented in Rust.
+The Android Activity/IME host is AndroidX GameActivity; Android's manifest and
+Gradle project remain the standard packaging layer.
 
-The Kotlin NativeCore object is the narrow JNI boundary. Android-specific work
-remains in Kotlin:
+- `src/domain.rs`: app models, filtering, ordering, favorites, pages, folder
+  names, launcher modes and persistent settings data.
+- `src/platform/android.rs`: public Android services through JNI.
+- `src/ui.rs`: Rust/egui launcher surfaces and interaction.
+- `src/lib.rs`: Android entrypoint and eframe startup.
 
-- HOME Activity, LauncherApps, PackageManager, and Context access
-- Compose UI, page transitions, icon drawing, accessibility, and touch input
-- SharedPreferences reads/writes and lifecycle/task integration
-
-JNI is used for discrete actions only. Do not call Rust once per Compose frame
-or move the existing Compose Roll renderer into a native library without
-device traces showing that the renderer is the bottleneck.
-
-Run the pure Rust regression suite with:
+## Host tests
 
 ```bash
-cargo test --manifest-path native/Cargo.toml
 cargo fmt --manifest-path native/Cargo.toml -- --check
+cargo test --manifest-path native/Cargo.toml
 ```
 
-Android builds compile libastra_core.so for all four standard Android ABIs
-using the installed NDK. The Gradle task places the libraries in its generated
-jniLibs directory; no compiled native artifacts are committed.
+## Android build
+
+Install the pinned Rust targets and Android NDK, then run the root Gradle build.
+Gradle invokes `scripts/build-rust-android.sh` and packages the four generated
+`libastra_launcher.so` ABI variants. Do not commit `native/target` or
+generated APKs.
+
+The Kotlin/Compose launcher implementation has been removed from
+`app/src/main/java`. The external GameActivity AAR is still present because
+Android requires an Activity entry point and its native input bridge.

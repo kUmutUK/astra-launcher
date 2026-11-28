@@ -1,155 +1,95 @@
 # Astra Launcher
 
-**Current source snapshot: 0.18.6-dev**  
-Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
+**Current source snapshot: 0.19.0-dev**  
+Target device: HONOR 200 · Target platform: MagicOS / Android 15+ (API 29+)
 
-## 0.18.6-dev — Native HOME task separation
+Astra is a native Android HOME-role launcher whose application, domain logic,
+platform bridge and user interface are written in Rust. The graphical interface
+uses egui/eframe. AndroidX GameActivity is retained as the Android lifecycle,
+keyboard and text-input host; it is an upstream AAR dependency, not Astra-owned
+Kotlin application code. The Android manifest and Gradle build remain as the
+required Android packaging layer.
 
-- Reserve MainActivity exclusively for Android's HOME role and move first-run role consent to LauncherSetupActivity.
-- Match AOSP Launcher3's HOME task attributes and use a dedicated empty task affinity.
-- Log selected HOME component, task ID, root status and lifecycle events in debug builds.
+## 0.19.0-dev — Rust application rewrite
 
-## 0.18.5-dev — Retained icons and no rescan on return
+- Replace the Kotlin/Jetpack Compose application layer with one Rust
+  `cdylib` built for arm64-v8a, armeabi-v7a, x86 and x86_64.
+- Render the launcher in Rust using egui/eframe.
+- Move HOME role requests, app discovery, icon rasterization, app launching,
+  persisted settings and Android system-service calls behind a Rust JNI
+  platform adapter.
+- Use AndroidX GameActivity for Android lifecycle and soft-keyboard/text-input
+  integration; no Astra-owned Kotlin or Java source is compiled.
+- Preserve the existing SharedPreferences keys for favorites, shortcuts,
+  launcher mode, large-folder contents and folder names.
+- Keep all work on the separate `feat/rust-core-port` branch until CI and
+  HONOR 200 validation succeed.
 
-- Keep the current app snapshot and rasterized icons in process memory if Android recreates the HOME Activity.
-- Do not reload the entire app list on every return from another app.
-- Listen for package changes while Astra is in the background and refresh only when the installed-app set or icon data changes.
-- Restore favorites, pinned shortcuts and folder contents immediately from the retained snapshot.
+## Features
 
-## 0.18.4-dev — Icon launch reveal and stationary HOME
+- Android HOME role request and a reusable single-task HOME Activity.
+- Standard desktop mode and a pinned-shortcut desktop with a searchable app
+  drawer.
+- Turkish-insensitive app search and Turkish alphabetical app sorting.
+- Five-item favorites dock with one-position reordering.
+- Up to two named large folders, with nine app shortcuts each.
+- A compact first desktop page and subsequent pages of up to sixteen apps.
+- Android application labels and icons loaded through LauncherApps.
+- App and folder preferences kept compatible with the previous Astra storage
+  keys.
+- Icon-origin clip-reveal launch animation when Android exposes the expected
+  window geometry.
 
-- Use Android Clip Reveal anchored to the tapped icon for desktop, drawer, folder and dock launches.
-- Keep the last active desktop page when returning to HOME.
-- Remove launcher-owned vertical/fade/scale re-entry motion so the desktop remains stationary.
-- Use a fade fallback for search launches without an icon origin.
+## Build
 
-## 0.18.2-dev — App launch and return motion
+Required tools are pinned in `rust-toolchain.toml`,
+`gradle/libs.versions.toml` and `docs/BUILD-TOOLCHAIN.md`.
 
-- Launch apps with a native scale-up animation anchored to the tapped icon on the desktop, drawer, folders and favorites dock.
-- Bring the HOME surface back with a restrained spring fade/scale settle after returning from an app.
-- Leave the target app's close and predictive-back transition to Android.
+Install Rust 1.95.0 with rustfmt and the four Android targets, JDK 17, Android
+SDK Platform 36, Build Tools 36.0.0 and NDK 28.2.13676358. Then run:
 
-## 0.18.1-dev — Full-width page Roll
+```bash
+cargo fmt --manifest-path native/Cargo.toml -- --check
+cargo test --manifest-path native/Cargo.toml
+python3 scripts/test-project-integrity.py
+./gradlew :app:lintDebug :app:assembleDebug
+./gradlew :app:assemblePreview
+```
 
-- Let each desktop page rotate across the full screen width instead of leaving fixed side gutters.
-- Keep app-grid content and bottom controls inset by 16 dp, so only the page transition becomes edge-to-edge.
-- Preserve the 72° Roll and vertical split animation.
+Gradle runs `scripts/build-rust-android.sh` before the Android app build and
+packages `libastra_launcher.so` for all four standard Android ABIs. The Rust
+target directory and generated native libraries are build outputs; do not
+commit them.
 
-## 0.18.0-dev — Animation-preserving performance pass
+## Install and select HOME
 
-- Keep the 72° page Roll and vertical left/right split animation on icons, cards and folders.
-- Reduce animation-time recomposition by drawing the drawer scrim in the draw phase and isolating clock/date state.
-- Cache app identity keys and folder grouping; prepare icon bitmaps before first display.
-- Use the release-optimised `preview` APK for smoothness testing; debug builds retain frame diagnostics.
+After CI has produced a verified debug APK:
 
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME
+```
 
-Astra is a native Android HOME-role launcher with two selectable layouts. Standard mode is the default and places all launchable apps directly on the desktop across swipeable pages; apps grouped into large folders are represented inside their folder rather than duplicated as loose tiles. Drawer mode keeps a shortcut desktop and opens the full app list with an upward swipe. Both modes retain the clock/date cards, folders and favorites dock, and the selected mode is saved across restarts. Astra does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
+Select Astra in Android's system HOME-role prompt. The stock HONOR launcher is
+not removed and can be selected again in Android settings.
 
-## 0.17.3-dev — Direct-drawn vertical split and smoother Roll
+## Platform boundary
 
-- Keep the native 72° edge-pivoted page turn and stable favorites dock/page controls.
-- Draw each app tile, clock/info card and large-folder preview twice through mirrored left/right clipping regions.
-- Fold the halves around their outer edges so the vertical center seam opens visibly during the swipe.
-- Remove all per-item RuntimeShader/RenderEffect layers; the split runs in Compose's draw phase.
-- Increase pager settling stiffness for a more responsive release.
+Astra uses public Android APIs through Rust JNI: LauncherApps,
+RoleManager, SharedPreferences, ActivityOptions and Android's current-user
+UserHandle. Android's declarative manifest and the upstream GameActivity AAR
+remain part of the APK because Android requires a platform Activity host.
+That does not make the Astra launcher UI or business logic Kotlin-based.
 
-## 0.17.0-dev — Reference-matched cylindrical Roll
+This is a third-party launcher, not a privileged system package. It cannot
+self-grant Android's signature-protected Quickstep/Overview permissions.
+Full OEM Recents integration may require a ROM/system-signed build; the Rust
+rewrite does not claim to bypass that Android security boundary.
 
-- Use a directional, one-edge cylindrical projection that follows the swipe direction.
-- Keep icons, labels and service cards on one continuous rolling grid surface; do not split individual icons.
-- Keep the favorites dock and page controls stable while the grid rolls.
+## Validation boundary
 
-
-## 0.13.0-dev — Split icon Roll and clean page depth
-
-- Remove the dark page shadow during rotation so the wallpaper remains visible behind the turning page.
-- Split each home icon into two clipped halves; they fold away from the center seam with opposing 3D rotations and rejoin when the swipe ends.
-- Keep the per-frame half-icon transforms in graphics layers and preserve the existing page-swipe spring.
-- Increment Android versionCode to 20.
-
-## 0.12.0-dev — Roll page transitions and fixed widget page
-
-- Keep the clock/date page stationary vertically; its first page has a fixed app budget (12 apps, or 4 when folders are shown) and later pages retain the normal 16-app capacity.
-- Add a Realme-style Roll transition: pages rotate around their vertical edge with camera perspective and a soft depth/scale fade.
-- Let app icons fan out individually by a few dp and tilt slightly during the page turn, then settle back into their grid.
-- Increment Android versionCode to 19.
-
-## 0.11.0-dev — Fluid home-page swiping
-
-- Tune horizontal page snapping with a no-bounce spring and a responsive 0.4-page commit threshold.
-- Keep one neighboring desktop page composed so its grid is prepared before a swipe reaches it.
-- Add subtle drag-linked parallax and scale on a graphics layer, avoiding a full layout animation during the gesture.
-- Increment Android versionCode to 18.
-
-## 0.10.0-dev — Fluid motion
-
-- Animate desktop/drawer transitions and blend the wallpaper scrim instead of switching surfaces instantly.
-- Use a restrained spring press response across app tiles, folders, search and the favorites dock.
-- Animate grid placement, dock-slot and folder changes, the page indicator and clock minute transition.
-- Pre-index favorite/pinned/folder membership to reduce repeated list scans during composition.
-- Increment Android versionCode to 17.
-
-## 0.9.0-dev — Smoothness and dock control
-
-- Keep the last known app list and saved shortcuts when Android temporarily fails to enumerate launchable activities; a failed scan no longer prunes user data.
-- Move favorites one position left or right from the dock item's long-press menu.
-- Pre-normalize app labels and package names when the app list changes, reducing repeated Unicode work while typing.
-- Rasterize uncached icons outside the cache lock so package callbacks cannot block the UI on icon rendering.
-- Require a deliberate upward swipe before opening the drawer, avoiding accidental opens from small finger movement.
-- Increment Android versionCode to 16.
-
-## 0.8.1-dev — Standard and drawer modes
-
-- Correct Standard mode to show all launchable apps on the desktop; Drawer mode uses pinned desktop shortcuts plus a swipe-up app drawer.
-- Give each large folder a persistent custom name; names are trimmed, whitespace-normalized and safely limited by Unicode code point.
-- Remove stale favorites, home shortcuts and folder entries when their exact launcher activity is no longer available, even if its package remains installed.
-
-## 0.7.0-dev — Large folders
-
-- Up to two large folders of nine apps each on the first home page; icons launch directly. Add apps from the long-press menu.
-- Tapping the search pill opens the drawer with the keyboard ready; swiping it up opens the drawer without the keyboard.
-
-## 0.6.3-dev — Responsive and refresh refinement
-
-- Adapt home and app-drawer grids to available width instead of assuming a fixed four-column layout.
-- Follow Android's preferred 12/24-hour clock setting and use a locale-aware time pattern.
-- Debounce bursts of package-change callbacks so rapid installs/updates do not queue repeated full app scans.
-- Cache rasterized app icons by package, activity and user, with package-specific invalidation; invalidate only changed packages and always refresh app labels.
-- Normalize Unicode text before Turkish-insensitive search so composed and decomposed accents match consistently.
-- Increment Android versionCode to 11.
-
-## 0.6.2-dev — Search and interaction refinement
-
-- Render app icons on the loader thread instead of during composition.
-- Search ignores Turkish diacritics; the keyboard search key opens the first result; apps sort in Turkish alphabetical order.
-- Forget shortcuts of uninstalled apps so they no longer occupy dock or home slots.
-- Dock long-press opens a menu instead of removing the app immediately.
-- Align the clock to the minute and use a fixed card height with a bounded row width.
-
-## 0.6.1-dev — HarmonyOS × NixOS visual refinement
-
-- Retain the system wallpaper, rounded-square icons, first-page clock/calendar cards, search pill and translucent dock.
-- Restore the graphite, teal, rose and gold palette from the NixOS/Hyprland desktop, with subtle wallpaper scrims and ambient accent light.
-- Use consistent dark glass cards with restrained outlines and cleaner clock/calendar typography.
-- Keep platform adaptive-icon masking intact and give legacy icons a graphite tile.
-- CI validation and HONOR 200 runtime verification are tracked in docs/VALIDATION.md.
-
-## 0.5.1-dev — Home launcher
-
-- A dedicated home screen with a live clock, Turkish date and restrained information cards.
-- A separate searchable app drawer containing launchable Android apps.
-- In Drawer mode, up to forty-eight ordered desktop shortcuts across horizontally swipeable pages (sixteen positions per page), stored in app-private preferences.
-- A five-slot favorites dock, persisted independently from home shortcuts.
-- In Drawer mode, long-press apps to pin/unpin desktop shortcuts; in both modes, long-press to add/remove a dock favorite or large-folder entry. Swipe horizontally between pages and swipe up from the bottom handle to open the app drawer.
-- A dedicated Android HOME activity. A temporary first-run entry requests the HOME role; after approval, its app-drawer shortcut disables itself so Astra is reached through the system Home action instead of being opened like a regular app.
-- Back closes the app drawer first and is consumed at the root desktop; the HOME activity stays out of the ordinary Recents list.
-
-Custom large-folder names and dock item reordering are implemented. Free-form desktop drag-and-drop placement, real Android AppWidget hosting and wallpaper-derived color extraction remain future milestones.
-
-## Toolchain
-
-AGP 9.5.1 · Gradle 9.9.2 · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.04.01 · Activity Compose 1.13.0 · API 36 · Build Tools 36.0.0 · JDK 17.
-
-## Validation
-
-The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.13.0-dev revision requires CI execution and a fresh HONOR 200 split-icon/page-background smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.
+CI can prove source integrity, Rust unit tests, Android lint, native cross-build
+and APK packaging. It cannot prove that MagicOS treats Astra's HOME and
+Recents transitions identically to the stock HONOR launcher. Do not describe
+the build as physically tested until the HONOR 200 smoke test in
+`docs/VALIDATION.md` has been completed and recorded with the APK SHA-256.

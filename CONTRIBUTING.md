@@ -1,20 +1,42 @@
-# Contributing
+# Contributing to Astra Launcher
 
-Keep changes small, testable and explicit about their validation scope. Do not claim MagicOS device compatibility from a desktop build or emulator-only test.
+Astra's application UI, domain logic and Android framework bridge live in
+Rust under native/src. The Android manifest, Gradle packaging project and
+upstream AndroidX GameActivity AAR remain as platform scaffolding.
 
 ## Local checks
 
-```bash
-python3 scripts/test-project-integrity.py
-./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
-```
+Run these commands with the pinned toolchain:
 
-Use the pinned Gradle Wrapper and JDK/Android SDK versions documented in the README. Never replace fixed dependency versions with `+`, `latest.release`, or unpinned dynamic selectors.
+    cargo fmt --manifest-path native/Cargo.toml -- --check
+    cargo test --manifest-path native/Cargo.toml
+    python3 scripts/test-project-integrity.py
+    ./gradlew :app:lintDebug :app:assembleDebug
+    ./gradlew :app:assemblePreview
 
-## Device validation record
+Use the pinned Rust toolchain, Android NDK, SDK, Gradle and JDK versions from
+rust-toolchain.toml and docs/BUILD-TOOLCHAIN.md. Do not introduce unversioned
+or dynamic dependency selectors.
 
-For any HONOR 200 / MagicOS result, include the exact source commit, APK SHA-256, MagicOS build, Android API level, test date, steps, outcome and known limitations. Separate emulator, CI and physical-device results. Never mark a device test complete without an actual run.
+## Architecture
 
-## Scope
+- native/src/domain.rs: launcher state, settings, filtering, ordering,
+  favorites, folders and page projection.
+- native/src/platform/android.rs: LauncherApps, RoleManager, app launching,
+  icon rasterization and preference migration through JNI.
+- native/src/ui.rs: egui application surfaces and interactions.
+- native/src/lib.rs: Android GameActivity entrypoint and eframe startup.
 
-Prefer public Android APIs. Avoid `QUERY_ALL_PACKAGES`; use `LauncherApps` and narrowly scoped package visibility. Do not request root, accessibility-service access, notification access or other powerful permissions unless a feature has a justified, documented need and a clear user-controlled opt-in.
+Do not add Astra-owned Kotlin or Java code without documenting why Rust cannot
+use the required public Android API. Prefer the existing AndroidX GameActivity
+host for Activity lifecycle and IME/text input.
+
+## Device validation
+
+Do not claim MagicOS compatibility from a host Rust test or CI APK build.
+Any HONOR 200 result must include exact commit, APK SHA-256, MagicOS build,
+Android API level, date, reproduction steps, outcome and limitations. Keep
+emulator, CI and physical-device evidence separate.
+
+Use public Android APIs. Do not add QUERY_ALL_PACKAGES, root requirements,
+accessibility-service privilege or other powerful permissions for convenience.

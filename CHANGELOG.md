@@ -1,3 +1,19 @@
+# Changelog
+
+## 0.19.0-dev — Full Rust application rewrite
+
+- Replace Astra-owned Kotlin and Jetpack Compose application sources with a
+  Rust/egui launcher runtime.
+- Add the Rust Android platform adapter for LauncherApps, RoleManager,
+  SharedPreferences, app launching and native icon rasterization.
+- Keep AndroidX GameActivity only as the upstream Android lifecycle and
+  soft-keyboard bridge.
+- Reuse Astra's previous preference keys so favorites, pinned shortcuts,
+  desktop mode and large-folder configuration can survive an in-place update.
+- Build one Rust native library for arm64-v8a, armeabi-v7a, x86 and x86_64.
+
+---
+
 ## 0.18.6-dev
 
 - Reserve MainActivity exclusively for Android's selected HOME role; first-run setup now uses a separate LauncherSetupActivity.

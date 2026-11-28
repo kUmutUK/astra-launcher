@@ -229,7 +229,6 @@ private val OnWallpaperShadow = TextStyle(
     shadow = Shadow(color = Color(0x80000000), offset = Offset(0f, 1f), blurRadius = 6f),
 )
 
-@Composable
 private fun LayoutCoordinates.androidBoundsInWindow(): AndroidRect? {
     val bounds = boundsInWindow()
     if (bounds.width <= 1f || bounds.height <= 1f) return null
@@ -241,6 +240,7 @@ private fun LayoutCoordinates.androidBoundsInWindow(): AndroidRect? {
     )
 }
 
+@Composable
 private fun Modifier.pressScale(
     interactionSource: MutableInteractionSource,
     pressedScale: Float = 0.96f,

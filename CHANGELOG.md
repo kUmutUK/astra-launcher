@@ -2,6 +2,13 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.12.0-dev
+
+- Lock vertical scrolling on the clock/date widget page and use a smaller first-page app capacity so its contents fit without hiding overflow behind a scroll gesture.
+- Add a perspective Roll page transition with edge rotation, depth and soft scale/fade.
+- Animate home app icons independently with subtle fan-out and tilt during page turns.
+- Increment Android versionCode to 19.
+
 ## 0.11.0-dev
 
 - Make horizontal desktop-page swipes settle with a no-bounce spring and a responsive page threshold.

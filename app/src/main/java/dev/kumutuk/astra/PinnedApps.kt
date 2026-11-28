@@ -3,6 +3,25 @@ package dev.kumutuk.astra
 /** Maximum number of shortcuts shown in the home-screen grid. */
 internal const val MAX_HOME_SHORTCUTS = 48
 internal const val HOME_PAGE_CAPACITY = 16
+// Keep the clock/date page static while leaving room for its cards and dock.
+internal const val HOME_WIDGET_PAGE_CAPACITY = 12
+internal const val HOME_WIDGET_FOLDER_PAGE_CAPACITY = 4
+
+/** Gives the widget page a smaller fixed app budget; later pages use the normal capacity. */
+internal fun <T> splitHomePages(
+    items: List<T>,
+    firstPageSize: Int,
+    pageSize: Int = HOME_PAGE_CAPACITY,
+): List<List<T>> {
+    require(firstPageSize > 0) { "firstPageSize must be positive" }
+    require(pageSize > 0) { "pageSize must be positive" }
+    if (items.isEmpty()) return emptyList()
+
+    return buildList {
+        add(items.take(firstPageSize))
+        addAll(items.drop(firstPageSize).chunked(pageSize))
+    }
+}
 
 /**
  * Keeps a stable, bounded home-screen shortcut order.

@@ -19,7 +19,7 @@ The owner reported a successful 0.2.0-dev build. The 0.1.0-dev APK was owner-rep
 
 The previous 0.3.1-dev source record explicitly marked its exact APK build and HONOR 200 dock/card checks as pending.
 
-## Required checks for 0.7.0-dev
+## Required checks for 0.7.1-dev
 
 1. Run python3 scripts/test-project-integrity.py.
 2. Run :app:lintDebug and :app:testDebugUnitTest, including HomePagesTest, PinnedAppsTest, FavoritesTest, AppSearchTest (including composed/decomposed Unicode), LargeFoldersTest and ShortcutCleanupTest.

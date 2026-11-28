@@ -2,7 +2,7 @@
 
 ## Current source snapshot
 
-- Version: 0.18.2-dev (versionCode 32)
+- Version: 0.18.3-dev (versionCode 33)
 - Target device: HONOR 200
 - Target platform: MagicOS / Android 16 (API 36)
 - Minimum supported API: 29
@@ -20,7 +20,7 @@ The owner reported a successful 0.2.0-dev build. The 0.1.0-dev APK was owner-rep
 
 The previous 0.3.1-dev source record explicitly marked its exact APK build and HONOR 200 dock/card checks as pending.
 
-## Required checks for 0.18.2-dev
+## Required checks for 0.18.3-dev
 
 1. Run python3 scripts/test-project-integrity.py.
 2. Run :app:lintDebug and :app:testDebugUnitTest, including HomePagesTest, PinnedAppsTest, FavoritesTest, AppSearchTest (including composed/decomposed Unicode), LargeFoldersTest, ShortcutCleanupTest and LauncherModeTest.
@@ -31,9 +31,10 @@ The previous 0.3.1-dev source record explicitly marked its exact APK build and H
 7. Verify both launcher modes: fresh install and missing/unknown preference open Standard with every launchable app represented on the desktop across all required pages (64+ apps must not be truncated); apps assigned to large folders appear in the folder and are not duplicated as loose tiles. Switching to Drawer keeps the user on the desktop and shows only pinned shortcuts there; swiping up opens the complete app grid. Back clears search first, then closes the drawer, and HOME always returns to the desktop. Both choices survive process and device restarts; mode settings remain accessible from the desktop and drawer.
 8. Check portrait/landscape, keyboard/IME insets, default and enlarged system font scales, status/navigation bar contrast and process/device restart. In the dock, long-press each favorite and verify left/right moves, boundary behavior, removal and order persistence across process restart.
 9. On the clock/date page, confirm vertical swipes do not scroll the page. Verify the widget page remains fully visible with 12 loose apps, or 4 when one/two folders are present, while subsequent pages continue to hold up to 16 apps. Repeat with portrait, landscape and enlarged font scale. Test slow horizontal drags, fast flicks, direction reversals and page edges; confirm the page viewport reaches both physical display edges with no fixed left/right gutters, while grid content keeps its 16 dp inset; confirm the page turns around its leading edge with the 72° native transform; every home app tile, both widget cards and each large-folder preview split vertically into left/right panels, open with the same direction and rejoin at rest; the dock and page controls remain stable; the wallpaper stays visible without a black shadow block; and no clipping or stutter appears. Also verify desktop/drawer and Back transitions, large-list filtering, dock reordering and folder-cell changes.
-10. Verify icon-origin scale-up launch on desktop, drawer, folder and favorites dock; verify search launch falls back cleanly without source bounds, and rapid taps do not queue duplicate launches.
-11. Return from launched apps with Back and Recents; confirm the HOME surface performs one restrained fade/scale/vertical settle, does not flash or reset the current page unexpectedly, and repeated open/close cycles remain smooth. Confirm the target app's own close and predictive-back transition remains Android-controlled.
-12. Record exact source SHA, APK SHA-256, full MagicOS build string, Android API, date, tested steps and pass/fail results. Do not infer device compatibility from compileSdk, CI or a previous APK.
+10. From desktop pages 1, 2 and 3+, launch an app and return with Back; verify HOME restores the exact page instead of jumping to the clock/widget page. Repeat with Recents and verify no page reset.
+11. Verify icon-origin scale-up on desktop, app drawer, folders and favorites dock; verify search launch uses the fade fallback. Confirm source geometry is correct with status bar, navigation mode and landscape; repeat fast taps.
+12. Confirm HOME re-entry has a visible 300 ms fade/scale/vertical settle, triggers once per return, and does not flash, restart the activity or reset search/page state unexpectedly. Record separately that the target app's window-close transition is system-controlled unless the OEM grants remote app-transition control to the launcher.
+13. Record exact source SHA, APK SHA-256, full MagicOS build string, Android API, date, tested steps and pass/fail results. Do not infer device compatibility from compileSdk, CI or a previous APK.
 
 Verify that a simulated LauncherApps enumeration failure leaves the last known app list, favorites, pinned shortcuts and folder contents untouched; a later successful scan must still prune genuinely unavailable launcher components. Confirm that icon-cache invalidation does not hold the cache monitor during drawable rasterization and that repeated search keystrokes use the precomputed normalized label/package fields.
 

@@ -89,7 +89,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.18.2-dev":
+if source_version != "0.18.3-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -199,14 +199,18 @@ if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 for required in (
     "ActivityOptions.makeScaleUpAnimation(",
-    "launcherApps.startMainActivity(app.componentName, app.user, validBounds, options)",
+    "launcherApps.startMainActivity(",
     "awaitingHomeReturnAnimation = true",
     "homeReturnSerial.value += 1",
+    "getLocationInWindow(windowLocation)",
+    "getLocationOnScreen(screenLocation)",
+    "sourceBoundsOnScreen = screenBounds",
+    "startBoundsInSourceView = localBounds",
 ):
     if required not in main_activity:
         fail(f"native app launch/return animation is missing: {required}")
 
-if "versionCode = 32" not in app_build or 'versionName = "0.18.2-dev"' not in app_build:
+if "versionCode = 33" not in app_build or 'versionName = "0.18.3-dev"' not in app_build:
     fail("reference-matched vertical split Roll must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -281,12 +285,21 @@ for required in (
     "boundsInWindow()",
     "onGloballyPositioned",
     "Animatable(1f)",
-    "homeReturnProgress.snapTo(0.94f)",
+    "homeReturnProgress.snapTo(0f)",
     "homeReturnProgress.animateTo(",
+    "durationMillis = 300",
+    "alpha = 0.72f + 0.28f * progress",
+    "scaleX = 0.92f + 0.08f * progress",
+    "translationY = (1f - progress) * 40.dp.toPx()",
     "onClick: (AndroidRect?) -> Unit",
 ):
     if required not in home_screen:
         fail(f"icon-origin launch or HOME return animation is missing: {required}")
+home_return_handler = home_screen.split("LaunchedEffect(homeLaunchSerial)", 1)[1].split(
+    "// Keep the root HOME activity alive.", 1
+)[0]
+if "animateScrollToPage(0)" in home_return_handler or "scrollToPage(0)" in home_return_handler:
+    fail("returning HOME must preserve the last active desktop page")
 for required in ("private fun HomeServiceCards(", ".drawBehind {", "currentPage = { pagerState.currentPage }", "val largeFolders = remember(folderApps)"):
     if required not in home_screen:
         fail(f"animation-time recomposition isolation is missing: {required}")
@@ -399,7 +412,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.18.2-dev" not in validation_doc:
+if "Required checks for 0.18.3-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")

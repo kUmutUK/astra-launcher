@@ -1,7 +1,14 @@
 # Astra Launcher
 
-**Current source snapshot: 0.18.2-dev**  
+**Current source snapshot: 0.18.3-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
+
+## 0.18.3-dev — Launch origins and HOME re-entry
+
+- Resolve icon geometry in the correct coordinate spaces for the ActivityOptions scale-up launch.
+- Keep the desktop page that was active before opening another app.
+- Make HOME re-entry visibly animate with a short fade, scale and vertical settle.
+- Use a fade transition if launch is initiated from search and there is no icon origin.
 
 ## 0.18.2-dev — App launch and return motion
 

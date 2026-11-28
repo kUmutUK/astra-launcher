@@ -1,3 +1,11 @@
+## 0.18.3-dev
+
+- Preserve the currently active desktop page when Android returns to HOME; do not jump to the clock/widget page.
+- Convert Compose window-space icon bounds to ActivityOptions source-view coordinates and screen-space LauncherApps source bounds.
+- Use a visible 300 ms HOME re-entry motion after returning from another app.
+- Keep a system fade fallback when an app is launched from search without an icon origin.
+- Increment Android versionCode to 33.
+
 ## 0.18.2-dev
 
 - Add native Android scale-up launch transitions anchored to the tapped app icon across desktop, drawer, large folders and favorites dock.

@@ -176,6 +176,16 @@ private fun createCylinderRollEffect(): CylinderRollEffect {
     return CylinderRollEffect(shader, effect)
 }
 
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun RuntimeShader.configureCylinderRoll(
+    width: Float,
+    height: Float,
+    curvature: Float,
+) {
+    setFloatUniform("resolution", width, height)
+    setFloatUniform("curvature", curvature)
+}
+
 /** Pre-normalized fields keep per-keystroke search work small. */
 private data class SearchableApp(
     val app: LauncherApp,
@@ -574,13 +584,12 @@ fun AstraHomeScreen(
                                     val offset = pageOffset.value.coerceIn(-1f, 1f)
                                     val distance = offset.absoluteValue
                                     cameraDistance = 24f * density
-                                    if (cylinderRoll != null) {
-                                        cylinderRoll.shader.setFloatUniform(
-                                            "resolution",
-                                            size.width,
-                                            size.height,
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && cylinderRoll != null) {
+                                        cylinderRoll.shader.configureCylinderRoll(
+                                            width = size.width,
+                                            height = size.height,
+                                            curvature = distance,
                                         )
-                                        cylinderRoll.shader.setFloatUniform("curvature", distance)
                                         renderEffect = cylinderRoll.renderEffect
                                         // A restrained whole-page rotation adds depth while the
                                         // shader supplies the cylindrical surface itself.

@@ -101,8 +101,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -142,14 +140,8 @@ private const val LARGE_FOLDER_COLUMNS = 3
  * around its outside edge so the vertical center seam opens with pager progress.
  * Pager state is read in the draw phase, avoiding per-frame composition work.
  */
-@Composable
 private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
     if (pageOffset == null) return this
-
-    // Record the subtree once per frame, then replay the retained display list
-    // for the left and right panels. This avoids walking and drawing every
-    // child twice while keeping the same split geometry and page timing.
-    val contentLayer = rememberGraphicsLayer()
 
     return drawWithContent {
         val amount = pageOffset.value.absoluteValue.coerceIn(0f, 1f)
@@ -158,16 +150,12 @@ private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
             return@drawWithContent
         }
 
-        contentLayer.record {
-            this@drawWithContent.drawContent()
-        }
-
         val center = size.width * 0.5f
         val panelScale = 1f - 0.12f * amount
         val middleY = size.height * 0.5f
 
         // Transform each original source half first, then clip in transformed
-        // coordinates. Both halves reuse the same recorded content layer.
+        // coordinates. Inner graphics layers keep child draw commands reusable.
         withTransform({
             scale(
                 scaleX = panelScale,
@@ -181,7 +169,7 @@ private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
                 bottom = size.height,
             )
         }) {
-            drawLayer(contentLayer)
+            this@drawWithContent.drawContent()
         }
 
         withTransform({
@@ -197,7 +185,7 @@ private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
                 bottom = size.height,
             )
         }) {
-            drawLayer(contentLayer)
+            this@drawWithContent.drawContent()
         }
 
         // The gap and inner-edge shade make the split visible without shadows.
@@ -933,6 +921,7 @@ private fun HomeHeroCard(
     Box(
         modifier = modifier
             .then(rollSplit)
+            .graphicsLayer()
             .height(CardHeight)
             .clip(CardShape)
             .background(
@@ -1025,6 +1014,7 @@ private fun QuickInfoCard(
     Box(
         modifier = modifier
             .then(rollSplit)
+            .graphicsLayer()
             .height(CardHeight)
             .clip(CardShape)
             .background(
@@ -1394,7 +1384,7 @@ private fun LargeFolder(
     val rollSplit = Modifier.verticalSplitRoll(pageOffset)
 
     Column(
-        modifier = modifier.then(rollSplit),
+        modifier = modifier.then(rollSplit).graphicsLayer(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(

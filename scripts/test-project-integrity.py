@@ -335,7 +335,7 @@ if "shadowElevation = distance" in home_screen:
     fail("the rolling home page must not cast a dark rectangular shadow over the wallpaper")
 if "BackHandler(enabled = true)" not in home_screen:
     fail("the launcher root must consume Back instead of finishing the Home activity")
-if "createRequestRoleIntent(RoleManager.ROLE_HOME)" not in activity:
+if "createRequestRoleIntent(RoleManager.ROLE_HOME)" not in setup_activity:
     fail("the setup entry must request Android's default HOME role")
 if "hasCategory(Intent.CATEGORY_HOME)" not in main_activity or "homeLaunchSerial.value += 1" not in main_activity:
     fail("reused system HOME intents must restore the desktop instead of stale app UI")

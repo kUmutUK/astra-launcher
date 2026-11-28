@@ -246,8 +246,9 @@ if "RuntimeShader" in home_screen or "RenderEffect" in home_screen:
 
 def composable_block(source: str, function_name: str) -> str:
     start = source.index(f"private fun {function_name}(")
-    following = re.search(r"\\n(?:@Composable\\n)?private fun ", source[start + 1:])
-    end = start + 1 + following.start() if following else len(source)
+    marker = "\n@Composable\nprivate fun "
+    following = source.find(marker, start + 1)
+    end = following if following >= 0 else len(source)
     return source[start:end]
 
 

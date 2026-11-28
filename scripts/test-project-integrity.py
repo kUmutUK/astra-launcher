@@ -81,7 +81,7 @@ app_build = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 if "implementation(libs.androidx.compose.animation)" not in app_build:
     fail("the launcher must depend explicitly on Compose Animation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.17.2-dev":
+if source_version != "0.17.3-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -172,7 +172,7 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 26" not in app_build or 'versionName = "0.17.2-dev"' not in app_build:
+if "versionCode = 27" not in app_build or 'versionName = "0.17.3-dev"' not in app_build:
     fail("reference-matched vertical split Roll must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -225,29 +225,23 @@ for required in (
     "userScrollEnabled = page != 0",
     "splitHomePages(",
     "itemsIndexed(",
-    "VERTICAL_SPLIT_ROLL_SHADER",
-    "uniform shader content;",
-    "uniform float width;",
-    "uniform float progress;",
-    "uniform float direction;",
-    "createRuntimeShaderEffect(shader, \"content\")",
-    "createVerticalSplitRollEffect()",
-    "verticalSplitRollModifier(pageOffset, splitEffect)",
-    "CompositingStrategy.Offscreen",
+    "verticalSplitRoll(pageOffset)",
+    "drawWithContent",
+    "clipRect(",
+    "withTransform(",
+    "scale(",
     "private fun HomeHeroCard(",
     "private fun QuickInfoCard(",
     "private fun LargeFolderRow(",
     "private fun LargeFolder(",
     "private fun AppTile(",
     "rotationY = offset * 72f",
-    "pageOffset.value.coerceIn(-1f, 1f)",
+    "pageOffset.value.absoluteValue.coerceIn(0f, 1f)",
 ):
     if required not in home_screen:
         fail(f"fluid motion or indexed launcher state is missing: {required}")
-if "CYLINDER_ROLL_SHADER" in home_screen or "createCylinderRollEffect()" in home_screen:
-    fail("avoid the extra full-grid shader pass during page swipes")
-if "RollingSplitIcon(" in home_screen or "drawWithContent" in home_screen:
-    fail("Realme Roll must use shared vertical left/right surface splitting, not the old horizontal split experiment")
+if "RuntimeShader" in home_screen or "RenderEffect" in home_screen:
+    fail("home surface splitting must use direct clipped drawing, not per-item runtime shader layers")
 if "shadowElevation = distance" in home_screen:
     fail("the rolling home page must not cast a dark rectangular shadow over the wallpaper")
 if "BackHandler(enabled = true)" not in home_screen:
@@ -341,7 +335,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.17.2-dev" not in validation_doc:
+if "Required checks for 0.17.3-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")
@@ -363,4 +357,4 @@ mode_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherMode.kt").read
 if "LauncherMode.STANDARD -> allAppKeys" not in mode_logic or "LauncherMode.DRAWER -> pinnedKeys" not in mode_logic:
     fail("desktop mode projection must map Standard to all apps and Drawer to pinned shortcuts")
 
-print("OK: HOME role lifecycle, directional cylindrical Roll, vertical left/right splitting on home icons, widget cards and folders, stable dock, press feedback and tests.")
+print("OK: HOME role lifecycle, native 3D page Roll with direct-drawn vertical left/right splitting on home icons, widget cards and folders, stable dock, press feedback and tests.")

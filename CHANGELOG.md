@@ -4,6 +4,14 @@ All notable changes to Astra Launcher are recorded here.
 
 ## [Unreleased]
 
+## 0.5.1-dev
+
+- Separate the system HOME activity from the temporary setup/app-drawer entry.
+- Request Android's HOME role only from the temporary setup entry; after consent, disable that entry so Astra no longer appears as a regular app icon.
+- Remove the in-launcher "make default home" button; the HOME desktop is now only the system home surface.
+- Keep Back on the desktop root and close the drawer before returning to the desktop.
+- Increment Android versionCode to 7 for safe in-place updates from 0.5.0-dev.
+
 ## 0.5.0-dev
 
 - Request Android's default HOME role on first launch; keep a manual fallback action if the user declines.

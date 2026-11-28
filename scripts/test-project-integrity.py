@@ -225,7 +225,7 @@ for required in (
     "userScrollEnabled = page != 0",
     "splitHomePages(",
     "itemsIndexed(",
-    "verticalSplitRoll(pageOffset)",
+    "Modifier.verticalSplitRoll(pageOffset)",
     "drawWithContent",
     "clipRect(",
     "withTransform(",

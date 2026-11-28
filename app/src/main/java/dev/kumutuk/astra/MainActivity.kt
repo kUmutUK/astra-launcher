@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity() {
                     onTogglePinned = ::togglePinned,
                     onToggleFolder = ::toggleFolder,
                     onMoveFavorite = ::moveFavorite,
+                    onPlaceFavorite = ::placeFavorite,
                     onRenameFolder = ::renameFolder,
                     onLauncherModeChange = ::setLauncherMode,
                 )
@@ -314,6 +315,12 @@ class MainActivity : ComponentActivity() {
 
     private fun moveFavorite(app: LauncherApp, offset: Int) {
         val keys = favoritesStore.move(app.componentKey, offset)
+        favorites.value = resolveFavoriteApps(apps.value, keys)
+    }
+
+    /** Drag and drop onto a dock slot: insert, move or replace at that position. */
+    private fun placeFavorite(app: LauncherApp, slot: Int) {
+        val keys = favoritesStore.place(app.componentKey, slot)
         favorites.value = resolveFavoriteApps(apps.value, keys)
     }
 

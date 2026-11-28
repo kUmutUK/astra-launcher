@@ -24,6 +24,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -38,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -102,6 +104,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -111,6 +114,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -119,6 +123,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.metrics.performance.PerformanceMetricsState
@@ -274,9 +279,19 @@ fun AstraHomeScreen(
     onTogglePinned: (LauncherApp) -> Unit,
     onToggleFolder: (LauncherApp) -> Unit,
     onMoveFavorite: (LauncherApp, Int) -> Unit,
+    onPlaceFavorite: (LauncherApp, Int) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
     onLauncherModeChange: (LauncherMode) -> Unit,
 ) {
+    val latestPlaceFavorite by rememberUpdatedState(onPlaceFavorite)
+    val latestToggleFavorite by rememberUpdatedState(onToggleFavorite)
+    val dragController = remember {
+        DockDragController(
+            onPlace = { app, slot -> latestPlaceFavorite(app, slot) },
+            onRemove = { app -> latestToggleFavorite(app) },
+        )
+    }
+    var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     // Both modes enter on the desktop. Drawer mode exposes all apps only
@@ -406,6 +421,7 @@ fun AstraHomeScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onGloballyPositioned { rootCoordinates = it }
             // Read the animated value in the draw phase, not during composition.
             .drawBehind {
                 val progress = drawerScrimProgress.value
@@ -657,6 +673,7 @@ fun AstraHomeScreen(
                                     app = app,
                                     modifier = Modifier.animateItem(),
                                     pageOffset = pageOffset,
+                                    dragController = dragController,
                                     isPinned = app.componentName in pinnedComponents,
                                     showPinAction = launcherMode == LauncherMode.DRAWER,
                                     isFavorite = app.componentName in favoriteComponents,
@@ -694,12 +711,15 @@ fun AstraHomeScreen(
                         onToggleFavorite = onToggleFavorite,
                         onMoveFavorite = onMoveFavorite,
                         onOpenDrawer = { isDrawerOpen = true },
+                        dragController = dragController,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                     )
                     }
                 }
             }
         }
+
+        DragLiftOverlay(controller = dragController, rootCoordinates = rootCoordinates)
     }
 
     if (showModeDialog) {
@@ -1291,6 +1311,7 @@ private fun AppTile(
     app: LauncherApp,
     modifier: Modifier = Modifier,
     pageOffset: State<Float>? = null,
+    dragController: DockDragController? = null,
     isPinned: Boolean,
     showPinAction: Boolean,
     isFavorite: Boolean,
@@ -1304,17 +1325,43 @@ private fun AppTile(
     val interactionSource = remember { MutableInteractionSource() }
     val rollSplit = Modifier.verticalSplitRoll(pageOffset)
     var launchBounds by remember(app.componentName) { mutableStateOf<AndroidRect?>(null) }
+    var tileCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     Column(
         modifier = modifier
             .then(rollSplit)
             .fillMaxWidth()
             .pressScale(interactionSource)
+            .graphicsLayer {
+                // The lifted copy follows the finger; the tile it came from dims.
+                alpha = if (dragController?.app?.componentKey == app.componentKey) 0.3f else 1f
+            }
             .clip(RoundedCornerShape(18.dp))
             .combinedClickable(
                 interactionSource = interactionSource,
                 onClick = { onClick(launchBounds) },
-                onLongClick = { menuExpanded = true },
+                // With drag enabled, a long press without movement opens the menu on release.
+                onLongClick = if (dragController == null) {
+                    { menuExpanded = true }
+                } else {
+                    null
+                },
+            )
+            .then(
+                if (dragController == null) {
+                    Modifier
+                } else {
+                    Modifier
+                        .onGloballyPositioned { tileCoordinates = it }
+                        .liftAndDrag(
+                            key = app.componentKey,
+                            app = app,
+                            dockIndex = -1,
+                            controller = dragController,
+                            coordinates = { tileCoordinates },
+                            onTapAfterLongPress = { menuExpanded = true },
+                        )
+                },
             )
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1605,11 +1652,13 @@ private fun FavoriteDock(
     onToggleFavorite: (LauncherApp) -> Unit,
     onMoveFavorite: (LauncherApp, Int) -> Unit,
     onOpenDrawer: () -> Unit,
+    dragController: DockDragController,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .onGloballyPositioned { dragController.dockBounds = it.boundsInWindow() }
             .border(1.dp, GlassEdge, RoundedCornerShape(30.dp)),
         shape = RoundedCornerShape(30.dp),
         color = Glass,
@@ -1628,6 +1677,7 @@ private fun FavoriteDock(
                     index = index,
                     favoriteCount = favorites.size,
                     modifier = Modifier.weight(1f),
+                    dragController = dragController,
                     onClick = { sourceBounds ->
                         if (app == null) onOpenDrawer() else onLaunchApp(app, sourceBounds)
                     },
@@ -1645,6 +1695,7 @@ private fun FavoriteDockItem(
     index: Int,
     favoriteCount: Int,
     modifier: Modifier = Modifier,
+    dragController: DockDragController,
     onClick: (AndroidRect?) -> Unit,
     onMove: (Int) -> Unit,
     onRemove: () -> Unit,
@@ -1652,17 +1703,57 @@ private fun FavoriteDockItem(
     var menuExpanded by remember(app?.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     var launchBounds by remember(app?.componentName) { mutableStateOf<AndroidRect?>(null) }
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    var slotCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val isDropTarget = dragController.hoverSlot == index
+    val dropScale by animateFloatAsState(
+        targetValue = if (isDropTarget) 1.14f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "dock-drop-scale-$index",
+    )
+    Box(
+        modifier = modifier
+            .onGloballyPositioned { dragController.slotBounds[index] = it.boundsInWindow() }
+            .graphicsLayer {
+                scaleX = dropScale
+                scaleY = dropScale
+            },
+        contentAlignment = Alignment.Center,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .pressScale(interactionSource)
+                .graphicsLayer {
+                    val lifted = app != null &&
+                        dragController.app?.componentKey == app.componentKey &&
+                        dragController.sourceDockIndex >= 0
+                    alpha = if (lifted) 0.3f else 1f
+                }
                 .clip(RoundedCornerShape(16.dp))
                 .combinedClickable(
                     interactionSource = interactionSource,
                     onClick = { onClick(launchBounds) },
-                    onLongClick = if (app == null) null else {
-                        { menuExpanded = true }
+                    // Filled slots open their menu after a long press without movement
+                    // (see liftAndDrag); empty slots have no menu.
+                    onLongClick = null,
+                )
+                .then(
+                    if (app == null) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .onGloballyPositioned { slotCoordinates = it }
+                            .liftAndDrag(
+                                key = app.componentKey,
+                                app = app,
+                                dockIndex = index,
+                                controller = dragController,
+                                coordinates = { slotCoordinates },
+                                onTapAfterLongPress = { menuExpanded = true },
+                            )
                     },
                 )
                 .padding(horizontal = 2.dp, vertical = 2.dp),
@@ -1737,4 +1828,85 @@ private fun FavoriteDockItem(
             )
         }
     }
+}
+
+/**
+ * Long-press, lift and drag an icon like the system launcher. A long press that
+ * ends without moving falls back to the item's menu.
+ */
+@Composable
+private fun Modifier.liftAndDrag(
+    key: Any,
+    app: LauncherApp,
+    dockIndex: Int,
+    controller: DockDragController,
+    coordinates: () -> LayoutCoordinates?,
+    onTapAfterLongPress: () -> Unit,
+): Modifier {
+    val haptics = LocalHapticFeedback.current
+    val latestCoordinates by rememberUpdatedState(coordinates)
+    val latestTap by rememberUpdatedState(onTapAfterLongPress)
+    return pointerInput(key, dockIndex, controller) {
+        var startLocal = Offset.Zero
+        var moved = false
+        fun toWindow(local: Offset): Offset =
+            latestCoordinates()?.takeIf { it.isAttached }?.localToWindow(local) ?: local
+
+        detectDragGesturesAfterLongPress(
+            onDragStart = { local ->
+                startLocal = local
+                moved = false
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                controller.start(app, dockIndex, toWindow(local))
+            },
+            onDrag = { change, _ ->
+                change.consume()
+                if ((change.position - startLocal).getDistance() > viewConfiguration.touchSlop) {
+                    moved = true
+                }
+                controller.move(toWindow(change.position))
+            },
+            onDragEnd = {
+                if (moved) {
+                    controller.drop()
+                } else {
+                    controller.cancel()
+                    latestTap()
+                }
+            },
+            onDragCancel = { controller.cancel() },
+        )
+    }
+}
+
+/** The lifted icon that follows the finger while an app is being dragged. */
+@Composable
+private fun DragLiftOverlay(
+    controller: DockDragController,
+    rootCoordinates: LayoutCoordinates?,
+) {
+    val dragged = controller.app ?: return
+    val iconSizePx = with(LocalDensity.current) { 64.dp.roundToPx() }
+    Image(
+        bitmap = dragged.icon,
+        contentDescription = null,
+        modifier = Modifier
+            .offset {
+                val root = rootCoordinates?.takeIf { it.isAttached }
+                val local = root?.windowToLocal(controller.pointer) ?: controller.pointer
+                IntOffset(
+                    x = (local.x - iconSizePx / 2f).roundToInt(),
+                    y = (local.y - iconSizePx * 0.9f).roundToInt(),
+                )
+            }
+            .size(64.dp)
+            .graphicsLayer {
+                scaleX = 1.12f
+                scaleY = 1.12f
+                alpha = 0.96f
+                shadowElevation = 18.dp.toPx()
+                shape = IconShape
+                clip = true
+            },
+    )
 }

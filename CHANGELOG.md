@@ -1,3 +1,9 @@
+## Unreleased
+
+- Drag and drop like the system launcher: long-press an icon to lift it, then drop it on a dock slot to place it there.
+- Drag a dock icon onto another slot to reorder the dock, or drag it off the dock to remove it.
+- A long press without movement still opens the item menu (on release).
+
 ## 0.18.6-dev
 
 - Reserve MainActivity exclusively for Android's selected HOME role; first-run setup now uses a separate LauncherSetupActivity.

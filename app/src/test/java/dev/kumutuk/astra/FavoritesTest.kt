@@ -92,4 +92,38 @@ class FavoritesTest {
     fun rejectsFavoriteMoveLargerThanOneSlot() {
         moveFavoriteKey(listOf("camera", "messages"), "camera", 2)
     }
+
+    @Test
+    fun placeInsertsNewAppAtDroppedSlot() {
+        assertEquals(listOf("a", "x", "b"), placeFavoriteKey(listOf("a", "b"), "x", 1))
+    }
+
+    @Test
+    fun placeOnEmptySlotAppendsWithoutLeavingGaps() {
+        assertEquals(listOf("a", "x"), placeFavoriteKey(listOf("a"), "x", 4))
+        assertEquals(listOf("x"), placeFavoriteKey(emptyList(), "x", 3))
+    }
+
+    @Test
+    fun placeMovesExistingFavoriteToDroppedSlot() {
+        assertEquals(listOf("c", "a", "b"), placeFavoriteKey(listOf("a", "b", "c"), "c", 0))
+        assertEquals(listOf("b", "c", "a"), placeFavoriteKey(listOf("a", "b", "c"), "a", 2))
+    }
+
+    @Test
+    fun placeOnFullDockReplacesAppInThatSlot() {
+        val full = listOf("a", "b", "c", "d", "e")
+        assertEquals(listOf("a", "b", "x", "d", "e"), placeFavoriteKey(full, "x", 2))
+    }
+
+    @Test
+    fun placeReordersWithinFullDockWithoutDroppingApps() {
+        val full = listOf("a", "b", "c", "d", "e")
+        assertEquals(listOf("e", "a", "b", "c", "d"), placeFavoriteKey(full, "e", 0))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun placeRejectsBlankKey() {
+        placeFavoriteKey(emptyList(), " ", 0)
+    }
 }

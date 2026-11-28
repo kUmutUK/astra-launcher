@@ -73,3 +73,35 @@ internal fun moveFavoriteKey(
     normalized.add(target, moved)
     return normalized
 }
+
+/**
+ * Puts [key] into dock [slot], the way a drag-and-drop onto that slot behaves.
+ *
+ * The dock stays compact (no gaps), so a slot past the last app appends.
+ * An app already in the dock is moved to [slot]. A new app dropped on a full
+ * dock replaces the app that currently occupies [slot].
+ */
+internal fun placeFavoriteKey(
+    current: List<String>,
+    key: String,
+    slot: Int,
+    maxFavorites: Int = MAX_FAVORITES,
+): List<String> {
+    require(key.isNotBlank()) { "Favorite key must not be blank" }
+    require(maxFavorites > 0) { "maxFavorites must be positive" }
+
+    val result = current.asSequence()
+        .filter(String::isNotBlank)
+        .distinct()
+        .take(maxFavorites)
+        .toMutableList()
+    val existing = result.indexOf(key)
+    if (existing >= 0) result.removeAt(existing)
+
+    if (existing < 0 && result.size >= maxFavorites) {
+        result[slot.coerceIn(0, result.lastIndex)] = key
+    } else {
+        result.add(slot.coerceIn(0, result.size), key)
+    }
+    return result
+}

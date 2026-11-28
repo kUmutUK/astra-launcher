@@ -1301,7 +1301,7 @@ private fun RollingSplitIcon(
                         right = size.width * 0.5f,
                         bottom = size.height,
                     ) {
-                        drawContent()
+                        this@drawWithContent.drawContent()
                     }
                 },
         )
@@ -1326,7 +1326,7 @@ private fun RollingSplitIcon(
                         right = size.width,
                         bottom = size.height,
                     ) {
-                        drawContent()
+                        this@drawWithContent.drawContent()
                     }
                 },
         )

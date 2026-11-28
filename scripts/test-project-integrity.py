@@ -171,7 +171,7 @@ if "listOfNotNull(background, foreground)" in icon_rendering:
     fail("adaptive icon layers must not be stretched manually")
 
 main_activity = (ROOT / "app/src/main/java/dev/kumutuk/astra/MainActivity.kt").read_text(encoding="utf-8")
-for required in ("JankStats.createAndTrack(window, jankFrameListener)", "frameData.isJank", "jankStats?.isTrackingEnabled = false", 'JANK_TAG = "AstraJank"'):
+for required in ("JankStats.createAndTrack(window, jankFrameListener)", "frameData.isJank", "jankStats?.isTrackingEnabled = false", "ApplicationInfo.FLAG_DEBUGGABLE", 'JANK_TAG = "AstraJank"'):
     if required not in main_activity:
         fail(f"debug frame diagnostics are missing required behavior: {required}")
 if not (ROOT / "docs/PERFORMANCE.md").exists():

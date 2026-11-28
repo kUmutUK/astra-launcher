@@ -34,6 +34,10 @@ if len(home_activities) != 1:
     fail(f"expected exactly one MAIN/HOME/DEFAULT activity, found {len(home_activities)}")
 if home_activities[0].get(android_ns + "exported") != "true":
     fail("the HOME activity must explicitly set android:exported=true")
+if home_activities[0].get(android_ns + "excludeFromRecents") != "true":
+    fail("the HOME activity must stay out of the ordinary app Recents list")
+if home_activities[0].get(android_ns + "launchMode") != "singleTask":
+    fail("the HOME activity must have a single reusable task")
 
 manifest_text = MANIFEST.read_text(encoding="utf-8")
 if "QUERY_ALL_PACKAGES" in manifest_text:
@@ -113,6 +117,11 @@ for required in (
     "FavoriteDock(",
     "EmptyHomeShortcuts(",
     "BackHandler(enabled = true)",
+    "HorizontalPager(",
+    "rememberPagerState(",
+    "AppDrawerHandle(",
+    "LaunchedEffect(roleManager)",
+    "LaunchedEffect(homeLaunchSerial)",
 ):
     if required not in home_screen:
         fail(f"Home launcher is missing required component or behavior: {required}")
@@ -127,8 +136,8 @@ if "RoleManager.ROLE_HOME" not in home_screen:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 5" not in app_build or 'versionName = "0.4.0-dev"' not in app_build:
-    fail("home-screen architecture change must increment the app version")
+if "versionCode = 6" not in app_build or 'versionName = "0.5.0-dev"' not in app_build:
+    fail("HOME-task and multi-page launcher changes must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -155,6 +164,14 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/PinnedAppsTest.kt").exists()
 if "BackHandler(enabled = true)" not in home_screen:
     fail("the launcher root must consume Back instead of finishing the Home activity")
 if "createRequestRoleIntent(RoleManager.ROLE_HOME)" not in home_screen:
-    fail("the launcher must expose Android's default HOME role request")
+    fail("the launcher must request Android's default HOME role")
+if "hasCategory(Intent.CATEGORY_HOME)" not in main_activity or "homeLaunchSerial.value += 1" not in main_activity:
+    fail("reused system HOME intents must restore the desktop instead of stale app UI")
+pinned_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/PinnedApps.kt").read_text(encoding="utf-8")
+for required in ("MAX_HOME_SHORTCUTS = 48", "HOME_PAGE_CAPACITY = 16", "splitHomeShortcutKeys"):
+    if required not in pinned_logic:
+        fail(f"multi-page home layout is missing invariant: {required}")
+if not (ROOT / "app/src/test/java/dev/kumutuk/astra/HomePagesTest.kt").exists():
+    fail("multi-page shortcut layout regression tests are missing")
 
 print("OK: HOME role, package visibility, pinned toolchain, immutable CI actions, app discovery, Harmony-inspired cards, adaptive summary-card height, persistent favorites dock, unit tests and app version.")

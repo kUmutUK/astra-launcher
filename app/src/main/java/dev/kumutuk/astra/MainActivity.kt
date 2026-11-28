@@ -1,5 +1,6 @@
 package dev.kumutuk.astra
 
+import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
@@ -17,6 +18,7 @@ class MainActivity : ComponentActivity() {
     private val apps = mutableStateOf<List<LauncherApp>>(emptyList())
     private val favorites = mutableStateOf<List<LauncherApp>>(emptyList())
     private val pinnedApps = mutableStateOf<List<LauncherApp>>(emptyList())
+    private val homeLaunchSerial = mutableStateOf(0)
     private val loader = Executors.newSingleThreadExecutor()
     private lateinit var launcherApps: LauncherApps
     private lateinit var repository: LauncherRepository
@@ -62,11 +64,20 @@ class MainActivity : ComponentActivity() {
                     apps = apps.value,
                     favorites = favorites.value,
                     pinnedApps = pinnedApps.value,
+                    homeLaunchSerial = homeLaunchSerial.value,
                     onLaunchApp = ::launchApp,
                     onToggleFavorite = ::toggleFavorite,
                     onTogglePinned = ::togglePinned,
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            homeLaunchSerial.value += 1
         }
     }
 

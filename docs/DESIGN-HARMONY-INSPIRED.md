@@ -6,13 +6,14 @@ Astra remains a standard Android launcher using the public HOME role API. The de
 
 The second visual reference is the owner's NixOS + Hyprland + Serpantinum desktop: graphite surfaces, teal/rose/gold accents, soft layered depth, compact system-style labels and restrained typography. Phone UI remains native Android and adapts to Android's own status/navigation bars and app lifecycle.
 
-## 0.4.0-dev home architecture
+## 0.5.0-dev home architecture
 
 - **Home desktop:** live local clock/date, concise local information, manually pinned app shortcuts and a persistent five-slot dock.
 - **App drawer:** a separate searchable grid of installed launchable activities. Long-press an app to open its shortcut/favorite actions.
-- **Home shortcuts:** up to twelve shortcuts, ordered by the user's pin sequence and persisted in app-private preferences.
+- **Home shortcuts:** up to forty-eight shortcuts over horizontally swipeable pages (sixteen positions per page), ordered by the user's pin sequence and persisted in app-private preferences.
 - **Favorites dock:** up to five shortcuts, stored separately from the home grid. Empty dock slots open the app drawer.
-- **Back behavior:** Back exits the drawer to the home desktop. At the desktop root it does not finish the launcher Activity, including on Android versions where the system would otherwise finish a root launcher Activity.
+- **HOME task behavior:** Astra requests Android's HOME role on first launch; the activity is a reusable singleTask HOME target and excluded from ordinary Recents. Android's HOME intent restores the desktop surface even if a drawer/search was open.
+- **Back behavior:** Back exits the drawer to the home desktop. At the desktop root it does not finish the launcher Activity. The Home button/gesture—not Back—is the system action that switches from another app to the selected HOME app.
 - **Package updates:** the existing LauncherApps.Callback continues to refresh the app list; unresolved shortcut keys are not rendered until their app is available again.
 
 The information cards show only local values (date and installed-app count). No weather, battery, network, calendar, AI suggestions or hardware telemetry is fabricated.

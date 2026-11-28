@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -55,10 +58,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -92,6 +97,7 @@ fun AstraHomeScreen(
     apps: List<LauncherApp>,
     favorites: List<LauncherApp>,
     pinnedApps: List<LauncherApp>,
+    homeLaunchSerial: Int,
     onLaunchApp: (LauncherApp) -> Unit,
     onToggleFavorite: (LauncherApp) -> Unit,
     onTogglePinned: (LauncherApp) -> Unit,
@@ -104,6 +110,7 @@ fun AstraHomeScreen(
         mutableStateOf(roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true)
     }
     var isDrawerOpen by remember { mutableStateOf(false) }
+    var homeRolePrompted by rememberSaveable { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
 
@@ -118,6 +125,32 @@ fun AstraHomeScreen(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) {
         isDefaultHome = roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true
+    }
+
+    // Ask once on first launch so Astra is registered as the system HOME app.
+    // The manual action remains available if the user declines the request.
+    LaunchedEffect(roleManager) {
+        val manager = roleManager ?: return@LaunchedEffect
+        if (
+            manager.isRoleAvailable(RoleManager.ROLE_HOME) &&
+            !manager.isRoleHeld(RoleManager.ROLE_HOME) &&
+            !homeRolePrompted
+        ) {
+            homeRolePrompted = true
+            roleRequest.launch(manager.createRequestRoleIntent(RoleManager.ROLE_HOME))
+        }
+    }
+
+    // Android reuses this singleTask activity for the system HOME intent.
+    // Restore the desktop instead of keeping a stale drawer/search surface.
+    LaunchedEffect(homeLaunchSerial) {
+        isDefaultHome = roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true
+        if (homeLaunchSerial > 0) {
+            isDrawerOpen = false
+            query = ""
+            keyboardController?.hide()
+            focusManager.clearFocus()
+        }
     }
 
     // Keep the root Home activity alive. Back closes the app drawer first and
@@ -154,6 +187,15 @@ fun AstraHomeScreen(
             .uppercase(TurkishLocale)
     }
     val timeLabel = now.format(DateTimeFormatter.ofPattern("HH:mm", TurkishLocale))
+    val homePages = remember(pinnedApps) { pinnedApps.chunked(HOME_PAGE_CAPACITY) }
+    val homePageCount = homePages.size
+    val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
+
+    LaunchedEffect(homePageCount) {
+        if (homePageCount > 0 && pagerState.currentPage >= homePageCount) {
+            pagerState.scrollToPage(homePageCount - 1)
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -359,35 +401,48 @@ fun AstraHomeScreen(
                     modifier = Modifier.padding(top = 22.dp, bottom = 10.dp),
                 )
 
-                if (pinnedApps.isEmpty()) {
-                    EmptyHomeShortcuts(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        onOpenDrawer = { isDrawerOpen = true },
-                    )
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(4),
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(top = 4.dp, bottom = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(
-                            pinnedApps,
-                            key = { it.componentName.flattenToString() + it.user.hashCode() },
-                        ) { app ->
-                            AppTile(
-                                app = app,
-                                isPinned = true,
-                                isFavorite = favorites.any { it.componentName == app.componentName },
-                                onClick = { onLaunchApp(app) },
-                                onTogglePinned = { onTogglePinned(app) },
-                                onToggleFavorite = { onToggleFavorite(app) },
-                            )
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.weight(1f),
+                    key = { page -> page },
+                ) { page ->
+                    val pageApps = homePages.getOrNull(page).orEmpty()
+                    if (pageApps.isEmpty()) {
+                        EmptyHomeShortcuts(
+                            modifier = Modifier.fillMaxSize(),
+                            onOpenDrawer = { isDrawerOpen = true },
+                        )
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(4),
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(top = 4.dp, bottom = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(
+                                pageApps,
+                                key = { it.componentName.flattenToString() + it.user.hashCode() },
+                            ) { app ->
+                                AppTile(
+                                    app = app,
+                                    isPinned = true,
+                                    isFavorite = favorites.any { it.componentName == app.componentName },
+                                    onClick = { onLaunchApp(app) },
+                                    onTogglePinned = { onTogglePinned(app) },
+                                    onToggleFavorite = { onToggleFavorite(app) },
+                                )
+                            }
                         }
                     }
+                }
+
+                if (homePageCount > 1) {
+                    HomePageIndicator(
+                        pageCount = homePageCount,
+                        currentPage = pagerState.currentPage,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+                    )
                 }
 
                 FavoriteDock(
@@ -398,17 +453,78 @@ fun AstraHomeScreen(
                     modifier = Modifier.padding(top = 10.dp),
                 )
 
-                Text(
-                    text = "ANA EKRAN  •  UZUN BAS: KISAYOL VE DOCK SEÇENEKLERİ",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 9.dp, bottom = 8.dp),
-                    color = AstraMuted.copy(alpha = 0.58f),
-                    fontSize = 8.sp,
-                    letterSpacing = 1.0.sp,
-                    textAlign = TextAlign.Center,
+                AppDrawerHandle(
+                    modifier = Modifier.padding(top = 8.dp, bottom = 7.dp),
+                    onOpenDrawer = { isDrawerOpen = true },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun HomePageIndicator(
+    pageCount: Int,
+    currentPage: Int,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(pageCount) { page ->
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 3.dp)
+                    .size(if (page == currentPage) 7.dp else 5.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (page == currentPage) AstraTeal else AstraMuted.copy(alpha = 0.38f),
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppDrawerHandle(
+    modifier: Modifier = Modifier,
+    onOpenDrawer: () -> Unit,
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(24.dp)
+            .combinedClickable(onClick = onOpenDrawer)
+            .pointerInput(onOpenDrawer) {
+                detectVerticalDragGestures { change, dragAmount ->
+                    if (dragAmount < -2f) {
+                        change.consume()
+                        onOpenDrawer()
+                    }
+                }
+            },
+        color = Color.Transparent,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 38.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(AstraMuted.copy(alpha = 0.52f)),
+            )
+            Text(
+                text = "YUKARI KAYDIR  •  TÜM UYGULAMALAR",
+                modifier = Modifier.padding(top = 4.dp),
+                color = AstraMuted.copy(alpha = 0.66f),
+                fontSize = 7.sp,
+                letterSpacing = 1.1.sp,
+            )
         }
     }
 }

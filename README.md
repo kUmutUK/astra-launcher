@@ -1,9 +1,14 @@
 # Astra Launcher
 
-**Current source snapshot: 0.7.0-dev**  
+**Current source snapshot: 0.7.1-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
 Astra is a native Android HOME-role launcher. It is designed as a daily home screen rather than an app-list screen: a personal desktop, a separate app drawer, and a persistent favorites dock. It does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
+
+## 0.7.1-dev — Folder management and shortcut integrity
+
+- Give each large folder a persistent custom name; names are trimmed, whitespace-normalized and safely limited by Unicode code point.
+- Remove stale favorites, home shortcuts and folder entries when their exact launcher activity is no longer available, even if its package remains installed.
 
 ## 0.7.0-dev — Large folders
 
@@ -45,7 +50,7 @@ Astra is a native Android HOME-role launcher. It is designed as a daily home scr
 - A dedicated Android HOME activity. A temporary first-run entry requests the HOME role; after approval, its app-drawer shortcut disables itself so Astra is reached through the system Home action instead of being opened like a regular app.
 - Back closes the app drawer first and is consumed at the root desktop; the HOME activity stays out of the ordinary Recents list.
 
-Folders, real Android AppWidget hosting, drag-to-reorder and wallpaper-derived color extraction are not claimed as implemented in this version. They remain future milestones.
+Custom large-folder names are implemented. Real Android AppWidget hosting, drag-to-reorder and wallpaper-derived color extraction remain future milestones.
 
 ## Toolchain
 
@@ -53,4 +58,4 @@ AGP 9.5.1 · Gradle 9.9.2 · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.
 
 ## Validation
 
-The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.6.2-dev revision requires CI execution and a fresh HONOR 200 smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.
+The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.7.1-dev revision requires CI execution and a fresh HONOR 200 smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.

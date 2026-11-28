@@ -101,6 +101,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -140,8 +141,14 @@ private const val LARGE_FOLDER_COLUMNS = 3
  * around its outside edge so the vertical center seam opens with pager progress.
  * Pager state is read in the draw phase, avoiding per-frame composition work.
  */
+@Composable
 private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
     if (pageOffset == null) return this
+
+    // Record the subtree once per frame, then replay the retained display list
+    // for the left and right panels. This avoids walking and drawing every
+    // child twice while keeping the same split geometry and page timing.
+    val contentLayer = rememberGraphicsLayer()
 
     return drawWithContent {
         val amount = pageOffset.value.absoluteValue.coerceIn(0f, 1f)
@@ -150,13 +157,16 @@ private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
             return@drawWithContent
         }
 
+        contentLayer.record {
+            this@drawWithContent.drawContent()
+        }
+
         val center = size.width * 0.5f
         val panelScale = 1f - 0.12f * amount
         val middleY = size.height * 0.5f
 
         // Transform each original source half first, then clip in transformed
-        // coordinates. This ensures the two passes draw the actual left/right
-        // halves instead of two compressed copies of the complete item.
+        // coordinates. Both halves reuse the same recorded content layer.
         withTransform({
             scale(
                 scaleX = panelScale,
@@ -170,7 +180,7 @@ private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
                 bottom = size.height,
             )
         }) {
-            this@drawWithContent.drawContent()
+            drawLayer(contentLayer)
         }
 
         withTransform({
@@ -186,11 +196,10 @@ private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
                 bottom = size.height,
             )
         }) {
-            this@drawWithContent.drawContent()
+            drawLayer(contentLayer)
         }
 
-        // The gap and inner-edge shade make the split visible without shadows
-        // Keep the split as two direct clipped draws to avoid nested GPU effect layers.
+        // The gap and inner-edge shade make the split visible without shadows.
         val seamAlpha = 0.24f * amount
         val leftSeamX = center * panelScale
         val rightSeamX = size.width - center * panelScale

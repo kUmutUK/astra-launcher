@@ -433,8 +433,7 @@ fun AstraHomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .imePadding()
-                .padding(horizontal = 16.dp),
+                .imePadding(),
         ) {
             AnimatedContent(
                 targetState = isDrawerOpen,
@@ -463,7 +462,11 @@ fun AstraHomeScreen(
                 label = "home-drawer-transition",
             ) { drawerOpen ->
                 if (drawerOpen) {
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                    ) {
                     AppDrawerHeader(
                         appCount = visibleApps.size,
                         onBack = {
@@ -572,7 +575,7 @@ fun AstraHomeScreen(
                             snapPositionalThreshold = 0.4f,
                         ),
                         beyondViewportPageCount = 1,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                         key = { page -> page },
                     ) { page ->
                         val pageApps = homePages.getOrNull(page).orEmpty()
@@ -596,7 +599,12 @@ fun AstraHomeScreen(
                                         pivotFractionY = 0.5f,
                                     )
                                 },
-                            contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                top = 16.dp,
+                                end = 16.dp,
+                                bottom = 12.dp,
+                            ),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
@@ -656,7 +664,7 @@ fun AstraHomeScreen(
                     }
 
                     AppDrawerHandle(
-                        modifier = Modifier.padding(top = 4.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
                         onOpenDrawer = { isDrawerOpen = true },
                         onOpenSearch = {
                             focusSearch = true
@@ -671,7 +679,7 @@ fun AstraHomeScreen(
                         onToggleFavorite = onToggleFavorite,
                         onMoveFavorite = onMoveFavorite,
                         onOpenDrawer = { isDrawerOpen = true },
-                        modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                     )
                     }
                 }

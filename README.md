@@ -1,7 +1,13 @@
 # Astra Launcher
 
-**Current source snapshot: 0.18.0-dev**  
+**Current source snapshot: 0.18.1-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
+
+## 0.18.1-dev — Full-width page Roll
+
+- Let each desktop page rotate across the full screen width instead of leaving fixed side gutters.
+- Keep app-grid content and bottom controls inset by 16 dp, so only the page transition becomes edge-to-edge.
+- Preserve the 72° Roll and vertical split animation.
 
 ## 0.18.0-dev — Animation-preserving performance pass
 

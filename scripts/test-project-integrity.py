@@ -89,7 +89,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.18.0-dev":
+if source_version != "0.18.1-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -144,6 +144,13 @@ if not greeting_test.exists():
 home_screen = (ROOT / "app/src/main/java/dev/kumutuk/astra/AstraHomeScreen.kt").read_text(encoding="utf-8")
 if "PerformanceMetricsState.getHolderForHierarchy(view)" not in home_screen or "snapshotFlow {" not in home_screen or '"home_roll"' not in home_screen:
     fail("frame diagnostics must distinguish home Roll and drawer interactions without per-frame recomposition")
+if "modifier = Modifier.weight(1f).fillMaxWidth()" not in home_screen:
+    fail("the desktop pager viewport must span the full available width")
+if "contentPadding = PaddingValues(\n                                start = 16.dp,\n                                top = 16.dp,\n                                end = 16.dp," not in home_screen:
+    fail("desktop visual margins must stay inside the grid, not around the rotating page")
+if ".imePadding()\n                .padding(horizontal = 16.dp)" in home_screen:
+    fail("the root home container must not inset the rotating page viewport")
+
 for required in (
     "HomeHeroCard(",
     "QuickInfoCard(",
@@ -191,7 +198,7 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 30" not in app_build or 'versionName = "0.18.0-dev"' not in app_build:
+if "versionCode = 31" not in app_build or 'versionName = "0.18.1-dev"' not in app_build:
     fail("reference-matched vertical split Roll must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -373,7 +380,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.18.0-dev" not in validation_doc:
+if "Required checks for 0.18.1-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")

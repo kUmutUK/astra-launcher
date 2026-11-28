@@ -226,7 +226,7 @@ for required in (
     "splitHomePages(",
     "rotationY = offset * 72f",
     "cameraDistance = 10f * density",
-    "translationZ = -distance * 34.dp.toPx()",
+    "shadowElevation = distance * 16.dp.toPx()",
     "itemsIndexed(",
     "val horizontalSpread = ((index % 5) - 2) * 3.5f",
     "val verticalSpread = (((index / 5) % 3) - 1) * 3f",

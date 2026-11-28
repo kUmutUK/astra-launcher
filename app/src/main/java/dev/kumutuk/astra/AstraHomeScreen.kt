@@ -48,6 +48,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -76,6 +77,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +94,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -225,7 +228,14 @@ fun AstraHomeScreen(
         val appsByKey = apps.associateBy { it.componentName.flattenToString() }
         desktopAppKeys.mapNotNull(appsByKey::get)
     }
-    val homePages = remember(desktopApps) { desktopApps.chunked(HOME_PAGE_CAPACITY) }
+    val firstPageCapacity = if (folderApps.isNotEmpty()) {
+        HOME_WIDGET_FOLDER_PAGE_CAPACITY
+    } else {
+        HOME_WIDGET_PAGE_CAPACITY
+    }
+    val homePages = remember(desktopApps, firstPageCapacity) {
+        splitHomePages(items = desktopApps, firstPageSize = firstPageCapacity)
+    }
     val homePageCount = homePages.size
     val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
 
@@ -497,18 +507,32 @@ fun AstraHomeScreen(
                         key = { page -> page },
                     ) { page ->
                         val pageApps = homePages.getOrNull(page).orEmpty()
+                        // Read pager progress in graphics layers so swipes avoid full-page recomposition.
+                        val pageOffset = remember(pagerState, page) {
+                            derivedStateOf {
+                                (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                            }
+                        }
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 76.dp),
+                            userScrollEnabled = page != 0,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    val pageOffset =
-                                        (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                                    val distanceFromFocus = pageOffset.absoluteValue.coerceIn(0f, 1f)
-                                    val pageScale = 1f - distanceFromFocus * 0.025f
+                                    val offset = pageOffset.value.coerceIn(-1f, 1f)
+                                    val distance = offset.absoluteValue
+                                    // Realme-style Roll: each page turns around its vertical edge with perspective.
+                                    rotationY = offset * 72f
+                                    cameraDistance = 10f * density
+                                    transformOrigin = TransformOrigin(
+                                        pivotFractionX = if (offset >= 0f) 1f else 0f,
+                                        pivotFractionY = 0.5f,
+                                    )
+                                    shadowElevation = distance * 16.dp.toPx()
+                                    val pageScale = 1f - distance * 0.04f
                                     scaleX = pageScale
                                     scaleY = pageScale
-                                    translationX = -pageOffset * size.width * 0.035f
+                                    alpha = 1f - distance * 0.12f
                                 },
                             contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -559,13 +583,28 @@ fun AstraHomeScreen(
                                     )
                                 }
                             }
-                            items(
+                            itemsIndexed(
                                 pageApps,
-                                key = { it.componentName.flattenToString() + it.user.hashCode() },
-                            ) { app ->
+                                key = { _, app -> app.componentName.flattenToString() + app.user.hashCode() },
+                            ) { index, app ->
+                                val iconSeparation = Modifier.graphicsLayer {
+                                    val offset = pageOffset.value.coerceIn(-1f, 1f)
+                                    val distance = offset.absoluteValue
+                                    // Icons fan out independently, then re-align with their grid positions.
+                                    val horizontalSpread = ((index % 5) - 2) * 3.5f
+                                    val verticalSpread = (((index / 5) % 3) - 1) * 3f
+                                    translationX = offset * horizontalSpread * density
+                                    translationY = offset * verticalSpread * density
+                                    rotationY = offset * if (index % 2 == 0) 8f else -8f
+                                    cameraDistance = 18f * density
+                                    val iconScale = 1f - distance * 0.045f
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                    alpha = 1f - distance * 0.08f
+                                }
                                 AppTile(
                                     app = app,
-                                    modifier = Modifier.animateItem(),
+                                    modifier = Modifier.animateItem().then(iconSeparation),
                                     isPinned = app.componentName in pinnedComponents,
                                     showPinAction = launcherMode == LauncherMode.DRAWER,
                                     isFavorite = app.componentName in favoriteComponents,

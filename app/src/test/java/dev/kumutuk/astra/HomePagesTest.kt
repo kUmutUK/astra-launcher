@@ -23,8 +23,43 @@ class HomePagesTest {
         assertEquals(pages.flatten().distinct(), pages.flatten())
     }
 
+    @Test
+    fun widgetPageUsesTwelveAppsAndLaterPagesUseSixteen() {
+        val pages = splitHomePages((1..30).toList(), firstPageSize = HOME_WIDGET_PAGE_CAPACITY)
+
+        assertEquals((1..12).toList(), pages[0])
+        assertEquals((13..28).toList(), pages[1])
+        assertEquals(listOf(29, 30), pages[2])
+    }
+
+    @Test
+    fun widgetPageWithFoldersKeepsOnlyFourLooseApps() {
+        val pages = splitHomePages((1..22).toList(), firstPageSize = HOME_WIDGET_FOLDER_PAGE_CAPACITY)
+
+        assertEquals((1..4).toList(), pages[0])
+        assertEquals((5..20).toList(), pages[1])
+        assertEquals(listOf(21, 22), pages[2])
+    }
+
+    @Test
+    fun splitHomePagesKeepsEveryEntryAndHandlesEmptyInput() {
+        val items = (1..MAX_HOME_SHORTCUTS).toList()
+        val pages = splitHomePages(items, firstPageSize = HOME_WIDGET_PAGE_CAPACITY)
+
+        assertEquals(items, pages.flatten())
+        assertEquals(
+            emptyList<Int>(),
+            splitHomePages(emptyList<String>(), firstPageSize = HOME_WIDGET_PAGE_CAPACITY).flatten(),
+        )
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsNonPositivePageSize() {
         splitHomeShortcutKeys(listOf("a"), pageSize = 0)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsNonPositiveWidgetPageSize() {
+        splitHomePages(listOf("a"), firstPageSize = 0)
     }
 }

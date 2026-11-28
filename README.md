@@ -1,9 +1,16 @@
 # Astra Launcher
 
-**Current source snapshot: 0.11.0-dev**  
+**Current source snapshot: 0.12.0-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
 Astra is a native Android HOME-role launcher with two selectable layouts. Standard mode is the default and places all launchable apps directly on the desktop across swipeable pages; apps grouped into large folders are represented inside their folder rather than duplicated as loose tiles. Drawer mode keeps a shortcut desktop and opens the full app list with an upward swipe. Both modes retain the clock/date cards, folders and favorites dock, and the selected mode is saved across restarts. Astra does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
+
+## 0.12.0-dev — Roll page transitions and fixed widget page
+
+- Keep the clock/date page stationary vertically; its first page has a fixed app budget (12 apps, or 4 when folders are shown) and later pages retain the normal 16-app capacity.
+- Add a Realme-style Roll transition: pages rotate around their vertical edge with camera perspective and a soft depth/scale fade.
+- Let app icons fan out individually by a few dp and tilt slightly during the page turn, then settle back into their grid.
+- Increment Android versionCode to 19.
 
 ## 0.11.0-dev — Fluid home-page swiping
 
@@ -83,4 +90,4 @@ AGP 9.5.1 · Gradle 9.9.2 · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.
 
 ## Validation
 
-The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.10.0-dev revision requires CI execution and a fresh HONOR 200 motion/interaction smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.
+The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.12.0-dev revision requires CI execution and a fresh HONOR 200 page-roll/scroll-lock smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.

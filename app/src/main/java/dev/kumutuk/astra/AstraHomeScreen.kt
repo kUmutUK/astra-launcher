@@ -97,6 +97,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.SolidColor
@@ -143,43 +144,45 @@ private const val LARGE_FOLDER_COLUMNS = 3
  */
 private const val VERTICAL_SPLIT_ROLL_SHADER = """
     uniform shader content;
-    uniform float2 resolution;
+    uniform float width;
     uniform float progress;
     uniform float direction;
 
     half4 main(float2 fragCoord) {
-        float width = max(resolution.x, 1.0);
+        float surfaceWidth = max(width, 1.0);
         float amount = clamp(progress, 0.0, 1.0);
         if (amount < 0.001) {
             return content.eval(fragCoord);
         }
 
-        float center = width * 0.5;
-        float halfWidth = width * 0.5;
-        float angle = amount * 0.95;
-        float projected = max(cos(angle), 0.2);
-        float gap = width * 0.045 * amount;
-        float leftOuter = center - halfWidth * projected;
+        float center = surfaceWidth * 0.5;
+        float panelScale = max(cos(amount * 1.15), 0.38);
+        float gap = surfaceWidth * 0.10 * amount;
+        float leftOuter = center - center * panelScale;
         float leftInner = center - gap * 0.5;
         float rightInner = center + gap * 0.5;
-        float rightOuter = center + halfWidth * projected;
+        float rightOuter = center + center * panelScale;
         float sourceX;
         float light;
 
         if (fragCoord.x >= leftOuter && fragCoord.x <= leftInner) {
-            sourceX = center + (fragCoord.x - leftInner) / projected;
-            light = direction > 0.0 ? 0.91 : 0.83;
+            float panelWidth = max(leftInner - leftOuter, 1.0);
+            float panelPosition = clamp((fragCoord.x - leftOuter) / panelWidth, 0.0, 1.0);
+            sourceX = panelPosition * center;
+            light = mix(0.72, 0.98, 1.0 - panelPosition);
+            light += direction > 0.0 ? 0.025 : 0.0;
         } else if (fragCoord.x >= rightInner && fragCoord.x <= rightOuter) {
-            sourceX = center + (fragCoord.x - rightInner) / projected;
-            light = direction > 0.0 ? 0.83 : 0.91;
+            float panelWidth = max(rightOuter - rightInner, 1.0);
+            float panelPosition = clamp((fragCoord.x - rightInner) / panelWidth, 0.0, 1.0);
+            sourceX = center + panelPosition * center;
+            light = mix(0.72, 0.98, panelPosition);
+            light += direction > 0.0 ? 0.0 : 0.025;
         } else {
             return half4(0.0, 0.0, 0.0, 0.0);
         }
 
-        half4 sampleColor = content.eval(float2(clamp(sourceX, 0.0, width), fragCoord.y));
-        float seamGlow = 0.08 * exp(-pow(abs(fragCoord.x - center) / max(width * 0.03, 1.0), 2.0));
-        float panelLight = clamp(light + seamGlow * amount, 0.65, 1.0);
-        return half4(sampleColor.rgb * panelLight, sampleColor.a);
+        half4 sampleColor = content.eval(float2(clamp(sourceX, 0.0, surfaceWidth), fragCoord.y));
+        return half4(sampleColor.rgb * clamp(light, 0.65, 1.0), sampleColor.a);
     }
 """
 
@@ -200,28 +203,27 @@ private fun createVerticalSplitRollEffect(): VerticalSplitRollEffect {
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun RuntimeShader.configureVerticalSplitRoll(
     width: Float,
-    height: Float,
     progress: Float,
     direction: Float,
 ) {
-    setFloatUniform("resolution", width, height)
+    setFloatUniform("width", width)
     setFloatUniform("progress", progress)
     setFloatUniform("direction", direction)
 }
 
 /**
- * Per-surface split effect. Pager state is read inside graphicsLayer so only
- * the affected render layer is invalidated during the finger-tracked motion.
+ * Reuses one compiled shader for all equal-sized tiles on a page. The explicit
+ * offscreen layer makes the RenderEffect apply consistently on Android 13+.
  */
-@Composable
-private fun rememberVerticalSplitRollModifier(
+private fun verticalSplitRollModifier(
     pageOffset: State<Float>?,
+    split: VerticalSplitRollEffect?,
 ): Modifier {
-    if (pageOffset == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+    if (pageOffset == null || split == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
         return Modifier
     }
-    val split = remember(pageOffset) { createVerticalSplitRollEffect() }
     return Modifier.graphicsLayer {
+        compositingStrategy = CompositingStrategy.Offscreen
         val offset = pageOffset.value.coerceIn(-1f, 1f)
         val progress = offset.absoluteValue
         if (progress < 0.001f) {
@@ -229,91 +231,12 @@ private fun rememberVerticalSplitRollModifier(
         } else {
             split.shader.configureVerticalSplitRoll(
                 width = size.width,
-                height = size.height,
                 progress = progress,
                 direction = if (offset > 0f) -1f else 1f,
             )
             renderEffect = split.renderEffect
         }
     }
-}
-
-/**
- * Projects the home grid onto a vertical cylinder as it rolls toward the
- * leading edge. The dock stays outside this layer and therefore remains still.
- *
- * Positive pager offsets roll the right edge away; negative offsets roll the
- * left edge away. Every icon/widget is sampled as part of the same surface.
- */
-private const val CYLINDER_ROLL_SHADER = """
-    uniform shader content;
-    uniform float2 resolution;
-    uniform float progress;
-    uniform float direction;
-
-    half4 main(float2 fragCoord) {
-        float width = max(resolution.x, 1.0);
-        float height = max(resolution.y, 1.0);
-        float amount = clamp(progress, 0.0, 1.0);
-        if (amount < 0.001) {
-            return content.eval(fragCoord);
-        }
-
-        float normalizedX = clamp(fragCoord.x / width, 0.0, 1.0);
-        float activeSide = direction < 0.0 ? normalizedX : 1.0 - normalizedX;
-
-        // A page column is placed on a circular arc. The inverse sine maps the
-        // projected cylinder back to the source texture without slicing icons.
-        float maxAngle = amount * 1.28;
-        float theta = asin(clamp(activeSide * sin(maxAngle), 0.0, 0.999));
-        float arcPosition = theta / max(maxAngle, 0.001);
-        float sourceX = direction < 0.0
-            ? arcPosition * width
-            : (1.0 - arcPosition) * width;
-
-        // The receding side moves farther from the camera and narrows slightly.
-        float depth = 1.0 - cos(theta);
-        float perspective = 1.0 / (1.0 + depth * 0.24);
-        float centerY = height * 0.5;
-        float sourceY = centerY + (fragCoord.y - centerY) / perspective;
-        if (sourceY < 0.0 || sourceY > height) {
-            return half4(0.0, 0.0, 0.0, 0.0);
-        }
-
-        half4 sampleColor = content.eval(
-            float2(clamp(sourceX, 0.0, width), sourceY)
-        );
-        float edgeShade = 1.0 - 0.20 * pow(activeSide, 1.7) * amount;
-        float rimLight = 0.12 * exp(-pow((1.0 - activeSide) * 48.0, 2.0)) * amount;
-        float sideLight = clamp(edgeShade + rimLight, 0.62, 1.04);
-        return half4(sampleColor.rgb * sideLight, sampleColor.a);
-    }
-"""
-
-private data class CylinderRollEffect(
-    val shader: RuntimeShader,
-    val renderEffect: androidx.compose.ui.graphics.RenderEffect,
-)
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun createCylinderRollEffect(): CylinderRollEffect {
-    val shader = RuntimeShader(CYLINDER_ROLL_SHADER)
-    val effect = PlatformRenderEffect
-        .createRuntimeShaderEffect(shader, "content")
-        .asComposeRenderEffect()
-    return CylinderRollEffect(shader, effect)
-}
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun RuntimeShader.configureCylinderRoll(
-    width: Float,
-    height: Float,
-    progress: Float,
-    direction: Float,
-) {
-    setFloatUniform("resolution", width, height)
-    setFloatUniform("progress", progress)
-    setFloatUniform("direction", direction)
 }
 
 /** Pre-normalized fields keep per-keystroke search work small. */
@@ -698,12 +621,12 @@ fun AstraHomeScreen(
                                 (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                             }
                         }
-                        val cylinderRoll = remember(page) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                createCylinderRollEffect()
-                            } else {
-                                null
-                            }
+                        // Two shared effects per page avoid compiling a shader per item.
+                        val tileSplitEffect = remember(pageOffset) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) createVerticalSplitRollEffect() else null
+                        }
+                        val wideSplitEffect = remember(pageOffset) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) createVerticalSplitRollEffect() else null
                         }
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 76.dp),
@@ -715,24 +638,7 @@ fun AstraHomeScreen(
                                     val distance = offset.absoluteValue
                                     cameraDistance = 24f * density
 
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && cylinderRoll != null) {
-                                        cylinderRoll.shader.configureCylinderRoll(
-                                            width = size.width,
-                                            height = size.height,
-                                            progress = distance,
-                                            direction = if (offset > 0f) -1f else 1f,
-                                        )
-                                        renderEffect = cylinderRoll.renderEffect
-                                    } else {
-                                        // Keep the same visible page turn on older Android versions;
-                                        // only the AGSL cylindrical surface shading is unavailable.
-                                        renderEffect = null
-                                    }
-
-                                    // Keep a strong, visible page turn on every supported Android
-                                    // version. The shader adds the cylindrical surface treatment;
-                                    // the native transform prevents a plain horizontal pager slide
-                                    // if a device does not apply RuntimeShader effects as expected.
+                                    // Native page transform; shared per-surface shaders handle the split.
                                     rotationY = offset * 72f
                                     transformOrigin = TransformOrigin(
                                         pivotFractionX = if (offset >= 0f) 1f else 0f,
@@ -765,6 +671,7 @@ fun AstraHomeScreen(
                                             greeting = greetingForHour(now.hour),
                                             modifier = Modifier.weight(1f),
                                             pageOffset = pageOffset,
+                                            splitEffect = wideSplitEffect,
                                         )
                                         QuickInfoCard(
                                             modifier = Modifier.weight(1f),
@@ -772,6 +679,7 @@ fun AstraHomeScreen(
                                             value = now.dayOfMonth.toString(),
                                             detail = monthLabel,
                                             pageOffset = pageOffset,
+                                            splitEffect = wideSplitEffect,
                                         )
                                     }
                                 }
@@ -785,6 +693,7 @@ fun AstraHomeScreen(
                                         onRemove = onToggleFolder,
                                         onRenameFolder = onRenameFolder,
                                         pageOffset = pageOffset,
+                                        splitEffect = wideSplitEffect,
                                     )
                                 }
                             }
@@ -804,6 +713,7 @@ fun AstraHomeScreen(
                                     app = app,
                                     modifier = Modifier.animateItem(),
                                     pageOffset = pageOffset,
+                                    splitEffect = tileSplitEffect,
                                     isPinned = app.componentName in pinnedComponents,
                                     showPinAction = launcherMode == LauncherMode.DRAWER,
                                     isFavorite = app.componentName in favoriteComponents,
@@ -1057,8 +967,9 @@ private fun HomeHeroCard(
     greeting: String,
     modifier: Modifier = Modifier,
     pageOffset: State<Float>? = null,
+    splitEffect: VerticalSplitRollEffect? = null,
 ) {
-    val rollSplit = rememberVerticalSplitRollModifier(pageOffset)
+    val rollSplit = verticalSplitRollModifier(pageOffset, splitEffect)
     Box(
         modifier = modifier
             .then(rollSplit)
@@ -1149,8 +1060,9 @@ private fun QuickInfoCard(
     value: String,
     detail: String,
     pageOffset: State<Float>? = null,
+    splitEffect: VerticalSplitRollEffect? = null,
 ) {
-    val rollSplit = rememberVerticalSplitRollModifier(pageOffset)
+    val rollSplit = verticalSplitRollModifier(pageOffset, splitEffect)
     Box(
         modifier = modifier
             .then(rollSplit)
@@ -1375,6 +1287,7 @@ private fun AppTile(
     app: LauncherApp,
     modifier: Modifier = Modifier,
     pageOffset: State<Float>? = null,
+    splitEffect: VerticalSplitRollEffect? = null,
     isPinned: Boolean,
     showPinAction: Boolean,
     isFavorite: Boolean,
@@ -1386,7 +1299,7 @@ private fun AppTile(
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
-    val rollSplit = rememberVerticalSplitRollModifier(pageOffset)
+    val rollSplit = verticalSplitRollModifier(pageOffset, splitEffect)
 
     Column(
         modifier = modifier
@@ -1478,6 +1391,7 @@ private fun LargeFolderRow(
     onRemove: (LauncherApp) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
     pageOffset: State<Float>? = null,
+    splitEffect: VerticalSplitRollEffect? = null,
 ) {
     Row(
         modifier = Modifier
@@ -1501,6 +1415,7 @@ private fun LargeFolderRow(
                     onRenameFolder = onRenameFolder,
                     modifier = Modifier.weight(1f),
                     pageOffset = pageOffset,
+                    splitEffect = splitEffect,
                 )
             }
         }
@@ -1517,10 +1432,11 @@ private fun LargeFolder(
     onRenameFolder: (Int, String) -> Unit,
     modifier: Modifier = Modifier,
     pageOffset: State<Float>? = null,
+    splitEffect: VerticalSplitRollEffect? = null,
 ) {
     var renameDialogOpen by remember(folderIndex) { mutableStateOf(false) }
     var editedName by remember(folderIndex, folderName) { mutableStateOf(folderName) }
-    val rollSplit = rememberVerticalSplitRollModifier(pageOffset)
+    val rollSplit = verticalSplitRollModifier(pageOffset, splitEffect)
 
     Column(
         modifier = modifier.then(rollSplit),

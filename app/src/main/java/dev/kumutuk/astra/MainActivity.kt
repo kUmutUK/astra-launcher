@@ -18,7 +18,6 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.metrics.performance.JankStats
 import androidx.metrics.performance.PerformanceMetricsState
 import androidx.compose.runtime.mutableStateOf
@@ -67,7 +66,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var largeFolderStore: LargeFolderStore
     private lateinit var launcherModeStore: LauncherModeStore
     private var callbackRegistered = false
-    private var homeRoleRequestInFlight = false
     private var jankStats: JankStats? = null
 
     // Debug-only frame reporting. Healthy frames do not allocate log messages.
@@ -75,22 +73,6 @@ class MainActivity : ComponentActivity() {
         if (frameData.isJank) {
             val durationMs = frameData.frameDurationUiNanos / 1_000_000L
             Log.w(JANK_TAG, "slow frame ${durationMs}ms $frameData")
-        }
-    }
-
-    private val homeRoleRequest = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) {
-        homeRoleRequestInFlight = false
-        if (isHomeRoleHeld()) {
-            enterSystemHome()
-        } else {
-            Toast.makeText(
-                this,
-                "Astra varsayılan ana ekran olarak seçilmedi.",
-                Toast.LENGTH_LONG,
-            ).show()
-            finish()
         }
     }
 
@@ -168,25 +150,22 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        if (isLauncherSetupIntent(intent)) {
-            window.decorView.post { beginHomeRoleSetup() }
-        }
+        logHomeTaskState("onCreate")
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        when {
-            isLauncherSetupIntent(intent) -> window.decorView.post { beginHomeRoleSetup() }
-            intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME) -> {
-                homeLaunchSerial.value += 1
-            }
+        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            homeLaunchSerial.value += 1
         }
+        logHomeTaskState("onNewIntent")
     }
 
     override fun onResume() {
         super.onResume()
         if (isHomeRoleHeld()) disableSetupEntry()
+        logHomeTaskState("onResume")
         startJankTracking()
         // Package callbacks keep the snapshot current while HOME is stopped.
         // Do not rescan every installed app on each return from another app.
@@ -194,11 +173,18 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        logHomeTaskState("onPause")
         jankStats?.isTrackingEnabled = false
         super.onPause()
     }
 
+    override fun onStop() {
+        logHomeTaskState("onStop")
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        logHomeTaskState("onDestroy")
         jankStats?.isTrackingEnabled = false
         jankStats = null
         mainHandler.removeCallbacks(refreshRunnable)
@@ -227,56 +213,41 @@ class MainActivity : ComponentActivity() {
         tracker.isTrackingEnabled = true
     }
 
-    private fun isLauncherSetupIntent(intent: Intent?): Boolean =
-        intent?.action == Intent.ACTION_MAIN &&
-            intent.hasCategory(Intent.CATEGORY_LAUNCHER)
-
     private fun isHomeRoleHeld(): Boolean =
         getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_HOME) == true
 
-    private fun beginHomeRoleSetup() {
-        val roleManager = getSystemService(RoleManager::class.java)
-        when {
-            roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true -> enterSystemHome()
-            roleManager?.isRoleAvailable(RoleManager.ROLE_HOME) != true -> {
-                Toast.makeText(
-                    this,
-                    "Bu cihazda Android varsayılan ana ekran seçimi kullanılamıyor.",
-                    Toast.LENGTH_LONG,
-                ).show()
-                finish()
-            }
-            homeRoleRequestInFlight -> Unit
-            else -> {
-                homeRoleRequestInFlight = true
-                homeRoleRequest.launch(
-                    roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME),
-                )
-            }
-        }
+    /**
+     * Debug builds expose the selected HOME component and task lifecycle. This
+     * distinguishes a task/Activity recreation from an ordinary visual redraw.
+     */
+    private fun logHomeTaskState(event: String) {
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val selectedHome = runCatching {
+            packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        }.getOrNull()?.activityInfo?.let { info ->
+            "${info.packageName}/${info.name}"
+        } ?: "unresolved"
+        Log.i(
+            TAG,
+            "HOME_TASK event=$event taskId=$taskId root=$isTaskRoot " +
+                "roleHeld=${isHomeRoleHeld()} selectedHome=$selectedHome " +
+                "finishing=$isFinishing changingConfig=$isChangingConfigurations",
+        )
     }
 
     private fun disableSetupEntry() {
-        val setupAlias = ComponentName(packageName, "$packageName.LauncherSetup")
+        val setupActivity = ComponentName(this, LauncherSetupActivity::class.java)
         if (
             packageManager.getComponentEnabledSetting(setupAlias) !=
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         ) {
             packageManager.setComponentEnabledSetting(
-                setupAlias,
+                setupActivity,
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                 PackageManager.DONT_KILL_APP,
             )
         }
-    }
-
-    private fun enterSystemHome() {
-        disableSetupEntry()
-        startActivity(
-            Intent(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_HOME)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
     }
 
     /**

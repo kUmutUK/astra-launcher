@@ -1,10 +1,13 @@
 package dev.kumutuk.astra
 
 /**
- * Drops shortcut keys ("package/class") whose package is no longer installed,
- * so invisible entries do not keep occupying dock or home-screen slots.
+ * Drops shortcut keys ("package/class") whose exact launcher component is no
+ * longer exposed by LauncherApps. A package can remain installed while one
+ * of its launcher activities is removed or disabled.
  */
-internal fun retainInstalledKeys(
+internal fun retainLaunchableKeys(
     keys: List<String>,
-    isInstalled: (String) -> Boolean,
-): List<String> = keys.filter { isInstalled(it.substringBefore('/')) }
+    isLaunchableComponent: (String) -> Boolean,
+): List<String> = keys.filter { key ->
+    key.isNotBlank() && isLaunchableComponent(key)
+}

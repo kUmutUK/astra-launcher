@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
     private val favorites = mutableStateOf<List<LauncherApp>>(emptyList())
     private val pinnedApps = mutableStateOf<List<LauncherApp>>(emptyList())
     private val folderApps = mutableStateOf<List<LauncherApp>>(emptyList())
+    private val folderNames = mutableStateOf<List<String>>(emptyList())
     private val homeLaunchSerial = mutableStateOf(0)
     private val loader = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -90,6 +91,7 @@ class MainActivity : ComponentActivity() {
         favoritesStore = FavoritesStore(this)
         pinnedAppsStore = PinnedAppsStore(this)
         largeFolderStore = LargeFolderStore(this)
+        folderNames.value = largeFolderStore.loadNames()
 
         setContent {
             AstraTheme {
@@ -98,11 +100,13 @@ class MainActivity : ComponentActivity() {
                     favorites = favorites.value,
                     pinnedApps = pinnedApps.value,
                     folderApps = folderApps.value,
+                    folderNames = folderNames.value,
                     homeLaunchSerial = homeLaunchSerial.value,
                     onLaunchApp = ::launchApp,
                     onToggleFavorite = ::toggleFavorite,
                     onTogglePinned = ::togglePinned,
                     onToggleFolder = ::toggleFolder,
+                    onRenameFolder = ::renameFolder,
                 )
             }
         }
@@ -221,9 +225,12 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
                     // Read on the main thread so a concurrent toggle cannot be overwritten.
-                    val favoriteKeys = favoritesStore.prune(::isPackageInstalled)
-                    val pinnedKeys = pinnedAppsStore.prune(::isPackageInstalled)
-                    val folderKeys = largeFolderStore.prune(::isPackageInstalled)
+                    val availableComponents = result
+                        .mapTo(HashSet()) { it.componentName.flattenToString() }
+                    val isLaunchableComponent: (String) -> Boolean = availableComponents::contains
+                    val favoriteKeys = favoritesStore.prune(isLaunchableComponent)
+                    val pinnedKeys = pinnedAppsStore.prune(isLaunchableComponent)
+                    val folderKeys = largeFolderStore.prune(isLaunchableComponent)
                     apps.value = result
                     folderApps.value = resolveFolderApps(result, folderKeys)
                     favorites.value = resolveFavoriteApps(result, favoriteKeys)
@@ -231,13 +238,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    private fun isPackageInstalled(name: String): Boolean = try {
-        packageManager.getPackageInfo(name, 0)
-        true
-    } catch (_: PackageManager.NameNotFoundException) {
-        false
     }
 
     private fun toggleFavorite(app: LauncherApp) {
@@ -279,6 +279,10 @@ class MainActivity : ComponentActivity() {
     ): List<LauncherApp> {
         val byKey = available.associateBy { it.componentName.flattenToString() }
         return keys.mapNotNull(byKey::get)
+    }
+
+    private fun renameFolder(index: Int, name: String) {
+        folderNames.value = largeFolderStore.rename(index, name)
     }
 
     private fun launchApp(app: LauncherApp) {

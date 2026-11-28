@@ -1,14 +1,10 @@
 package dev.kumutuk.astra
 
-import android.app.role.RoleManager
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -58,7 +54,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,7 +63,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
@@ -102,15 +96,9 @@ fun AstraHomeScreen(
     onToggleFavorite: (LauncherApp) -> Unit,
     onTogglePinned: (LauncherApp) -> Unit,
 ) {
-    val context = LocalContext.current
-    val roleManager = remember { context.getSystemService(RoleManager::class.java) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    var isDefaultHome by remember {
-        mutableStateOf(roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true)
-    }
     var isDrawerOpen by remember { mutableStateOf(false) }
-    var homeRolePrompted by rememberSaveable { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
 
@@ -121,30 +109,9 @@ fun AstraHomeScreen(
         }
     }
 
-    val roleRequest = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult(),
-    ) {
-        isDefaultHome = roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true
-    }
-
-    // Ask once on first launch so Astra is registered as the system HOME app.
-    // The manual action remains available if the user declines the request.
-    LaunchedEffect(roleManager) {
-        val manager = roleManager ?: return@LaunchedEffect
-        if (
-            manager.isRoleAvailable(RoleManager.ROLE_HOME) &&
-            !manager.isRoleHeld(RoleManager.ROLE_HOME) &&
-            !homeRolePrompted
-        ) {
-            homeRolePrompted = true
-            roleRequest.launch(manager.createRequestRoleIntent(RoleManager.ROLE_HOME))
-        }
-    }
-
     // Android reuses this singleTask activity for the system HOME intent.
     // Restore the desktop instead of keeping a stale drawer/search surface.
     LaunchedEffect(homeLaunchSerial) {
-        isDefaultHome = roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true
         if (homeLaunchSerial > 0) {
             isDrawerOpen = false
             query = ""
@@ -342,27 +309,6 @@ fun AstraHomeScreen(
                 )
             } else {
                 Header(appCount = apps.size)
-
-                if (!isDefaultHome) {
-                    Button(
-                        onClick = {
-                            val intent: Intent? = roleManager
-                                ?.takeIf { it.isRoleAvailable(RoleManager.ROLE_HOME) }
-                                ?.createRequestRoleIntent(RoleManager.ROLE_HOME)
-                            if (intent != null) roleRequest.launch(intent)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AstraSurfaceRaised,
-                            contentColor = AstraTeal,
-                        ),
-                        shape = RoundedCornerShape(18.dp),
-                    ) {
-                        Text("ASTRA'YI VARSAYILAN ANA EKRAN YAP", fontWeight = FontWeight.SemiBold)
-                    }
-                }
 
                 HomeHeroCard(
                     time = timeLabel,

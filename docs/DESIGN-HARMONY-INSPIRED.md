@@ -39,6 +39,8 @@ The mobile palette is intentionally bundled in the app for this increment; it do
 ## Motion language
 
 - Desktop/drawer changes use short fade, slide and scale transitions with a separately blended wallpaper scrim.
+- Horizontal desktop pages settle with a no-bounce spring; one adjacent page stays composed to make the next grid ready.
+- A small drag-linked counter-parallax and scale runs on the page graphics layer, keeping the gesture responsive without re-laying out every tile.
 - Press feedback is a restrained 0.96–0.985 scale spring without bounce; scale updates are isolated to a graphics layer.
 - App-grid items use stable keys and placement animations, so filtering and list changes do not make unrelated icons jump abruptly.
 - Folder cells, dock slots, page indicators and the clock minute change use their own short transitions rather than animating the entire screen.

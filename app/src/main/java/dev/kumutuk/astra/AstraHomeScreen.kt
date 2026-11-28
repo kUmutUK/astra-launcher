@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,6 +49,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,6 +110,7 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.absoluteValue
 import kotlinx.coroutines.delay
 
 private val TurkishLocale = Locale("tr", "TR")
@@ -157,6 +160,7 @@ private fun Modifier.pressScale(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AstraHomeScreen(
     apps: List<LauncherApp>,
@@ -480,13 +484,32 @@ fun AstraHomeScreen(
                     Column(modifier = Modifier.fillMaxSize()) {
                     HorizontalPager(
                         state = pagerState,
+                        flingBehavior = PagerDefaults.flingBehavior(
+                            state = pagerState,
+                            snapAnimationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                            snapPositionalThreshold = 0.4f,
+                        ),
+                        beyondViewportPageCount = 1,
                         modifier = Modifier.weight(1f),
                         key = { page -> page },
                     ) { page ->
                         val pageApps = homePages.getOrNull(page).orEmpty()
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 76.dp),
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val pageOffset =
+                                        (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                    val distanceFromFocus = pageOffset.absoluteValue.coerceIn(0f, 1f)
+                                    val pageScale = 1f - distanceFromFocus * 0.025f
+                                    scaleX = pageScale
+                                    scaleY = pageScale
+                                    translationX = -pageOffset * size.width * 0.035f
+                                },
                             contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),

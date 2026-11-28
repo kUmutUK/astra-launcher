@@ -241,10 +241,10 @@ for required in (
     if required not in home_screen:
         fail(f"fluid motion or indexed launcher state is missing: {required}")
 if "RuntimeShader" in home_screen or "RenderEffect" in home_screen:
-    fail("home surface splitting must use recorded Compose layers, not runtime shader effects")
+    fail("home surface splitting must reuse retained Compose drawing layers, not runtime shader effects")
 if "HomeHeroCard(" not in home_screen or "QuickInfoCard(" not in home_screen:
     fail("the two widget cards must remain independently split")
-if "modifier = modifier\\n            .then(rollSplit)\\n            .graphicsLayer()\\n            .height(CardHeight)" not in home_screen:
+if not re.search(r"modifier = modifier\\s+\\.then\\(rollSplit\\)\\s+\\.graphicsLayer\\(\\)\\s+\\.height\\(CardHeight\\)", home_screen):
     fail("widget card content must use a retained graphics layer under the split draw modifier")
 if "modifier = modifier.then(rollSplit).graphicsLayer()" not in home_screen:
     fail("large folder content must use a retained graphics layer under the split draw modifier")

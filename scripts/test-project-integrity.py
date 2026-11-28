@@ -207,7 +207,7 @@ if "RoleManager.ROLE_HOME" not in setup_activity or "createRequestRoleIntent" no
     fail("the separate setup Activity must request Android's default HOME role")
 if "LauncherSetupActivity::class.java" not in setup_activity or "setComponentEnabledSetting" not in setup_activity:
     fail("the separate setup Activity must disable itself after HOME role consent")
-if "hasCategory(Intent.CATEGORY_HOME)" not in setup_activity:
+if ".addCategory(Intent.CATEGORY_HOME)" not in setup_activity:
     fail("the separate setup Activity must launch the HOME intent after role consent")
 for required in ('"HOME_TASK event=$event"', 'taskId=$taskId', 'root=$isTaskRoot', 'roleHeld=${isHomeRoleHeld()}'):
     if required not in main_activity:

@@ -151,50 +151,47 @@ private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
         }
 
         val center = size.width * 0.5f
-        val centerGap = size.width * 0.025f * amount
-        val panelScale = kotlin.math.cos(amount * 1.0472f).coerceIn(0.48f, 1f)
-        val leftClipEdge = center - centerGap
-        val rightClipEdge = center + centerGap
+        val panelScale = 1f - 0.12f * amount
         val middleY = size.height * 0.5f
 
-        // Left half: keep the outside edge anchored and fold the inner edge inward.
-        clipRect(
-            left = 0f,
-            top = 0f,
-            right = leftClipEdge,
-            bottom = size.height,
-        ) {
-            withTransform({
-                scale(
-                    scaleX = panelScale,
-                    scaleY = 1f,
-                    pivot = Offset(0f, middleY),
-                )
-            }) {
-                this@drawWithContent.drawContent()
-            }
+        // Transform each original source half first, then clip in transformed
+        // coordinates. This ensures the two passes draw the actual left/right
+        // halves instead of two compressed copies of the complete item.
+        withTransform({
+            scale(
+                scaleX = panelScale,
+                scaleY = 1f,
+                pivot = Offset(0f, middleY),
+            )
+            clipRect(
+                left = 0f,
+                top = 0f,
+                right = center,
+                bottom = size.height,
+            )
+        }) {
+            this@drawWithContent.drawContent()
         }
 
-        // Right half mirrors the left around the vertical center seam.
-        clipRect(
-            left = rightClipEdge,
-            top = 0f,
-            right = size.width,
-            bottom = size.height,
-        ) {
-            withTransform({
-                scale(
-                    scaleX = panelScale,
-                    scaleY = 1f,
-                    pivot = Offset(size.width, middleY),
-                )
-            }) {
-                this@drawWithContent.drawContent()
-            }
+        withTransform({
+            scale(
+                scaleX = panelScale,
+                scaleY = 1f,
+                pivot = Offset(size.width, middleY),
+            )
+            clipRect(
+                left = center,
+                top = 0f,
+                right = size.width,
+                bottom = size.height,
+            )
+        }) {
+            this@drawWithContent.drawContent()
         }
 
-        // Inner-edge shading makes the two independently drawn panels readable.
-        val seamAlpha = 0.22f * amount
+        // The gap and inner-edge shade make the split visible without shadows
+        // or an additional offscreen RenderEffect layer.
+        val seamAlpha = 0.24f * amount
         val leftSeamX = center * panelScale
         val rightSeamX = size.width - center * panelScale
         drawLine(

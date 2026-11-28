@@ -2,6 +2,14 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.17.1-dev
+
+- Restore the visible 72° edge-pivoted 3D page turn on Android 13+ as well as older supported Android versions.
+- Keep the AGSL cylindrical surface shader and the vertical left/right split on app tiles, both widget cards and large-folder previews.
+- Keep the favorites dock and page controls outside the transformed grid.
+- Record the runtime regression reported on HONOR 200: the shader-only page transform in 0.17.0-dev behaved like a normal horizontal slide.
+- Increment Android versionCode to 25 for safe in-place updates.
+
 ## 0.17.0-dev
 
 - Match the supplied Realme Roll reference more closely with a directional, one-edge cylindrical projection driven by swipe progress.

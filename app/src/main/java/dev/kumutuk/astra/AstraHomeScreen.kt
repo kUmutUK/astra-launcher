@@ -713,6 +713,8 @@ fun AstraHomeScreen(
                                 .graphicsLayer {
                                     val offset = pageOffset.value.coerceIn(-1f, 1f)
                                     val distance = offset.absoluteValue
+                                    cameraDistance = 24f * density
+
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && cylinderRoll != null) {
                                         cylinderRoll.shader.configureCylinderRoll(
                                             width = size.width,
@@ -721,27 +723,26 @@ fun AstraHomeScreen(
                                             direction = if (offset > 0f) -1f else 1f,
                                         )
                                         renderEffect = cylinderRoll.renderEffect
-                                        // AGSL performs the cylindrical projection itself.
-                                        // Do not add a flat, edge-hinged door rotation.
-                                        rotationY = 0f
-                                        scaleX = 1f
-                                        scaleY = 1f
-                                        alpha = 1f
                                     } else {
-                                        // Older Android versions use a conventional perspective
-                                        // page turn; Android 13+ uses the cylindrical curl.
+                                        // Keep the same visible page turn on older Android versions;
+                                        // only the AGSL cylindrical surface shading is unavailable.
                                         renderEffect = null
-                                        cameraDistance = 24f * density
-                                        rotationY = offset * 58f
-                                        transformOrigin = TransformOrigin(
-                                            pivotFractionX = if (offset >= 0f) 1f else 0f,
-                                            pivotFractionY = 0.5f,
-                                        )
-                                        val pageScale = 1f - distance * 0.025f
-                                        scaleX = pageScale
-                                        scaleY = pageScale
-                                        alpha = 1f - distance * 0.05f
                                     }
+
+                                    // Keep a strong, visible page turn on every supported Android
+                                    // version. The shader adds the cylindrical surface treatment;
+                                    // the native transform prevents a plain horizontal pager slide
+                                    // if a device does not apply RuntimeShader effects as expected.
+                                    rotationY = offset * 72f
+                                    transformOrigin = TransformOrigin(
+                                        pivotFractionX = if (offset >= 0f) 1f else 0f,
+                                        pivotFractionY = 0.5f,
+                                    )
+                                    val pageScale = 1f - distance * 0.035f
+                                    scaleX = pageScale
+                                    scaleY = pageScale
+                                    alpha = 1f - distance * 0.08f
+
                                 },
                             contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),

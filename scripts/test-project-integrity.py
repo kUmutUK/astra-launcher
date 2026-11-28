@@ -165,7 +165,7 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 12" not in app_build or 'versionName = "0.7.0-dev"' not in app_build:
+if "versionCode = 13" not in app_build or 'versionName = "0.7.1-dev"' not in app_build:
     fail("large folder changes must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -219,9 +219,37 @@ if "Normalizer.normalize" not in search_logic or "NON_SPACING_MARK" not in searc
     fail("app search must normalize composed and decomposed Unicode text")
 
 folder_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/LargeFolderStore.kt").read_text(encoding="utf-8")
-if "large_folder_components" not in folder_store or "LargeFolderRow(" not in home_screen:
-    fail("large folders must persist and render on the home screen")
+folder_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LargeFolders.kt").read_text(encoding="utf-8")
+for required in ("large_folder_components", "loadNames", "rename", "large_folder_name_"):
+    if required not in folder_store:
+        fail(f"large folder persistence is missing: {required}")
+for required in ("MAX_LARGE_FOLDERS = 2", "LARGE_FOLDER_CAPACITY = 9", "normalizeLargeFolderName"):
+    if required not in folder_logic:
+        fail(f"large folder model is missing: {required}")
+if "LargeFolderRow(" not in home_screen or "AlertDialog(" not in home_screen or "Icons.Default.Edit" not in home_screen:
+    fail("large folders must render and expose a rename action")
+if "folderNames = folderNames.value" not in main_activity or "onRenameFolder = ::renameFolder" not in main_activity:
+    fail("large folder names must flow through Activity state")
 if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LargeFoldersTest.kt").exists():
     fail("large folder regression tests are missing")
+if not (ROOT / "app/src/test/java/dev/kumutuk/astra/ShortcutCleanupTest.kt").exists():
+    fail("launchable-component cleanup regression tests are missing")
+
+shortcut_cleanup = (ROOT / "app/src/main/java/dev/kumutuk/astra/ShortcutCleanup.kt").read_text(encoding="utf-8")
+if "retainLaunchableKeys" not in shortcut_cleanup:
+    fail("shortcut cleanup must use exact launcher component keys")
+for store_path in (
+    ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt",
+    ROOT / "app/src/main/java/dev/kumutuk/astra/PinnedAppsStore.kt",
+    ROOT / "app/src/main/java/dev/kumutuk/astra/LargeFolderStore.kt",
+):
+    if "retainLaunchableKeys" not in store_path.read_text(encoding="utf-8"):
+        fail(f"{store_path.name} must clean by exact launcher component")
+if "availableComponents" not in main_activity or "isPackageInstalled" in main_activity:
+    fail("Activity refresh must prune shortcuts from the current launchable component list")
+
+readme = (ROOT / "README.md").read_text(encoding="utf-8")
+if "Folders, real Android AppWidget hosting" in readme:
+    fail("README must not list implemented large folders as a future milestone")
 
 print("OK: HOME role lifecycle, wallpaper and adaptive icons, pinned toolchain, responsive grids, system clock preference, cached/debounced package refresh, Unicode-aware Turkish search, persistent shortcuts, favorites dock, large folders, unit tests and app version.")

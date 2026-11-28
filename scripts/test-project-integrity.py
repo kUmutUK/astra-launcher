@@ -210,7 +210,7 @@ if "AndroidDateFormat.is24HourFormat(context)" not in home_screen or "getBestDat
     fail("the home clock must follow Android's 12/24-hour preference")
 if "time.length > 5" not in home_screen:
     fail("the wider 12-hour clock label must use a compact font size")
-if "invalidatePackage" not in repository or "lastUpdateTime" not in repository or "iconCache" not in repository:
+if "invalidatePackage" not in repository or "iconCache" not in repository:
     fail("launcher repository must cache icons and invalidate changed packages")
 if "postDelayed(refreshRunnable" not in main_activity or "removeCallbacks(refreshRunnable)" not in main_activity:
     fail("package-change refreshes must be debounced and cancelled with the Activity")

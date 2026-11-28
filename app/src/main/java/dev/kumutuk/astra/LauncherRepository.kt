@@ -24,12 +24,7 @@ class LauncherRepository(
         val user: UserHandle,
     )
 
-    private data class CachedIcon(
-        val lastUpdateTime: Long,
-        val bitmap: ImageBitmap,
-    )
-
-    private val iconCache = mutableMapOf<IconKey, CachedIcon>()
+    private val iconCache = mutableMapOf<IconKey, ImageBitmap>()
 
     /** Invalidate only the changed package; unrelated app icons remain reusable. */
     fun invalidatePackage(packageName: String) {
@@ -69,17 +64,9 @@ class LauncherRepository(
     private fun cachedIcon(
         activityInfo: LauncherActivityInfo,
         key: IconKey,
-    ): ImageBitmap {
-        val lastUpdateTime = activityInfo.applicationInfo.lastUpdateTime
-        return synchronized(iconCache) {
-            val cached = iconCache[key]
-            if (cached?.lastUpdateTime == lastUpdateTime) {
-                cached.bitmap
-            } else {
-                activityInfo.getIcon(0).asLauncherBitmap().also { bitmap ->
-                    iconCache[key] = CachedIcon(lastUpdateTime, bitmap)
-                }
-            }
+    ): ImageBitmap = synchronized(iconCache) {
+        iconCache[key] ?: activityInfo.getIcon(0).asLauncherBitmap().also { bitmap ->
+            iconCache[key] = bitmap
         }
     }
 }

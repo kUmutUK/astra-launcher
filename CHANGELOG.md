@@ -2,6 +2,12 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.14.0-dev
+
+- Split each home-screen app icon into top and bottom halves along a horizontal seam; the two pieces fold around the X axis during Roll motion and rejoin at rest.
+- Preserve the wallpaper-safe page Roll transition and keep per-frame icon transforms inside graphics layers.
+- Increment Android versionCode to 21.
+
 ## 0.13.0-dev
 
 - Remove the rotating page's dark drop shadow so the live wallpaper remains visible behind the page turn.

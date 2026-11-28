@@ -81,7 +81,7 @@ app_build = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 if "implementation(libs.androidx.compose.animation)" not in app_build:
     fail("the launcher must depend explicitly on Compose Animation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.13.0-dev":
+if source_version != "0.14.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -172,7 +172,7 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 20" not in app_build or 'versionName = "0.13.0-dev"' not in app_build:
+if "versionCode = 21" not in app_build or 'versionName = "0.14.0-dev"' not in app_build:
     fail("split-icon Roll motion and wallpaper shadow fix must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -231,11 +231,14 @@ for required in (
     "pageOffset: State<Float>",
     "drawWithContent",
     "clipRect(",
-    "left = size.width * 0.5f",
-    "translationX = -splitDistance * 4.dp.toPx()",
-    "translationX = splitDistance * 4.dp.toPx()",
-    "rotationY = -offset * 16f",
-    "rotationY = offset * 16f",
+    "top = size.height * 0.5f",
+    "bottom = size.height * 0.5f",
+    "fillMaxWidth(0.84f)",
+    ".height(1.dp)",
+    "translationY = -splitDistance * 4.dp.toPx()",
+    "translationY = splitDistance * 4.dp.toPx()",
+    "rotationX = -offset * 16f",
+    "rotationX = offset * 16f",
 ):
     if required not in home_screen:
         fail(f"fluid motion or indexed launcher state is missing: {required}")
@@ -332,7 +335,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.13.0-dev" not in validation_doc:
+if "Required checks for 0.14.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")
@@ -354,4 +357,4 @@ mode_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherMode.kt").read
 if "LauncherMode.STANDARD -> allAppKeys" not in mode_logic or "LauncherMode.DRAWER -> pinnedKeys" not in mode_logic:
     fail("desktop mode projection must map Standard to all apps and Drawer to pinned shortcuts")
 
-print("OK: HOME role lifecycle, resilient refresh, fixed non-scrolling widget page, wallpaper-safe Roll transition, split-half app icons, press feedback, dock, folders and tests.")
+print("OK: HOME role lifecycle, resilient refresh, fixed non-scrolling widget page, wallpaper-safe Roll transition, horizontal top/bottom split app icons, press feedback, dock, folders and tests.")

@@ -3,6 +3,7 @@ package dev.kumutuk.astra
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
@@ -183,7 +184,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startJankTracking() {
-        if (!BuildConfig.DEBUG) return
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
 
         val tracker = jankStats ?: runCatching {
             JankStats.createAndTrack(window, jankFrameListener)

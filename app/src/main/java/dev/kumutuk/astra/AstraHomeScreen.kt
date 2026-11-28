@@ -13,7 +13,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -270,7 +269,6 @@ fun AstraHomeScreen(
     folderNames: List<String>,
     launcherMode: LauncherMode,
     homeLaunchSerial: Int,
-    homeReturnSerial: Int,
     onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
     onToggleFavorite: (LauncherApp) -> Unit,
     onTogglePinned: (LauncherApp) -> Unit,
@@ -280,19 +278,6 @@ fun AstraHomeScreen(
     onLauncherModeChange: (LauncherMode) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
-    val homeReturnProgress = remember { Animatable(1f) }
-    LaunchedEffect(homeReturnSerial) {
-        if (homeReturnSerial > 0) {
-            homeReturnProgress.snapTo(0f)
-            homeReturnProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = 300,
-                    easing = FastOutSlowInEasing,
-                ),
-            )
-        }
-    }
     val keyboardController = LocalSoftwareKeyboardController.current
     // Both modes enter on the desktop. Drawer mode exposes all apps only
     // after the user opens the swipe-up drawer.
@@ -463,14 +448,7 @@ fun AstraHomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .imePadding()
-                .graphicsLayer {
-                    val progress = homeReturnProgress.value
-                    alpha = 0.72f + 0.28f * progress
-                    scaleX = 0.92f + 0.08f * progress
-                    scaleY = 0.92f + 0.08f * progress
-                    translationY = (1f - progress) * 40.dp.toPx()
-                },
+                .imePadding(),
         ) {
             AnimatedContent(
                 targetState = isDrawerOpen,

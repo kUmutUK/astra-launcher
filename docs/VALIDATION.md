@@ -6,7 +6,7 @@
 - Target device: HONOR 200
 - Target platform: MagicOS / Android 16 (API 36)
 - Minimum supported API: 29
-- Architecture: separate system HOME activity, temporary first-run launcher alias, selectable persistent Standard and Drawer modes, searchable adaptive app grid, native 72° edge-pivoted page Roll, record-once GraphicsLayer replay with draw-phase left/right clipping and folding for app tiles and widget/folder surfaces, stable favorites dock and vertically locked widget page, forty-eight pinned shortcut slots in Drawer mode, two persistent named 3×3 large folders and an independent five-item reorderable favorites dock
+- Architecture: separate system HOME activity, temporary first-run launcher alias, selectable persistent Standard and Drawer modes, searchable adaptive app grid, native 72° edge-pivoted page Roll, retained per-surface graphics layers with draw-phase left/right clipping and folding for app tiles and widget/folder surfaces, stable favorites dock and vertically locked widget page, forty-eight pinned shortcut slots in Drawer mode, two persistent named 3×3 large folders and an independent five-item reorderable favorites dock
 - Source-integrity checks for this revision: pending CI
 - Android Lint for this revision: pending CI
 - JVM unit tests for this revision: pending CI
@@ -36,4 +36,4 @@ Verify that a simulated LauncherApps enumeration failure leaves the last known a
 
 Also verify large folders: add/remove, 18-app limit, direct launch, custom names (including blank-name reset and long Unicode names), name persistence, app removal when its launcher activity disappears while the package remains installed, small and landscape screens; search pill tap opens the keyboard and swipe-up does not.
 
-The owner reported after installing 0.17.2-dev on HONOR 200 that the transition remained unsmooth and the icon/folder/widget split was still invisible. The 0.17.4-dev follow-up keeps the verified split geometry but records each affected surface into one Compose GraphicsLayer per frame, then replays that recorded content through the two independently clipped halves. This reduces repeated child draw work during swipes; CI and HONOR 200 performance validation are pending for this revision.
+The owner reported after installing 0.17.2-dev on HONOR 200 that the transition remained unsmooth and the icon/folder/widget split was still invisible. The 0.17.4-dev follow-up keeps the verified split geometry and places retained Compose graphics layers beneath the split draw modifier on the widget cards and folder surfaces; app tiles already use a graphics layer for press feedback. The two split halves can therefore reuse retained child draw instructions rather than repeatedly traversing the full content tree. CI and HONOR 200 performance validation are pending for this revision.

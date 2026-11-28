@@ -23,7 +23,7 @@ Astra is a native Android HOME-role launcher. It is designed as a daily home scr
 - A dedicated Android HOME activity. A temporary first-run entry requests the HOME role; after approval, its app-drawer shortcut disables itself so Astra is reached through the system Home action instead of being opened like a regular app.
 - Back closes the app drawer first and is consumed at the root desktop; the HOME activity stays out of the ordinary Recents list.
 
-Folders, multiple home pages, real Android AppWidget hosting, drag-to-reorder and wallpaper-derived colors are not claimed as implemented in this version. They remain future milestones.
+Folders, real Android AppWidget hosting, drag-to-reorder and wallpaper-derived color extraction are not claimed as implemented in this version. They remain future milestones.
 
 ## Toolchain
 

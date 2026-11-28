@@ -6,17 +6,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val AstraColors = darkColorScheme(
-    primary = Color(0xFF5291FF),
-    onPrimary = Color.White,
-    secondary = Color(0xFF64BB5C),
-    onSecondary = Color(0xFF0E1F0D),
-    tertiary = Color(0xFFFFB400),
-    background = Color(0xFF0C1119),
-    surface = Color(0xFF202734),
-    surfaceVariant = Color(0xFF2C3544),
-    onBackground = Color.White,
-    onSurface = Color.White,
-    onSurfaceVariant = Color(0xFFB8C0CC),
+    primary = Color(0xFF76C4D7),
+    onPrimary = Color(0xFF10232A),
+    secondary = Color(0xFFEAB2C2),
+    onSecondary = Color(0xFF30202A),
+    tertiary = Color(0xFFE2B86B),
+    background = Color(0xFF111720),
+    surface = Color(0xFF1B202B),
+    surfaceVariant = Color(0xFF252C39),
+    onBackground = Color(0xFFF0F2F7),
+    onSurface = Color(0xFFF0F2F7),
+    onSurfaceVariant = Color(0xFFA0A9BA),
 )
 
 @Composable

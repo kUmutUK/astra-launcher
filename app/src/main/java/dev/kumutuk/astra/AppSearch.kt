@@ -1,5 +1,6 @@
 package dev.kumutuk.astra
 
+import java.text.Normalizer
 import java.util.Locale
 
 /** Pure search predicate so matching behavior stays covered by local JVM tests. */
@@ -11,21 +12,24 @@ internal fun matchesAppQuery(label: String, packageName: String, rawQuery: Strin
 }
 
 /**
- * Lower-cases text and drops Turkish diacritics, so "muzik" finds "Müzik" and
- * dotted and dotless I are treated as the same letter.
+ * Case-folds Turkish dotted/dotless I and removes Unicode combining marks.
+ * NFD normalization also makes composed and decomposed text behave identically.
  */
-internal fun foldForSearch(text: String): String = text
-    .replace('İ', 'i')
-    .lowercase(Locale.ROOT)
-    .map { char ->
-        when (char) {
-            'ı' -> 'i'
-            'ç' -> 'c'
-            'ğ' -> 'g'
-            'ö' -> 'o'
-            'ş' -> 's'
-            'ü' -> 'u'
-            else -> char
+internal fun foldForSearch(text: String): String {
+    val lowercase = text
+        .replace('İ', 'i')
+        .lowercase(Locale.ROOT)
+        .replace('ı', 'i')
+    val normalized = Normalizer.normalize(lowercase, Normalizer.Form.NFD)
+
+    return buildString(normalized.length) {
+        for (character in normalized) {
+            when (Character.getType(character)) {
+                Character.NON_SPACING_MARK.toInt(),
+                Character.COMBINING_SPACING_MARK.toInt(),
+                Character.ENCLOSING_MARK.toInt() -> Unit
+                else -> append(character)
+            }
         }
     }
-    .joinToString("")
+}

@@ -20,19 +20,19 @@ data class LauncherApp(
     val icon: ImageBitmap,
 )
 
-internal fun LauncherActivityInfo.toLauncherApp(): LauncherApp = LauncherApp(
+internal fun LauncherActivityInfo.toLauncherApp(icon: ImageBitmap): LauncherApp = LauncherApp(
     label = label.toString(),
     packageName = applicationInfo.packageName,
     componentName = componentName,
     user = user,
-    icon = getIcon(0).asLauncherBitmap(),
+    icon = icon,
 )
 
 /**
  * Keep Android's AdaptiveIconDrawable mask and effects intact. The launcher
  * applies one shared rounded-square crop in Compose after rasterization.
  */
-private fun Drawable.asLauncherBitmap(): ImageBitmap {
+internal fun Drawable.asLauncherBitmap(): ImageBitmap {
     val sizePx = 192
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)

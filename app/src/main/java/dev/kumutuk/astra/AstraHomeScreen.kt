@@ -1,5 +1,6 @@
 package dev.kumutuk.astra
 
+import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
@@ -171,7 +173,18 @@ fun AstraHomeScreen(
         now.format(DateTimeFormatter.ofPattern("MMMM", TurkishLocale))
             .replaceFirstChar { it.titlecase(TurkishLocale) }
     }
-    val timeLabel = now.format(DateTimeFormatter.ofPattern("HH:mm", TurkishLocale))
+    val context = LocalContext.current
+    val use24HourClock = AndroidDateFormat.is24HourFormat(context)
+    val timePattern = remember(use24HourClock) {
+        AndroidDateFormat.getBestDateTimePattern(
+            TurkishLocale,
+            if (use24HourClock) "Hm" else "hma",
+        )
+    }
+    val timeFormatter = remember(timePattern) {
+        DateTimeFormatter.ofPattern(timePattern, TurkishLocale)
+    }
+    val timeLabel = now.format(timeFormatter)
 
     LaunchedEffect(homePageCount) {
         if (homePageCount > 0 && pagerState.currentPage >= homePageCount) {
@@ -287,7 +300,7 @@ fun AstraHomeScreen(
                     }
                 } else {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(4),
+                        columns = GridCells.Adaptive(minSize = 76.dp),
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -322,7 +335,7 @@ fun AstraHomeScreen(
                 ) { page ->
                     val pageApps = homePages.getOrNull(page).orEmpty()
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(4),
+                        columns = GridCells.Adaptive(minSize = 76.dp),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -534,7 +547,7 @@ private fun HomeHeroCard(
             Text(
                 text = time,
                 color = AstraTeal,
-                fontSize = 43.sp,
+                fontSize = if (time.length > 5) 34.sp else 43.sp,
                 fontWeight = FontWeight.Light,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1,

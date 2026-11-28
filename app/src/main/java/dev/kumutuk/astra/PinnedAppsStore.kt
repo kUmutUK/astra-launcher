@@ -24,9 +24,9 @@ internal class PinnedAppsStore(context: Context) {
     }
 
     /** Returns the saved keys after forgetting uninstalled apps. */
-    fun prune(isInstalled: (String) -> Boolean): List<String> {
+    fun prune(isLaunchableComponent: (String) -> Boolean): List<String> {
         val current = loadKeys()
-        val retained = retainInstalledKeys(current, isInstalled)
+        val retained = retainLaunchableKeys(current, isLaunchableComponent)
         if (retained != current) {
             preferences.edit()
                 .putString(KEY_PINNED_APPS, retained.joinToString(ENTRY_SEPARATOR))

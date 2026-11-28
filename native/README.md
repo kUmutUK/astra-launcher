@@ -20,7 +20,7 @@ Run the pure Rust regression suite with:
 
 ```bash
 cargo test --manifest-path native/Cargo.toml
-cargo fmt --all -- --check
+cargo fmt --manifest-path native/Cargo.toml -- --check
 ```
 
 Android builds compile libastra_core.so for all four standard Android ABIs

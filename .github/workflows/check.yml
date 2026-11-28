@@ -37,7 +37,7 @@ jobs:
 
       - name: Rust formatting and unit tests
         run: |
-          cargo fmt --all -- --check
+          cargo fmt --manifest-path native/Cargo.toml -- --check
           cargo test --manifest-path native/Cargo.toml
 
       - name: Set up JDK 17

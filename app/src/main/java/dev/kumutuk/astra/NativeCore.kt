@@ -101,10 +101,8 @@ internal object NativeCore {
         }
     }
 
-    private fun encodeKeys(keys: List<String>): String = keys.joinToString("
-")
+    private fun encodeKeys(keys: List<String>): String = keys.joinToString("\n")
 
     private fun decodeKeys(value: String): List<String> =
-        if (value.isEmpty()) emptyList() else value.split('
-')
+        if (value.isEmpty()) emptyList() else value.split('\n')
 }

@@ -74,7 +74,7 @@ jobs:
       - name: Verify source invariants and Rust tests
         run: |
           python3 scripts/test-project-integrity.py
-          cargo fmt --all -- --check
+          cargo fmt --manifest-path native/Cargo.toml -- --check
           cargo test --manifest-path native/Cargo.toml
       - name: Run tests and lint
         run: gradle --no-daemon :app:lintRelease :app:testReleaseUnitTest

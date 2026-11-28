@@ -1,7 +1,10 @@
 package dev.kumutuk.astra
 
+import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.os.Handler
@@ -10,6 +13,7 @@ import android.os.UserHandle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.view.WindowCompat
 import java.util.concurrent.Executors
@@ -25,6 +29,23 @@ class MainActivity : ComponentActivity() {
     private lateinit var favoritesStore: FavoritesStore
     private lateinit var pinnedAppsStore: PinnedAppsStore
     private var callbackRegistered = false
+    private var homeRoleRequestInFlight = false
+
+    private val homeRoleRequest = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        homeRoleRequestInFlight = false
+        if (isHomeRoleHeld()) {
+            enterSystemHome()
+        } else {
+            Toast.makeText(
+                this,
+                "Astra varsayılan ana ekran olarak seçilmedi.",
+                Toast.LENGTH_LONG,
+            ).show()
+            finish()
+        }
+    }
 
     private val packageCallback = object : LauncherApps.Callback() {
         override fun onPackageAdded(packageName: String, user: UserHandle) = refreshApps()
@@ -71,13 +92,20 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+
+        if (isLauncherSetupIntent(intent)) {
+            window.decorView.post { beginHomeRoleSetup() }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
-            homeLaunchSerial.value += 1
+        when {
+            isLauncherSetupIntent(intent) -> window.decorView.post { beginHomeRoleSetup() }
+            intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME) -> {
+                homeLaunchSerial.value += 1
+            }
         }
     }
 
@@ -91,6 +119,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (isHomeRoleHeld()) disableSetupEntry()
         refreshApps()
     }
 
@@ -105,6 +134,58 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         loader.shutdownNow()
         super.onDestroy()
+    }
+
+    private fun isLauncherSetupIntent(intent: Intent?): Boolean =
+        intent?.action == Intent.ACTION_MAIN &&
+            intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+
+    private fun isHomeRoleHeld(): Boolean =
+        getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_HOME) == true
+
+    private fun beginHomeRoleSetup() {
+        val roleManager = getSystemService(RoleManager::class.java)
+        when {
+            roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true -> enterSystemHome()
+            roleManager?.isRoleAvailable(RoleManager.ROLE_HOME) != true -> {
+                Toast.makeText(
+                    this,
+                    "Bu cihazda Android varsayılan ana ekran seçimi kullanılamıyor.",
+                    Toast.LENGTH_LONG,
+                ).show()
+                finish()
+            }
+            homeRoleRequestInFlight -> Unit
+            else -> {
+                homeRoleRequestInFlight = true
+                homeRoleRequest.launch(
+                    roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME),
+                )
+            }
+        }
+    }
+
+    private fun disableSetupEntry() {
+        val setupAlias = ComponentName(packageName, "$packageName.LauncherSetup")
+        if (
+            packageManager.getComponentEnabledSetting(setupAlias) !=
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        ) {
+            packageManager.setComponentEnabledSetting(
+                setupAlias,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
+    }
+
+    private fun enterSystemHome() {
+        disableSetupEntry()
+        startActivity(
+            Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
     }
 
     private fun refreshApps() {

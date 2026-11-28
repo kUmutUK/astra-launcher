@@ -1,9 +1,16 @@
 # Astra Launcher
 
-**Current source snapshot: 0.12.0-dev**  
+**Current source snapshot: 0.13.0-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
 Astra is a native Android HOME-role launcher with two selectable layouts. Standard mode is the default and places all launchable apps directly on the desktop across swipeable pages; apps grouped into large folders are represented inside their folder rather than duplicated as loose tiles. Drawer mode keeps a shortcut desktop and opens the full app list with an upward swipe. Both modes retain the clock/date cards, folders and favorites dock, and the selected mode is saved across restarts. Astra does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
+
+## 0.13.0-dev — Split icon Roll and clean page depth
+
+- Remove the dark page shadow during rotation so the wallpaper remains visible behind the turning page.
+- Split each home icon into two clipped halves; they fold away from the center seam with opposing 3D rotations and rejoin when the swipe ends.
+- Keep the per-frame half-icon transforms in graphics layers and preserve the existing page-swipe spring.
+- Increment Android versionCode to 20.
 
 ## 0.12.0-dev — Roll page transitions and fixed widget page
 
@@ -90,4 +97,4 @@ AGP 9.5.1 · Gradle 9.9.2 · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.
 
 ## Validation
 
-The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.12.0-dev revision requires CI execution and a fresh HONOR 200 page-roll/scroll-lock smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.
+The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.13.0-dev revision requires CI execution and a fresh HONOR 200 split-icon/page-background smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.

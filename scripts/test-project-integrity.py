@@ -157,8 +157,8 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 7" not in app_build or 'versionName = "0.5.1-dev"' not in app_build:
-    fail("system HOME-only entry changes must increment the app version")
+if "versionCode = 8" not in app_build or 'versionName = "0.6.0-dev"' not in app_build:
+    fail("home redesign changes must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")

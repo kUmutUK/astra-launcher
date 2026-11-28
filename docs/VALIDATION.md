@@ -2,7 +2,7 @@
 
 ## Current source snapshot
 
-- Version: 0.5.1-dev (versionCode 7)
+- Version: 0.6.0-dev (versionCode 8)
 - Target device: HONOR 200
 - Target platform: MagicOS / Android 16 (API 36)
 - Minimum supported API: 29
@@ -19,15 +19,15 @@ The owner reported a successful 0.2.0-dev build. The 0.1.0-dev APK was owner-rep
 
 The previous 0.3.1-dev source record explicitly marked its exact APK build and HONOR 200 dock/card checks as pending.
 
-## Required checks for 0.5.1-dev
+## Required checks for 0.6.0-dev
 
 1. Run python3 scripts/test-project-integrity.py.
 2. Run :app:lintDebug and :app:testDebugUnitTest, including HomePagesTest, PinnedAppsTest, FavoritesTest, AppSearchTest and HomeGreetingTest.
 3. Run :app:assembleDebug and record the APK SHA-256.
 4. Install as an update with adb install -r ...; open Astra's temporary setup entry and approve the Android HOME role request; verify the setup entry disappears from the ordinary app drawer after consent and Astra is selected as the default Home app.
 5. Verify that the system HOME activity is the only HOME entry, the setup alias is disabled after consent, Home returns to Astra, Back at the home root is consumed, Back from the app drawer returns to the desktop, and Astra is absent from ordinary Recents.
-6. Verify drawer search, app launch, forty-eight-shortcut limit, multi-page swiping, pin/unpin persistence, five-item dock limit, dock launch, empty dock slots, package removal/reinstall and refresh behavior.
+6. Verify wallpaper visibility, label readability on light and dark wallpapers, adaptive and legacy icon masking, clock card fit, search-pill tap and swipe-up. Verify drawer search, app launch, forty-eight-shortcut limit, multi-page swiping, pin/unpin persistence, five-item dock limit, dock launch, empty dock slots, package removal/reinstall and refresh behavior.
 7. Check portrait/landscape, keyboard/IME insets, default and enlarged system font scales, status/navigation bar contrast and process/device restart.
 8. Record exact source SHA, APK SHA-256, full MagicOS build string, Android API, date, tested steps and pass/fail results. Do not infer device compatibility from compileSdk, CI or a previous APK.
 
-Until these checks are recorded, the 0.5.1-dev revision is source-authored but not device-validated.
+Until these checks are recorded, the 0.6.0-dev revision is source-authored but not device-validated.

@@ -1,7 +1,13 @@
 # Astra Launcher
 
-**Current source snapshot: 0.18.5-dev**  
+**Current source snapshot: 0.18.6-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
+
+## 0.18.6-dev — Native HOME task separation
+
+- Reserve MainActivity exclusively for Android's HOME role and move first-run role consent to LauncherSetupActivity.
+- Match AOSP Launcher3's HOME task attributes and use a dedicated empty task affinity.
+- Log selected HOME component, task ID, root status and lifecycle events in debug builds.
 
 ## 0.18.5-dev — Retained icons and no rescan on return
 

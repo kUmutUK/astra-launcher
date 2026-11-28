@@ -34,28 +34,41 @@ if len(home_activities) != 1:
     fail(f"expected exactly one MAIN/HOME/DEFAULT activity, found {len(home_activities)}")
 if home_activities[0].get(android_ns + "exported") != "true":
     fail("the HOME activity must explicitly set android:exported=true")
-if home_activities[0].get(android_ns + "excludeFromRecents") != "true":
-    fail("the HOME activity must stay out of the ordinary app Recents list")
 if home_activities[0].get(android_ns + "launchMode") != "singleTask":
     fail("the HOME activity must have a single reusable task")
-
-setup_aliases = manifest.findall("application/activity-alias")
-setup_alias = [
-    alias for alias in setup_aliases
-    if alias.get(android_ns + "name") == ".LauncherSetup"
-    and alias.get(android_ns + "targetActivity") == ".MainActivity"
+if home_activities[0].get(android_ns + "taskAffinity") != "":
+    fail("the HOME activity must use the dedicated empty task affinity from AOSP Launcher3")
+for attribute in ("clearTaskOnLaunch", "stateNotNeeded", "resumeWhilePausing", "resizeableActivity"):
+    if home_activities[0].get(android_ns + attribute) != "true":
+        fail(f"the HOME activity must match AOSP Launcher3 task attribute: {attribute}")
+if home_activities[0].get(android_ns + "excludeFromRecents") is not None:
+    fail("the HOME activity must use the system HOME task, not be hidden as an ordinary app task")
+if home_activities[0].get(android_ns + "alwaysRetainTaskState") is not None:
+    fail("the HOME activity must follow the standard Launcher3 task reset policy")
+home_categories = {
+    node.get(android_ns + "name")
+    for intent_filter in home_activities[0].findall("intent-filter")
+    for node in intent_filter.findall("category")
+}
+if "android.intent.category.LAUNCHER_APP" not in home_categories:
+    fail("the HOME intent filter must expose the launcher-app category like AOSP Launcher3")
+setup_activities = [
+    activity for activity in activities
+    if activity.get(android_ns + "name") == ".LauncherSetupActivity"
 ]
-if len(setup_alias) != 1:
-    fail("the temporary launcher entry must be a distinct alias targeting MainActivity")
-if setup_alias[0].get(android_ns + "enabled") != "true":
-    fail("the temporary setup entry must be enabled for first-run setup")
-if setup_alias[0].get(android_ns + "exported") != "true":
-    fail("the temporary setup entry must be externally launchable")
-for activity in activities:
-    for intent_filter in activity.findall("intent-filter"):
-        categories = {node.get(android_ns + "name") for node in intent_filter.findall("category")}
-        if "android.intent.category.LAUNCHER" in categories:
-            fail("the system HOME activity must not also be a regular app-drawer entry")
+if len(setup_activities) != 1:
+    fail("first-run setup must use its own Activity, not an alias to the HOME Activity")
+setup_categories = {
+    node.get(android_ns + "name")
+    for intent_filter in setup_activities[0].findall("intent-filter")
+    for node in intent_filter.findall("category")
+}
+if "android.intent.category.LAUNCHER" not in setup_categories:
+    fail("the separate setup Activity must provide the temporary app-drawer entry")
+if setup_activities[0].get(android_ns + "excludeFromRecents") != "true":
+    fail("only the one-time setup Activity should be excluded from Recents")
+if manifest.findall("application/activity-alias"):
+    fail("launcher setup must not share the HOME Activity through an activity-alias")
 
 manifest_text = MANIFEST.read_text(encoding="utf-8")
 if "QUERY_ALL_PACKAGES" in manifest_text:
@@ -89,7 +102,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.18.5-dev":
+if source_version != "0.18.6-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -189,12 +202,16 @@ for required in ("JankStats.createAndTrack(window, jankFrameListener)", "frameDa
         fail(f"debug frame diagnostics are missing required behavior: {required}")
 if not (ROOT / "docs/PERFORMANCE.md").exists():
     fail("performance investigation and Rust decision notes are missing")
-if "RoleManager.ROLE_HOME" not in activity or "createRequestRoleIntent" not in activity:
-    fail("the temporary setup entry must request Android's default HOME role")
-if "LauncherSetup" not in activity or "setComponentEnabledSetting" not in activity:
-    fail("the temporary setup entry must disable itself after HOME role consent")
-if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
-    fail("the setup entry must be distinguishable from system HOME launches")
+setup_activity = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherSetupActivity.kt").read_text(encoding="utf-8")
+if "RoleManager.ROLE_HOME" not in setup_activity or "createRequestRoleIntent" not in setup_activity:
+    fail("the separate setup Activity must request Android's default HOME role")
+if "LauncherSetupActivity::class.java" not in setup_activity or "setComponentEnabledSetting" not in setup_activity:
+    fail("the separate setup Activity must disable itself after HOME role consent")
+if ".addCategory(Intent.CATEGORY_HOME)" not in setup_activity:
+    fail("the separate setup Activity must launch the HOME intent after role consent")
+for required in ('HOME_TASK event=$event taskId=$taskId', 'taskId=$taskId', 'root=$isTaskRoot', 'roleHeld=${isHomeRoleHeld()}'):
+    if required not in main_activity:
+        fail(f"debug HOME task diagnostics are missing: {required}")
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 for required in (
@@ -210,7 +227,7 @@ for required in (
 if "homeReturnSerial" in main_activity or "awaitingHomeReturnAnimation" in main_activity:
     fail("HOME must not run a launcher-owned re-entry animation")
 
-if "versionCode = 35" not in app_build or 'versionName = "0.18.5-dev"' not in app_build:
+if "versionCode = 36" not in app_build or 'versionName = "0.18.6-dev"' not in app_build:
     fail("reference-matched vertical split Roll must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -318,7 +335,7 @@ if "shadowElevation = distance" in home_screen:
     fail("the rolling home page must not cast a dark rectangular shadow over the wallpaper")
 if "BackHandler(enabled = true)" not in home_screen:
     fail("the launcher root must consume Back instead of finishing the Home activity")
-if "createRequestRoleIntent(RoleManager.ROLE_HOME)" not in activity:
+if "createRequestRoleIntent(RoleManager.ROLE_HOME)" not in setup_activity:
     fail("the setup entry must request Android's default HOME role")
 if "hasCategory(Intent.CATEGORY_HOME)" not in main_activity or "homeLaunchSerial.value += 1" not in main_activity:
     fail("reused system HOME intents must restore the desktop instead of stale app UI")
@@ -420,7 +437,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.18.5-dev" not in validation_doc:
+if "Required checks for 0.18.6-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")

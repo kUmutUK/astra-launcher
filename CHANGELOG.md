@@ -1,3 +1,11 @@
+## 0.18.6-dev
+
+- Reserve MainActivity exclusively for Android's selected HOME role; first-run setup now uses a separate LauncherSetupActivity.
+- Align the HOME manifest with AOSP Launcher3 task semantics, including empty task affinity, singleTask, clearTaskOnLaunch, stateNotNeeded and resumeWhilePausing.
+- Remove excludeFromRecents and alwaysRetainTaskState from HOME; exclude only the one-time setup Activity.
+- Add debug HOME_TASK lifecycle diagnostics for selected HOME component, task ID, root status and Activity destruction.
+- Increment Android versionCode to 36.
+
 ## 0.18.5-dev
 
 - Keep the last complete app list and rasterized icon bitmaps in process memory across HOME Activity recreation.

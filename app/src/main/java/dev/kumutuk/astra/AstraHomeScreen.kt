@@ -1,5 +1,6 @@
 package dev.kumutuk.astra
 
+import android.graphics.Rect as AndroidRect
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -12,6 +13,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -103,6 +105,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -122,6 +127,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 private val TurkishLocale = Locale("tr", "TR")
@@ -223,6 +229,17 @@ private val OnWallpaperShadow = TextStyle(
     shadow = Shadow(color = Color(0x80000000), offset = Offset(0f, 1f), blurRadius = 6f),
 )
 
+private fun LayoutCoordinates.androidBoundsInWindow(): AndroidRect? {
+    val bounds = boundsInWindow()
+    if (bounds.width <= 1f || bounds.height <= 1f) return null
+    return AndroidRect(
+        bounds.left.roundToInt(),
+        bounds.top.roundToInt(),
+        bounds.right.roundToInt(),
+        bounds.bottom.roundToInt(),
+    )
+}
+
 @Composable
 private fun Modifier.pressScale(
     interactionSource: MutableInteractionSource,
@@ -253,7 +270,8 @@ fun AstraHomeScreen(
     folderNames: List<String>,
     launcherMode: LauncherMode,
     homeLaunchSerial: Int,
-    onLaunchApp: (LauncherApp) -> Unit,
+    homeReturnSerial: Int,
+    onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
     onToggleFavorite: (LauncherApp) -> Unit,
     onTogglePinned: (LauncherApp) -> Unit,
     onToggleFolder: (LauncherApp) -> Unit,
@@ -262,6 +280,19 @@ fun AstraHomeScreen(
     onLauncherModeChange: (LauncherMode) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
+    val homeReturnProgress = remember { Animatable(1f) }
+    LaunchedEffect(homeReturnSerial) {
+        if (homeReturnSerial > 0) {
+            homeReturnProgress.snapTo(0.94f)
+            homeReturnProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
+        }
+    }
     val keyboardController = LocalSoftwareKeyboardController.current
     // Both modes enter on the desktop. Drawer mode exposes all apps only
     // after the user opens the swipe-up drawer.
@@ -434,7 +465,13 @@ fun AstraHomeScreen(
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .imePadding()
-                .padding(horizontal = 16.dp),
+                .graphicsLayer {
+                    val progress = homeReturnProgress.value
+                    alpha = 0.88f + 0.12f * progress
+                    scaleX = 0.975f + 0.025f * progress
+                    scaleY = 0.975f + 0.025f * progress
+                    translationY = (1f - progress) * 20.dp.toPx()
+                },
         ) {
             AnimatedContent(
                 targetState = isDrawerOpen,
@@ -463,7 +500,11 @@ fun AstraHomeScreen(
                 label = "home-drawer-transition",
             ) { drawerOpen ->
                 if (drawerOpen) {
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                    ) {
                     AppDrawerHeader(
                         appCount = visibleApps.size,
                         onBack = {
@@ -483,7 +524,7 @@ fun AstraHomeScreen(
                                 query = ""
                                 keyboardController?.hide()
                                 focusManager.clearFocus()
-                                onLaunchApp(first)
+                                onLaunchApp(first, null)
                             }
                         },
                         autoFocus = focusSearch,
@@ -544,12 +585,12 @@ fun AstraHomeScreen(
                                 showPinAction = launcherMode == LauncherMode.DRAWER,
                                 isFavorite = app.componentName in favoriteComponents,
                                 isInFolder = app.componentName in folderComponents,
-                                onClick = {
+                                onClick = { sourceBounds ->
                                     isDrawerOpen = false
                                     query = ""
                                     keyboardController?.hide()
                                     focusManager.clearFocus()
-                                    onLaunchApp(app)
+                                    onLaunchApp(app, sourceBounds)
                                 },
                                 onTogglePinned = { onTogglePinned(app) },
                                 onToggleFavorite = { onToggleFavorite(app) },
@@ -572,7 +613,7 @@ fun AstraHomeScreen(
                             snapPositionalThreshold = 0.4f,
                         ),
                         beyondViewportPageCount = 1,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                         key = { page -> page },
                     ) { page ->
                         val pageApps = homePages.getOrNull(page).orEmpty()
@@ -596,7 +637,12 @@ fun AstraHomeScreen(
                                         pivotFractionY = 0.5f,
                                     )
                                 },
-                            contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                top = 16.dp,
+                                end = 16.dp,
+                                bottom = 12.dp,
+                            ),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
@@ -638,7 +684,7 @@ fun AstraHomeScreen(
                                     showPinAction = launcherMode == LauncherMode.DRAWER,
                                     isFavorite = app.componentName in favoriteComponents,
                                     isInFolder = app.componentName in folderComponents,
-                                    onClick = { onLaunchApp(app) },
+                                    onClick = { sourceBounds -> onLaunchApp(app, sourceBounds) },
                                     onTogglePinned = { onTogglePinned(app) },
                                     onToggleFavorite = { onToggleFavorite(app) },
                                     onToggleFolder = { onToggleFolder(app) },
@@ -656,7 +702,7 @@ fun AstraHomeScreen(
                     }
 
                     AppDrawerHandle(
-                        modifier = Modifier.padding(top = 4.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
                         onOpenDrawer = { isDrawerOpen = true },
                         onOpenSearch = {
                             focusSearch = true
@@ -671,7 +717,7 @@ fun AstraHomeScreen(
                         onToggleFavorite = onToggleFavorite,
                         onMoveFavorite = onMoveFavorite,
                         onOpenDrawer = { isDrawerOpen = true },
-                        modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                     )
                     }
                 }
@@ -1272,7 +1318,7 @@ private fun AppTile(
     showPinAction: Boolean,
     isFavorite: Boolean,
     isInFolder: Boolean,
-    onClick: () -> Unit,
+    onClick: (AndroidRect?) -> Unit,
     onTogglePinned: () -> Unit,
     onToggleFavorite: () -> Unit,
     onToggleFolder: () -> Unit,
@@ -1280,6 +1326,7 @@ private fun AppTile(
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     val rollSplit = Modifier.verticalSplitRoll(pageOffset)
+    var launchBounds by remember(app.componentName) { mutableStateOf<AndroidRect?>(null) }
 
     Column(
         modifier = modifier
@@ -1289,7 +1336,7 @@ private fun AppTile(
             .clip(RoundedCornerShape(18.dp))
             .combinedClickable(
                 interactionSource = interactionSource,
-                onClick = onClick,
+                onClick = { onClick(launchBounds) },
                 onLongClick = { menuExpanded = true },
             )
             .padding(vertical = 6.dp),
@@ -1301,7 +1348,10 @@ private fun AppTile(
                 contentDescription = app.label,
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(IconShape),
+                    .clip(IconShape)
+                    .onGloballyPositioned { coordinates ->
+                        launchBounds = coordinates.androidBoundsInWindow()
+                    },
             )
             if (isFavorite) {
                 Surface(
@@ -1367,7 +1417,7 @@ private fun AppTile(
 private fun LargeFolderRow(
     folders: List<List<LauncherApp>>,
     folderNames: List<String>,
-    onLaunchApp: (LauncherApp) -> Unit,
+    onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
     onRemove: (LauncherApp) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
     pageOffset: State<Float>? = null,
@@ -1405,7 +1455,7 @@ private fun LargeFolder(
     apps: List<LauncherApp>,
     folderIndex: Int,
     folderName: String,
-    onLaunchApp: (LauncherApp) -> Unit,
+    onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
     onRemove: (LauncherApp) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
     modifier: Modifier = Modifier,
@@ -1454,7 +1504,7 @@ private fun LargeFolder(
                                 if (displayedApp != null) {
                                     LargeFolderIcon(
                                         app = displayedApp,
-                                        onClick = { onLaunchApp(displayedApp) },
+                                        onClick = { sourceBounds -> onLaunchApp(displayedApp, sourceBounds) },
                                         onRemove = { onRemove(displayedApp) },
                                     )
                                 }
@@ -1531,10 +1581,11 @@ private fun LargeFolder(
 @Composable
 private fun LargeFolderIcon(
     app: LauncherApp,
-    onClick: () -> Unit,
+    onClick: (AndroidRect?) -> Unit,
     onRemove: () -> Unit,
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
+    var launchBounds by remember(app.componentName) { mutableStateOf<AndroidRect?>(null) }
     val interactionSource = remember { MutableInteractionSource() }
     Box {
         Image(
@@ -1545,10 +1596,13 @@ private fun LargeFolderIcon(
                 .padding(4.dp)
                 .aspectRatio(1f)
                 .clip(IconShape)
+                .onGloballyPositioned { coordinates ->
+                    launchBounds = coordinates.androidBoundsInWindow()
+                }
                 .pressScale(interactionSource)
                 .combinedClickable(
                     interactionSource = interactionSource,
-                    onClick = onClick,
+                    onClick = { onClick(launchBounds) },
                     onLongClick = { menuExpanded = true },
                 ),
         )
@@ -1570,7 +1624,7 @@ private fun LargeFolderIcon(
 @Composable
 private fun FavoriteDock(
     favorites: List<LauncherApp>,
-    onLaunchApp: (LauncherApp) -> Unit,
+    onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
     onToggleFavorite: (LauncherApp) -> Unit,
     onMoveFavorite: (LauncherApp, Int) -> Unit,
     onOpenDrawer: () -> Unit,
@@ -1597,8 +1651,8 @@ private fun FavoriteDock(
                     index = index,
                     favoriteCount = favorites.size,
                     modifier = Modifier.weight(1f),
-                    onClick = {
-                        if (app == null) onOpenDrawer() else onLaunchApp(app)
+                    onClick = { sourceBounds ->
+                        if (app == null) onOpenDrawer() else onLaunchApp(app, sourceBounds)
                     },
                     onMove = { offset -> app?.let { onMoveFavorite(it, offset) } },
                     onRemove = { app?.let(onToggleFavorite) },
@@ -1614,12 +1668,13 @@ private fun FavoriteDockItem(
     index: Int,
     favoriteCount: Int,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit,
+    onClick: (AndroidRect?) -> Unit,
     onMove: (Int) -> Unit,
     onRemove: () -> Unit,
 ) {
     var menuExpanded by remember(app?.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
+    var launchBounds by remember(app?.componentName) { mutableStateOf<AndroidRect?>(null) }
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier
@@ -1628,7 +1683,7 @@ private fun FavoriteDockItem(
                 .clip(RoundedCornerShape(16.dp))
                 .combinedClickable(
                     interactionSource = interactionSource,
-                    onClick = onClick,
+                    onClick = { onClick(launchBounds) },
                     onLongClick = if (app == null) null else {
                         { menuExpanded = true }
                     },
@@ -1651,7 +1706,10 @@ private fun FavoriteDockItem(
                         contentDescription = displayedApp.label,
                         modifier = Modifier
                             .size(52.dp)
-                            .clip(IconShape),
+                            .clip(IconShape)
+                            .onGloballyPositioned { coordinates ->
+                                launchBounds = coordinates.androidBoundsInWindow()
+                            },
                     )
                 } else {
                     Box(

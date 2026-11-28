@@ -3,9 +3,12 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val rustJniLibsDir = layout.buildDirectory.dir("generated/rustJniLibs")
+
 android {
     namespace = "dev.kumutuk.astra"
     compileSdk = 36
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "dev.kumutuk.astra"
@@ -14,7 +17,12 @@ android {
         versionCode = 36
         versionName = "0.18.6-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+        }
     }
+
+    sourceSets.getByName("main").jniLibs.srcDir(rustJniLibsDir)
 
     buildTypes {
         release {
@@ -44,6 +52,23 @@ android {
     lint {
         abortOnError = true
     }
+}
+
+val buildRustAndroid by tasks.registering(Exec::class) {
+    inputs.file(rootProject.file("native/Cargo.toml"))
+    inputs.dir(rootProject.file("native/src"))
+    inputs.file(rootProject.file("rust-toolchain.toml"))
+    inputs.file(rootProject.file("scripts/build-rust-android.sh"))
+    outputs.dir(rustJniLibsDir)
+    commandLine(
+        "bash",
+        rootProject.file("scripts/build-rust-android.sh").absolutePath,
+        rustJniLibsDir.get().asFile.absolutePath,
+    )
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(buildRustAndroid)
 }
 
 kotlin {

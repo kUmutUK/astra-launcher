@@ -48,6 +48,17 @@ internal fun togglePinnedAppKey(
     require(key.isNotBlank()) { "Pinned app key must not be blank" }
     require(maxShortcuts > 0) { "maxShortcuts must be positive" }
 
+    NativeCore.toggleKeys(current, key, maxShortcuts)?.let { nativeKeys ->
+        val normalized = current.distinct()
+        return PinnedAppsToggleResult(
+            keys = nativeKeys,
+            isPinned = key in nativeKeys,
+            limitReached = key !in normalized &&
+                nativeKeys == normalized &&
+                normalized.size >= maxShortcuts,
+        )
+    }
+
     val normalized = current.distinct()
     return when {
         key in normalized -> PinnedAppsToggleResult(

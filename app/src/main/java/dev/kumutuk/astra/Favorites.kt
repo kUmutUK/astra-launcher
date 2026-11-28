@@ -12,6 +12,17 @@ internal fun toggleFavoriteKey(
     require(key.isNotBlank()) { "Favorite key must not be blank" }
     require(maxFavorites > 0) { "maxFavorites must be positive" }
 
+    NativeCore.toggleKeys(current, key, maxFavorites)?.let { nativeKeys ->
+        val normalized = current.distinct()
+        return FavoriteToggleResult(
+            keys = nativeKeys,
+            isPinned = key in nativeKeys,
+            limitReached = key !in normalized &&
+                nativeKeys == normalized &&
+                normalized.size >= maxFavorites,
+        )
+    }
+
     val normalized = current.distinct()
     return when {
         key in normalized -> FavoriteToggleResult(
@@ -58,6 +69,8 @@ internal fun moveFavoriteKey(
 ): List<String> {
     require(offset in -1..1) { "Favorite offset must be -1, 0 or 1" }
     require(maxFavorites > 0) { "maxFavorites must be positive" }
+
+    NativeCore.moveFavoriteKey(current, key, offset, maxFavorites)?.let { return it }
 
     val normalized = current.asSequence()
         .filter(String::isNotBlank)

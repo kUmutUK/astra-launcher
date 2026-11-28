@@ -25,6 +25,13 @@ internal fun selectDesktopAppKeys(
     pinnedKeys: List<String>,
     folderKeys: List<String>,
 ): List<String> {
+    NativeCore.selectDesktopAppKeys(
+        mode.storageValue,
+        allAppKeys,
+        pinnedKeys,
+        folderKeys,
+    )?.let { return it }
+
     val source = when (mode) {
         LauncherMode.STANDARD -> allAppKeys
         LauncherMode.DRAWER -> pinnedKeys

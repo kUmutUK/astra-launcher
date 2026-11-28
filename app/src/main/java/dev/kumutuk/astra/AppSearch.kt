@@ -3,19 +3,24 @@ package dev.kumutuk.astra
 import java.text.Normalizer
 import java.util.Locale
 
-/** Pure search predicate so matching behavior stays covered by local JVM tests. */
+/** Search predicate; Android builds use the Rust core, JVM tests use the parity path. */
 internal fun matchesAppQuery(label: String, packageName: String, rawQuery: String): Boolean {
-    val query = foldForSearch(rawQuery.trim())
+    NativeCore.matchesAppQuery(label, packageName, rawQuery)?.let { return it }
+
+    val query = foldForSearchKotlin(rawQuery.trim())
     if (query.isEmpty()) return true
-    return foldForSearch(label).contains(query) ||
-        foldForSearch(packageName).contains(query)
+    return foldForSearchKotlin(label).contains(query) ||
+        foldForSearchKotlin(packageName).contains(query)
 }
 
 /**
  * Case-folds Turkish dotted/dotless I and removes Unicode combining marks.
  * NFD normalization also makes composed and decomposed text behave identically.
  */
-internal fun foldForSearch(text: String): String {
+internal fun foldForSearch(text: String): String =
+    NativeCore.foldForSearch(text) ?: foldForSearchKotlin(text)
+
+private fun foldForSearchKotlin(text: String): String {
     val lowercase = text
         .replace('İ', 'i')
         .lowercase(Locale.ROOT)

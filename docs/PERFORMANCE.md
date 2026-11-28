@@ -4,6 +4,20 @@
 
 This stage keeps the working Compose Roll transition and its left/right split unchanged. It adds debug-only frame diagnostics so performance decisions can be based on the HONOR 200 rather than guesses.
 
+## Current Rust core pilot
+
+The separate `feat/rust-core-port` branch moves deterministic, non-rendering
+launcher rules into `native/`: Turkish-insensitive search, favorites and
+pinned-shortcut ordering, desktop mode projection, greeting selection, and
+large-folder name normalization. Android calls these functions through a
+narrow JNI adapter. A Kotlin compatibility path remains for host-side JVM
+unit tests.
+
+This is an architecture/language migration, not a claimed frame-rate
+optimization. Rust is deliberately not called once per animation frame, and
+the Compose UI, HOME Activity, LauncherApps, PackageManager, SharedPreferences,
+accessibility, and gesture handling remain in Kotlin.
+
 ## Capture on the HONOR 200
 
 Install the 0.18.0-dev **debug APK** for frame logs, then run:
@@ -25,7 +39,7 @@ Stop the log capture with Ctrl+C and share the `AstraJank` lines. The log includ
 
 For deeper diagnosis, record an Android Studio **System Trace** while repeating the same sequence. Inspect the Display/Janky frames track and compare the main thread, RenderThread, and GPU completion. This tells us whether missed frames are dominated by app CPU work or rendering/GPU work.
 
-## Rust decision gate
+## Rust renderer decision gate
 
 A Rust library is not automatically a faster Android UI. The current transition is driven by Compose state and graphics layers. Calling Rust through JNI for every animation frame would add a Kotlin/native boundary to the hot path and is not the first optimization to try.
 

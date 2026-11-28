@@ -12,11 +12,14 @@ internal fun <T> splitIntoLargeFolders(entries: List<T>): List<List<T>> =
 
 internal fun defaultLargeFolderName(index: Int): String {
     require(index in 0 until MAX_LARGE_FOLDERS) { "Folder index is out of range" }
-    return "Klasör ${index + 1}"
+    return NativeCore.defaultFolderName(index) ?: "Klasör ${index + 1}"
 }
 
 /** Collapse whitespace and cap names by Unicode code point, not UTF-16 unit. */
 internal fun normalizeLargeFolderName(index: Int, rawName: String): String {
+    require(index in 0 until MAX_LARGE_FOLDERS) { "Folder index is out of range" }
+    NativeCore.normalizeFolderName(index, rawName)?.let { return it }
+
     val collapsed = rawName.trim().replace(Regex("\\s+"), " ")
     val points = collapsed.codePoints()
         .limit(MAX_LARGE_FOLDER_NAME_CODE_POINTS.toLong())

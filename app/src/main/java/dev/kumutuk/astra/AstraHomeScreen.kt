@@ -1288,7 +1288,7 @@ private fun RollingSplitIcon(
                     val offset = pageOffset.value.coerceIn(-1f, 1f)
                     val splitDistance = offset.absoluteValue
                     translationX = -splitDistance * 4.dp.toPx()
-                    rotationY = -offset * 24f
+                    rotationY = -offset * 16f
                     transformOrigin = TransformOrigin(0.5f, 0.5f)
                     cameraDistance = 18f * density
                     alpha = 1f - splitDistance * 0.04f
@@ -1313,7 +1313,7 @@ private fun RollingSplitIcon(
                     val offset = pageOffset.value.coerceIn(-1f, 1f)
                     val splitDistance = offset.absoluteValue
                     translationX = splitDistance * 4.dp.toPx()
-                    rotationY = offset * 24f
+                    rotationY = offset * 16f
                     transformOrigin = TransformOrigin(0.5f, 0.5f)
                     cameraDistance = 18f * density
                     alpha = 1f - splitDistance * 0.04f

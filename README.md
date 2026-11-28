@@ -1,16 +1,17 @@
 # Astra Launcher
 
-**Current source snapshot: 0.17.2-dev**  
+**Current source snapshot: 0.17.3-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
 Astra is a native Android HOME-role launcher with two selectable layouts. Standard mode is the default and places all launchable apps directly on the desktop across swipeable pages; apps grouped into large folders are represented inside their folder rather than duplicated as loose tiles. Drawer mode keeps a shortcut desktop and opens the full app list with an upward swipe. Both modes retain the clock/date cards, folders and favorites dock, and the selected mode is saved across restarts. Astra does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
 
-## 0.17.2-dev — Shared vertical split effects and smoother page Roll
+## 0.17.3-dev — Direct-drawn vertical split and smoother Roll
 
 - Keep the native 72° edge-pivoted page turn and stable favorites dock/page controls.
-- Reuse one compiled split shader for all equal-sized app tiles and one for the wide widget/folder surfaces on each page.
-- Force offscreen compositing for the split effect and open the left/right panels more visibly around the vertical center seam.
-- Remove the extra full-grid shader pass to reduce nested GPU work during finger-tracked swipes.
+- Draw each app tile, clock/info card and large-folder preview twice through mirrored left/right clipping regions.
+- Fold the halves around their outer edges so the vertical center seam opens visibly during the swipe.
+- Remove all per-item RuntimeShader/RenderEffect layers; the split runs in Compose's draw phase.
+- Increase pager settling stiffness for a more responsive release.
 
 ## 0.17.0-dev — Reference-matched cylindrical Roll
 

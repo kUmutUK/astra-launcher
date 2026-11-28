@@ -24,4 +24,36 @@ class LargeFoldersTest {
     fun emptyListCreatesNoFolder() {
         assertTrue(splitIntoLargeFolders(emptyList<Int>()).isEmpty())
     }
+
+    @Test
+    fun defaultNamesAreDistinctAndIndexed() {
+        assertEquals("Klasör 1", defaultLargeFolderName(0))
+        assertEquals("Klasör 2", defaultLargeFolderName(1))
+    }
+
+    @Test
+    fun folderNameCollapsesWhitespaceAndTrimsEdges() {
+        assertEquals("Sosyal Ağlar", normalizeLargeFolderName(0, "  Sosyal\n   Ağlar  "))
+    }
+
+    @Test
+    fun folderNameLimitCountsUnicodeCodePointsWithoutSplittingEmoji() {
+        val name = "🚀".repeat(MAX_LARGE_FOLDER_NAME_CODE_POINTS + 2)
+        val normalized = normalizeLargeFolderName(0, name)
+
+        assertEquals(
+            MAX_LARGE_FOLDER_NAME_CODE_POINTS,
+            normalized.codePointCount(0, normalized.length),
+        )
+    }
+
+    @Test
+    fun blankFolderNameRestoresItsDefaultName() {
+        assertEquals("Klasör 2", normalizeLargeFolderName(1, "   "))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnknownFolderIndex() {
+        defaultLargeFolderName(MAX_LARGE_FOLDERS)
+    }
 }

@@ -140,7 +140,7 @@ private const val LARGE_FOLDER_COLUMNS = 3
  * Projects the home grid onto a vertical cylinder as it rolls toward the
  * leading edge. The dock stays outside this layer and therefore remains still.
  *
- * Negative pager offsets roll the right edge away; positive offsets roll the
+ * Positive pager offsets roll the right edge away; negative offsets roll the
  * left edge away. Every icon/widget is sampled as part of the same surface.
  */
 private const val CYLINDER_ROLL_SHADER = """
@@ -616,7 +616,7 @@ fun AstraHomeScreen(
                                             width = size.width,
                                             height = size.height,
                                             progress = distance,
-                                            direction = if (offset < 0f) -1f else 1f,
+                                            direction = if (offset > 0f) -1f else 1f,
                                         )
                                         renderEffect = cylinderRoll.renderEffect
                                         // AGSL performs the cylindrical projection itself.

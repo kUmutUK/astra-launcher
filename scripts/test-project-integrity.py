@@ -165,8 +165,8 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 14" not in app_build or 'versionName = "0.8.0-dev"' not in app_build:
-    fail("large folder changes must increment the app version")
+if "versionCode = 15" not in app_build or 'versionName = "0.8.1-dev"' not in app_build:
+    fail("Standard desktop and Drawer layout changes must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -260,19 +260,36 @@ if "launcherMode = launcherMode.value" not in main_activity or "onLauncherModeCh
     fail("launcher mode must be loaded and wired through Activity state")
 if "remember(launcherMode)" not in home_screen or "LauncherModeDialog(" not in home_screen:
     fail("launcher mode selection must update the home surface and expose its settings dialog")
-if "launcherMode == LauncherMode.DRAWER" not in home_screen or "primaryDrawer = launcherMode == LauncherMode.DRAWER" not in home_screen:
-    fail("drawer mode must open the app list as the primary Home surface")
+if "selectDesktopAppKeys(" not in home_screen or "launcherMode == LauncherMode.DRAWER" not in home_screen:
+    fail("desktop rendering must choose all apps in Standard mode and pinned shortcuts in Drawer mode")
+if "primaryDrawer" in home_screen:
+    fail("the app drawer must remain a secondary surface in both launcher modes")
+if "showPinAction = launcherMode == LauncherMode.DRAWER" not in home_screen:
+    fail("app pinning must be available only for the Drawer desktop")
 if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists():
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.8.0-dev" not in validation_doc:
+if "Required checks for 0.8.1-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
-if "Required checks for 0.7.1-dev" in validation_doc:
+if "Required checks for 0.8.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")
 
 readme = (ROOT / "README.md").read_text(encoding="utf-8")
 if "Folders, real Android AppWidget hosting" in readme:
     fail("README must not list implemented large folders as a future milestone")
 
-print("OK: HOME role lifecycle, persisted standard/drawer modes, wallpaper and adaptive icons, responsive grids, cached package refresh, Turkish search, persistent shortcuts, favorites dock, large folders and tests.")
+launcher_mode_test = (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").read_text(encoding="utf-8")
+for required in (
+    "standardModeShowsEveryLaunchableAppWithoutTheOldShortcutLimit",
+    "drawerModeShowsOnlyPinnedAppsOnTheDesktop",
+    "appsInsideLargeFoldersAreNotDuplicatedAsDesktopTiles",
+    "selectDesktopAppKeys",
+):
+    if required not in launcher_mode_test:
+        fail(f"launcher mode regression coverage is missing: {required}")
+mode_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherMode.kt").read_text(encoding="utf-8")
+if "LauncherMode.STANDARD -> allAppKeys" not in mode_logic or "LauncherMode.DRAWER -> pinnedKeys" not in mode_logic:
+    fail("desktop mode projection must map Standard to all apps and Drawer to pinned shortcuts")
+
+print("OK: HOME role lifecycle, persisted Standard/Drawer desktop projections, wallpaper and adaptive icons, responsive grids, cached package refresh, Turkish search, persistent shortcuts, favorites dock, large folders and tests.")

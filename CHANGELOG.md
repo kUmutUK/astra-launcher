@@ -11,6 +11,17 @@ All notable changes to Astra Launcher are recorded here.
 
 ## [Unreleased]
 
+## 0.6.1-dev
+
+- Restore the NixOS/Hyprland-inspired graphite, teal, rose and gold palette while retaining the HarmonyOS-inspired first-page widget layout and system wallpaper.
+- Add subtle wallpaper scrims and ambient accent light fields, plus restrained glass-edge outlines for the search pill and dock.
+- Redesign clock and calendar cards with consistent dark surfaces, clearer hierarchy and a monospace time/date treatment.
+- Preserve Android adaptive icon rendering and masking instead of manually stretching foreground/background layers; use a graphite tile for legacy icons.
+- Align system bar icon appearance with the dark translucent HOME surface.
+- Increment Android versionCode to 9.
+
+
+
 ## 0.5.1-dev
 
 - Separate the system HOME activity from the temporary setup/app-drawer entry.

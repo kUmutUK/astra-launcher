@@ -22,7 +22,7 @@ android {
         }
     }
 
-    sourceSets.getByName("main").jniLibs.srcDir(rustJniLibsDir)
+    sourceSets.getByName("main").jniLibs.srcDir(rustJniLibsDir.get().asFile)
 
     buildTypes {
         release {

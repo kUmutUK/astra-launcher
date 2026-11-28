@@ -45,9 +45,9 @@ Astra is a native Android HOME-role launcher with two selectable layouts. Standa
 
 - A dedicated home screen with a live clock, Turkish date and restrained information cards.
 - A separate searchable app drawer containing launchable Android apps.
-- Up to forty-eight ordered home shortcuts across horizontally swipeable pages (sixteen positions per page), stored in app-private preferences.
+- In Drawer mode, up to forty-eight ordered desktop shortcuts across horizontally swipeable pages (sixteen positions per page), stored in app-private preferences.
 - A five-slot favorites dock, persisted independently from home shortcuts.
-- Long-press app actions to pin/unpin a home shortcut or add/remove a dock favorite. Swipe horizontally between home pages and swipe up from the bottom handle to open the app drawer.
+- In Drawer mode, long-press apps to pin/unpin desktop shortcuts; in both modes, long-press to add/remove a dock favorite or large-folder entry. Swipe horizontally between pages and swipe up from the bottom handle to open the app drawer.
 - A dedicated Android HOME activity. A temporary first-run entry requests the HOME role; after approval, its app-drawer shortcut disables itself so Astra is reached through the system Home action instead of being opened like a regular app.
 - Back closes the app drawer first and is consumed at the root desktop; the HOME activity stays out of the ordinary Recents list.
 

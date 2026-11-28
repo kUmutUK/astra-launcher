@@ -192,16 +192,24 @@ class MainActivity : ComponentActivity() {
         if (!::repository.isInitialized || loader.isShutdown) return
         loader.execute {
             val result = runCatching(repository::loadLaunchableApps).getOrElse { emptyList() }
-            val favoriteKeys = favoritesStore.loadKeys()
-            val pinnedKeys = pinnedAppsStore.loadKeys()
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
+                    // Read on the main thread so a concurrent toggle cannot be overwritten.
+                    val favoriteKeys = favoritesStore.prune(::isPackageInstalled)
+                    val pinnedKeys = pinnedAppsStore.prune(::isPackageInstalled)
                     apps.value = result
                     favorites.value = resolveFavoriteApps(result, favoriteKeys)
                     pinnedApps.value = resolvePinnedApps(result, pinnedKeys)
                 }
             }
         }
+    }
+
+    private fun isPackageInstalled(name: String): Boolean = try {
+        packageManager.getPackageInfo(name, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
     }
 
     private fun toggleFavorite(app: LauncherApp) {

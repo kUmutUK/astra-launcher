@@ -2,6 +2,8 @@ package dev.kumutuk.astra
 
 import android.content.pm.LauncherApps
 import android.os.Process
+import java.text.Collator
+import java.util.Locale
 
 class LauncherRepository(
     private val launcherApps: LauncherApps,
@@ -12,6 +14,6 @@ class LauncherRepository(
         .asSequence()
         .filterNot { it.applicationInfo.packageName == ownPackageName }
         .map { it.toLauncherApp() }
-        .sortedBy { it.label.lowercase() }
+        .sortedWith(compareBy(Collator.getInstance(Locale("tr", "TR"))) { it.label })
         .toList()
 }

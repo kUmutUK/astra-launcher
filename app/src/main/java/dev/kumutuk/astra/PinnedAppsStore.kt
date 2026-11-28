@@ -23,6 +23,18 @@ internal class PinnedAppsStore(context: Context) {
         return result
     }
 
+    /** Returns the saved keys after forgetting uninstalled apps. */
+    fun prune(isInstalled: (String) -> Boolean): List<String> {
+        val current = loadKeys()
+        val retained = retainInstalledKeys(current, isInstalled)
+        if (retained != current) {
+            preferences.edit()
+                .putString(KEY_PINNED_APPS, retained.joinToString(ENTRY_SEPARATOR))
+                .apply()
+        }
+        return retained
+    }
+
     private companion object {
         const val PREFERENCES_NAME = "astra_launcher_preferences"
         const val KEY_PINNED_APPS = "home_pinned_components"

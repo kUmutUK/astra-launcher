@@ -149,9 +149,10 @@ if "darkColorScheme(" not in theme:
 for required in ("0xFF76C4D7", "0xFFEAB2C2", "0xFFE2B86B", "0xFF1B202B"):
     if required not in home_screen and required not in theme:
         fail(f"the NixOS/Hyprland accent palette is missing: {required}")
-if "drawAt(canvas, 0, sizePx)" not in home_screen:
+icon_rendering = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherApp.kt").read_text(encoding="utf-8")
+if "drawAt(canvas, 0, sizePx)" not in icon_rendering:
     fail("adaptive icons must retain Android's platform rendering and mask")
-if "listOfNotNull(background, foreground)" in home_screen:
+if "listOfNotNull(background, foreground)" in icon_rendering:
     fail("adaptive icon layers must not be stretched manually")
 
 main_activity = (ROOT / "app/src/main/java/dev/kumutuk/astra/MainActivity.kt").read_text(encoding="utf-8")
@@ -164,7 +165,7 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 9" not in app_build or 'versionName = "0.6.1-dev"' not in app_build:
+if "versionCode = 10" not in app_build or 'versionName = "0.6.2-dev"' not in app_build:
     fail("visual refinement changes must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")

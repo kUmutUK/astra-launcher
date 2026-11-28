@@ -2,6 +2,15 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.6.2-dev
+
+- Render app icons on the loader thread instead of during composition.
+- Search ignores Turkish diacritics; the keyboard search key opens the first result; apps sort in Turkish alphabetical order.
+- Forget shortcuts of uninstalled apps so they no longer occupy dock or home slots.
+- Dock long-press opens a menu instead of removing the app immediately.
+- Align the clock to the minute and use a fixed card height with a bounded row width.
+- Increment Android versionCode to 10.
+
 ## 0.6.0-dev
 
 - Redesign the home screen in a HarmonyOS-inspired style: system wallpaper, rounded-square icons, square clock and calendar cards, search pill, translucent dock without labels.

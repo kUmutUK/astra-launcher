@@ -4,6 +4,14 @@ All notable changes to Astra Launcher are recorded here.
 
 ## [Unreleased]
 
+## 0.5.0-dev
+
+- Request Android's default HOME role on first launch; keep a manual fallback action if the user declines.
+- Keep the reusable singleTask HOME activity out of the ordinary Recents task list and restore the desktop when Android reuses it for a HOME intent.
+- Add horizontally swipeable home pages with 16 shortcut positions per page and a 48-shortcut total limit.
+- Add a visible app-drawer swipe handle and page indicators.
+- Increment Android versionCode to 6 for safe in-place updates from 0.4.0-dev.
+
 ## 0.4.0-dev
 
 - Replace the previous all-apps-first screen with a persistent Android Home experience: a dedicated desktop, an app drawer, and a five-slot favorites dock.

@@ -1,11 +1,7 @@
 package dev.kumutuk.astra
 
-import android.graphics.RenderEffect as PlatformRenderEffect
-import android.graphics.RuntimeShader
-import android.os.Build
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.BackHandler
-import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -92,18 +88,19 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -139,103 +136,79 @@ private val CardHeight = 168.dp
 private const val LARGE_FOLDER_COLUMNS = 3
 
 /**
- * Splits a home-screen surface along a vertical seam. Left and right panels
- * rotate away from each other around a top-to-bottom center axis.
+ * Draws a home surface as two independently clipped panels. Each panel folds
+ * around its outside edge so the vertical center seam opens with pager progress.
+ * Pager state is read in the draw phase, avoiding per-frame composition work.
  */
-private const val VERTICAL_SPLIT_ROLL_SHADER = """
-    uniform shader content;
-    uniform float width;
-    uniform float progress;
-    uniform float direction;
+private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
+    if (pageOffset == null) return this
 
-    half4 main(float2 fragCoord) {
-        float surfaceWidth = max(width, 1.0);
-        float amount = clamp(progress, 0.0, 1.0);
-        if (amount < 0.001) {
-            return content.eval(fragCoord);
+    return drawWithContent {
+        val amount = pageOffset.value.absoluteValue.coerceIn(0f, 1f)
+        if (amount < 0.001f || size.width <= 1f || size.height <= 1f) {
+            drawContent()
+            return@drawWithContent
         }
 
-        float center = surfaceWidth * 0.5;
-        float panelScale = max(cos(amount * 1.15), 0.38);
-        float gap = surfaceWidth * 0.10 * amount;
-        float leftOuter = center - center * panelScale;
-        float leftInner = center - gap * 0.5;
-        float rightInner = center + gap * 0.5;
-        float rightOuter = center + center * panelScale;
-        float sourceX;
-        float light;
+        val center = size.width * 0.5f
+        val centerGap = size.width * 0.025f * amount
+        val panelScale = kotlin.math.cos(amount * 1.0472f).coerceIn(0.48f, 1f)
+        val leftClipEdge = center - centerGap
+        val rightClipEdge = center + centerGap
+        val middleY = size.height * 0.5f
 
-        if (fragCoord.x >= leftOuter && fragCoord.x <= leftInner) {
-            float panelWidth = max(leftInner - leftOuter, 1.0);
-            float panelPosition = clamp((fragCoord.x - leftOuter) / panelWidth, 0.0, 1.0);
-            sourceX = panelPosition * center;
-            light = mix(0.72, 0.98, 1.0 - panelPosition);
-            light += direction > 0.0 ? 0.025 : 0.0;
-        } else if (fragCoord.x >= rightInner && fragCoord.x <= rightOuter) {
-            float panelWidth = max(rightOuter - rightInner, 1.0);
-            float panelPosition = clamp((fragCoord.x - rightInner) / panelWidth, 0.0, 1.0);
-            sourceX = center + panelPosition * center;
-            light = mix(0.72, 0.98, panelPosition);
-            light += direction > 0.0 ? 0.0 : 0.025;
-        } else {
-            return half4(0.0, 0.0, 0.0, 0.0);
+        // Left half: keep the outside edge anchored and fold the inner edge inward.
+        clipRect(
+            left = 0f,
+            top = 0f,
+            right = leftClipEdge,
+            bottom = size.height,
+        ) {
+            withTransform({
+                scale(
+                    scaleX = panelScale,
+                    scaleY = 1f,
+                    pivot = Offset(0f, middleY),
+                )
+            }) {
+                this@drawWithContent.drawContent()
+            }
         }
 
-        half4 sampleColor = content.eval(float2(clamp(sourceX, 0.0, surfaceWidth), fragCoord.y));
-        return half4(sampleColor.rgb * clamp(light, 0.65, 1.0), sampleColor.a);
-    }
-"""
-
-private data class VerticalSplitRollEffect(
-    val shader: RuntimeShader,
-    val renderEffect: androidx.compose.ui.graphics.RenderEffect,
-)
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun createVerticalSplitRollEffect(): VerticalSplitRollEffect {
-    val shader = RuntimeShader(VERTICAL_SPLIT_ROLL_SHADER)
-    val effect = PlatformRenderEffect
-        .createRuntimeShaderEffect(shader, "content")
-        .asComposeRenderEffect()
-    return VerticalSplitRollEffect(shader, effect)
-}
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun RuntimeShader.configureVerticalSplitRoll(
-    width: Float,
-    progress: Float,
-    direction: Float,
-) {
-    setFloatUniform("width", width)
-    setFloatUniform("progress", progress)
-    setFloatUniform("direction", direction)
-}
-
-/**
- * Reuses one compiled shader for all equal-sized tiles on a page. The explicit
- * offscreen layer makes the RenderEffect apply consistently on Android 13+.
- */
-private fun verticalSplitRollModifier(
-    pageOffset: State<Float>?,
-    split: VerticalSplitRollEffect?,
-): Modifier {
-    if (pageOffset == null || split == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        return Modifier
-    }
-    return Modifier.graphicsLayer {
-        compositingStrategy = CompositingStrategy.Offscreen
-        val offset = pageOffset.value.coerceIn(-1f, 1f)
-        val progress = offset.absoluteValue
-        if (progress < 0.001f) {
-            renderEffect = null
-        } else {
-            split.shader.configureVerticalSplitRoll(
-                width = size.width,
-                progress = progress,
-                direction = if (offset > 0f) -1f else 1f,
-            )
-            renderEffect = split.renderEffect
+        // Right half mirrors the left around the vertical center seam.
+        clipRect(
+            left = rightClipEdge,
+            top = 0f,
+            right = size.width,
+            bottom = size.height,
+        ) {
+            withTransform({
+                scale(
+                    scaleX = panelScale,
+                    scaleY = 1f,
+                    pivot = Offset(size.width, middleY),
+                )
+            }) {
+                this@drawWithContent.drawContent()
+            }
         }
+
+        // Inner-edge shading makes the two independently drawn panels readable.
+        val seamAlpha = 0.22f * amount
+        val leftSeamX = center * panelScale
+        val rightSeamX = size.width - center * panelScale
+        drawLine(
+            color = Color.Black.copy(alpha = seamAlpha),
+            start = Offset(leftSeamX, 0f),
+            end = Offset(leftSeamX, size.height),
+            strokeWidth = 1.5f,
+        )
+        drawLine(
+            color = Color.Black.copy(alpha = seamAlpha),
+            start = Offset(rightSeamX, 0f),
+            end = Offset(rightSeamX, size.height),
+            strokeWidth = 1.5f,
+        )
     }
 }
 
@@ -606,7 +579,7 @@ fun AstraHomeScreen(
                             state = pagerState,
                             snapAnimationSpec = spring(
                                 dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMediumLow,
+                                stiffness = Spring.StiffnessMedium,
                             ),
                             snapPositionalThreshold = 0.4f,
                         ),
@@ -621,13 +594,6 @@ fun AstraHomeScreen(
                                 (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                             }
                         }
-                        // Two shared effects per page avoid compiling a shader per item.
-                        val tileSplitEffect = remember(pageOffset) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) createVerticalSplitRollEffect() else null
-                        }
-                        val wideSplitEffect = remember(pageOffset) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) createVerticalSplitRollEffect() else null
-                        }
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 76.dp),
                             userScrollEnabled = page != 0,
@@ -635,20 +601,12 @@ fun AstraHomeScreen(
                                 .fillMaxSize()
                                 .graphicsLayer {
                                     val offset = pageOffset.value.coerceIn(-1f, 1f)
-                                    val distance = offset.absoluteValue
                                     cameraDistance = 24f * density
-
-                                    // Native page transform; shared per-surface shaders handle the split.
                                     rotationY = offset * 72f
                                     transformOrigin = TransformOrigin(
                                         pivotFractionX = if (offset >= 0f) 1f else 0f,
                                         pivotFractionY = 0.5f,
                                     )
-                                    val pageScale = 1f - distance * 0.035f
-                                    scaleX = pageScale
-                                    scaleY = pageScale
-                                    alpha = 1f - distance * 0.08f
-
                                 },
                             contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -671,16 +629,14 @@ fun AstraHomeScreen(
                                             greeting = greetingForHour(now.hour),
                                             modifier = Modifier.weight(1f),
                                             pageOffset = pageOffset,
-                                            splitEffect = wideSplitEffect,
-                                        )
+                                                )
                                         QuickInfoCard(
                                             modifier = Modifier.weight(1f),
                                             label = weekdayLabel,
                                             value = now.dayOfMonth.toString(),
                                             detail = monthLabel,
                                             pageOffset = pageOffset,
-                                            splitEffect = wideSplitEffect,
-                                        )
+                                                )
                                     }
                                 }
                             }
@@ -693,8 +649,7 @@ fun AstraHomeScreen(
                                         onRemove = onToggleFolder,
                                         onRenameFolder = onRenameFolder,
                                         pageOffset = pageOffset,
-                                        splitEffect = wideSplitEffect,
-                                    )
+                                        )
                                 }
                             }
                             if (pageApps.isEmpty() && (page != 0 || folderApps.isEmpty())) {
@@ -713,7 +668,6 @@ fun AstraHomeScreen(
                                     app = app,
                                     modifier = Modifier.animateItem(),
                                     pageOffset = pageOffset,
-                                    splitEffect = tileSplitEffect,
                                     isPinned = app.componentName in pinnedComponents,
                                     showPinAction = launcherMode == LauncherMode.DRAWER,
                                     isFavorite = app.componentName in favoriteComponents,
@@ -967,9 +921,8 @@ private fun HomeHeroCard(
     greeting: String,
     modifier: Modifier = Modifier,
     pageOffset: State<Float>? = null,
-    splitEffect: VerticalSplitRollEffect? = null,
 ) {
-    val rollSplit = verticalSplitRollModifier(pageOffset, splitEffect)
+    val rollSplit = verticalSplitRoll(pageOffset)
     Box(
         modifier = modifier
             .then(rollSplit)
@@ -1060,9 +1013,8 @@ private fun QuickInfoCard(
     value: String,
     detail: String,
     pageOffset: State<Float>? = null,
-    splitEffect: VerticalSplitRollEffect? = null,
 ) {
-    val rollSplit = verticalSplitRollModifier(pageOffset, splitEffect)
+    val rollSplit = verticalSplitRoll(pageOffset)
     Box(
         modifier = modifier
             .then(rollSplit)
@@ -1287,7 +1239,6 @@ private fun AppTile(
     app: LauncherApp,
     modifier: Modifier = Modifier,
     pageOffset: State<Float>? = null,
-    splitEffect: VerticalSplitRollEffect? = null,
     isPinned: Boolean,
     showPinAction: Boolean,
     isFavorite: Boolean,
@@ -1299,7 +1250,7 @@ private fun AppTile(
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
-    val rollSplit = verticalSplitRollModifier(pageOffset, splitEffect)
+    val rollSplit = verticalSplitRoll(pageOffset)
 
     Column(
         modifier = modifier
@@ -1391,7 +1342,6 @@ private fun LargeFolderRow(
     onRemove: (LauncherApp) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
     pageOffset: State<Float>? = null,
-    splitEffect: VerticalSplitRollEffect? = null,
 ) {
     Row(
         modifier = Modifier
@@ -1415,7 +1365,6 @@ private fun LargeFolderRow(
                     onRenameFolder = onRenameFolder,
                     modifier = Modifier.weight(1f),
                     pageOffset = pageOffset,
-                    splitEffect = splitEffect,
                 )
             }
         }
@@ -1432,11 +1381,10 @@ private fun LargeFolder(
     onRenameFolder: (Int, String) -> Unit,
     modifier: Modifier = Modifier,
     pageOffset: State<Float>? = null,
-    splitEffect: VerticalSplitRollEffect? = null,
 ) {
     var renameDialogOpen by remember(folderIndex) { mutableStateOf(false) }
     var editedName by remember(folderIndex, folderName) { mutableStateOf(folderName) }
-    val rollSplit = verticalSplitRollModifier(pageOffset, splitEffect)
+    val rollSplit = verticalSplitRoll(pageOffset)
 
     Column(
         modifier = modifier.then(rollSplit),

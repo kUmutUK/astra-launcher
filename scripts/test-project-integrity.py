@@ -81,7 +81,7 @@ app_build = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 if "implementation(libs.androidx.compose.animation)" not in app_build:
     fail("the launcher must depend explicitly on Compose Animation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.10.0-dev":
+if source_version != "0.11.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -172,8 +172,8 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 17" not in app_build or 'versionName = "0.10.0-dev"' not in app_build:
-    fail("fluid motion and interaction refinement must increment the app version")
+if "versionCode = 18" not in app_build or 'versionName = "0.11.0-dev"' not in app_build:
+    fail("page-swipe motion refinement must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -219,6 +219,11 @@ for required in (
     "folderComponents = remember(folderApps)",
     "collectIsPressedAsState()",
     "return graphicsLayer",
+    "PagerDefaults.flingBehavior(",
+    "beyondViewportPageCount = 1",
+    "snapPositionalThreshold = 0.4f",
+    "pageScale = 1f - distanceFromFocus * 0.025f",
+    "translationX = -pageOffset * size.width * 0.035f",
 ):
     if required not in home_screen:
         fail(f"fluid motion or indexed launcher state is missing: {required}")
@@ -306,9 +311,9 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.10.0-dev" not in validation_doc:
+if "Required checks for 0.11.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
-if "Required checks for 0.9.0-dev" in validation_doc:
+if "Required checks for 0.10.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")
 
 readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -328,4 +333,4 @@ mode_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherMode.kt").read
 if "LauncherMode.STANDARD -> allAppKeys" not in mode_logic or "LauncherMode.DRAWER -> pinnedKeys" not in mode_logic:
     fail("desktop mode projection must map Standard to all apps and Drawer to pinned shortcuts")
 
-print("OK: HOME role lifecycle, resilient refresh, non-blocking icon cache, pre-indexed search, fluid motion, keyed grid placement, press feedback, Standard/Drawer projections, dock, folders and tests.")
+print("OK: HOME role lifecycle, resilient refresh, pre-indexed search, fluid motion, spring-snapped page swipes, graphics-layer parallax, press feedback, dock, folders and tests.")

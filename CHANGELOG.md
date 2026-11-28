@@ -2,6 +2,13 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.11.0-dev
+
+- Make horizontal desktop-page swipes settle with a no-bounce spring and a responsive page threshold.
+- Prepare one adjacent page ahead of time to reduce first-frame work during page changes.
+- Add subtle finger-tracked parallax and scale using a graphics layer rather than remeasuring page contents.
+- Increment Android versionCode to 18.
+
 ## 0.10.0-dev
 
 - Animate transitions between the home desktop and app drawer with restrained slide, scale and fade motion plus a smoothly blended wallpaper scrim.

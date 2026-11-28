@@ -2,6 +2,13 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.16.0-dev
+
+- Restore the prominent edge-pivoted 72° 3D page Roll while retaining the cylindrical page-surface shader on Android 13+.
+- Restore per-icon horizontal center splitting: the upper and lower halves fold in opposite directions in sync with the page swipe, then rejoin at rest.
+- Keep the same 3D page-turn fallback on Android versions without AGSL RuntimeShader.
+- Increment Android versionCode to 23.
+
 ## 0.15.0-dev
 
 - Replace the edge-hinged page turn with a horizontally curved cylindrical Roll effect driven by an AGSL shader on Android 13+.

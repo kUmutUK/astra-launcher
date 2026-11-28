@@ -172,8 +172,8 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 22" not in app_build or 'versionName = "0.15.0-dev"' not in app_build:
-    fail("split-icon Roll motion and wallpaper shadow fix must increment the app version")
+if "versionCode = 23" not in app_build or 'versionName = "0.16.0-dev"' not in app_build:
+    fail("combined cylindrical Roll and split-icon motion must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -234,8 +234,18 @@ for required in (
     "createRuntimeShaderEffect(shader, \"content\")",
     "configureCylinderRoll(",
     "Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && cylinderRoll != null",
-    "rotationY = offset * 8f",
-    "TransformOrigin.Center",
+    "rotationY = offset * 72f",
+    "transformOrigin = TransformOrigin(",
+    "pageOffset = pageOffset",
+    "pageOffset: State<Float>? = null",
+    "RollingSplitIcon(",
+    "drawWithContent",
+    "clipRect(",
+    "top = size.height * 0.5f",
+    "bottom = size.height * 0.5f",
+    "translationY = -splitDistance * 4.dp.toPx()",
+    "translationY = splitDistance * 4.dp.toPx()",
+    "rotationX = -offset * 16f",
     "Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU",
     "return half4(sampleColor.rgb * sideLight, sampleColor.a)",
 ):
@@ -356,4 +366,4 @@ mode_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherMode.kt").read
 if "LauncherMode.STANDARD -> allAppKeys" not in mode_logic or "LauncherMode.DRAWER -> pinnedKeys" not in mode_logic:
     fail("desktop mode projection must map Standard to all apps and Drawer to pinned shortcuts")
 
-print("OK: HOME role lifecycle, resilient refresh, fixed non-scrolling widget page, shader-curved cylindrical Roll page transition, intact app icons, press feedback, dock, folders and tests.")
+print("OK: HOME role lifecycle, resilient refresh, fixed non-scrolling widget page, cylindrical 3D Roll transition with horizontal split icons, press feedback, dock, folders and tests.")

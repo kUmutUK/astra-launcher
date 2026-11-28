@@ -9,6 +9,7 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.graphics.Rect
+import android.view.View
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -23,6 +24,29 @@ import androidx.metrics.performance.PerformanceMetricsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.view.WindowCompat
 import java.util.concurrent.Executors
+
+private data class ResolvedLaunchBounds(
+    val sourceBoundsOnScreen: Rect,
+    val startBoundsInSourceView: Rect,
+)
+
+private fun View.resolveLaunchBounds(boundsInWindow: Rect): ResolvedLaunchBounds {
+    val windowLocation = IntArray(2)
+    val screenLocation = IntArray(2)
+    getLocationInWindow(windowLocation)
+    getLocationOnScreen(screenLocation)
+
+    val localBounds = Rect(boundsInWindow).apply {
+        offset(-windowLocation[0], -windowLocation[1])
+    }
+    val screenBounds = Rect(localBounds).apply {
+        offset(screenLocation[0], screenLocation[1])
+    }
+    return ResolvedLaunchBounds(
+        sourceBoundsOnScreen = screenBounds,
+        startBoundsInSourceView = localBounds,
+    )
+}
 
 class MainActivity : ComponentActivity() {
     private val apps = mutableStateOf<List<LauncherApp>>(emptyList())
@@ -359,17 +383,29 @@ class MainActivity : ComponentActivity() {
 
     private fun launchApp(app: LauncherApp, sourceBounds: Rect?) {
         runCatching {
-            val validBounds = sourceBounds?.takeIf { it.width() > 0 && it.height() > 0 }
-            val options = validBounds?.let { bounds ->
+            val decorView = window.decorView
+            val resolvedBounds = sourceBounds
+                ?.takeIf { it.width() > 0 && it.height() > 0 }
+                ?.let(decorView::resolveLaunchBounds)
+            val options = resolvedBounds?.let { bounds ->
                 ActivityOptions.makeScaleUpAnimation(
-                    window.decorView,
-                    bounds.left,
-                    bounds.top,
-                    bounds.width(),
-                    bounds.height(),
+                    decorView,
+                    bounds.startBoundsInSourceView.left,
+                    bounds.startBoundsInSourceView.top,
+                    bounds.startBoundsInSourceView.width(),
+                    bounds.startBoundsInSourceView.height(),
                 ).toBundle()
-            }
-            launcherApps.startMainActivity(app.componentName, app.user, validBounds, options)
+            } ?: ActivityOptions.makeCustomAnimation(
+                this,
+                android.R.anim.fade_in,
+                android.R.anim.fade_out,
+            ).toBundle()
+            launcherApps.startMainActivity(
+                app.componentName,
+                app.user,
+                resolvedBounds?.sourceBoundsOnScreen,
+                options,
+            )
             awaitingHomeReturnAnimation = true
         }.onFailure { error ->
             Toast.makeText(

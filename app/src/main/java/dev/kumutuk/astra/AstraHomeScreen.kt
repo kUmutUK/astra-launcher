@@ -283,12 +283,12 @@ fun AstraHomeScreen(
     val homeReturnProgress = remember { Animatable(1f) }
     LaunchedEffect(homeReturnSerial) {
         if (homeReturnSerial > 0) {
-            homeReturnProgress.snapTo(0.94f)
+            homeReturnProgress.snapTo(0f)
             homeReturnProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
+                animationSpec = tween(
+                    durationMillis = 300,
+                    easing = FastOutSlowInEasing,
                 ),
             )
         }
@@ -366,7 +366,6 @@ fun AstraHomeScreen(
             query = ""
             keyboardController?.hide()
             focusManager.clearFocus()
-            pagerState.animateScrollToPage(0)
         }
     }
 
@@ -467,10 +466,10 @@ fun AstraHomeScreen(
                 .imePadding()
                 .graphicsLayer {
                     val progress = homeReturnProgress.value
-                    alpha = 0.88f + 0.12f * progress
-                    scaleX = 0.975f + 0.025f * progress
-                    scaleY = 0.975f + 0.025f * progress
-                    translationY = (1f - progress) * 20.dp.toPx()
+                    alpha = 0.72f + 0.28f * progress
+                    scaleX = 0.92f + 0.08f * progress
+                    scaleY = 0.92f + 0.08f * progress
+                    translationY = (1f - progress) * 40.dp.toPx()
                 },
         ) {
             AnimatedContent(

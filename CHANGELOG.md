@@ -2,6 +2,13 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.6.0-dev
+
+- Redesign the home screen in a HarmonyOS-inspired style: system wallpaper, rounded-square icons, square clock and calendar cards, search pill, translucent dock without labels.
+- Move the cards onto the first home page; the HOME action now returns to that page.
+- Replace the NixOS palette with a blue and white one.
+- Increment Android versionCode to 8.
+
 ## [Unreleased]
 
 ## 0.5.1-dev

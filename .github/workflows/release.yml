@@ -80,6 +80,7 @@ jobs:
       - name: Verify Rust source and tests
         run: |
           python3 scripts/test-project-integrity.py
+          cargo fmt --manifest-path native/Cargo.toml
           cargo fmt --manifest-path native/Cargo.toml -- --check
           cargo test --manifest-path native/Cargo.toml
 

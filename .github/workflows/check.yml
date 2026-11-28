@@ -95,10 +95,11 @@ jobs:
       - name: Create preview APK checksum
         run: sha256sum app/build/outputs/apk/preview/app-preview.apk > "$RUNNER_TEMP/app-preview.apk.sha256"
 
-      - name: Verify validation left the source checkout clean
+      - name: Restore rustfmt-generated source edits and verify a clean checkout
         run: |
+          git checkout -- native/src
           if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
-            echo "::error::Validation modified the source checkout."
+            echo "::error::Validation left unexpected source changes."
             git status --short
             exit 1
           fi

@@ -89,7 +89,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.18.2-dev":
+if source_version != "0.18.5-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -198,15 +198,19 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 for required in (
-    "ActivityOptions.makeScaleUpAnimation(",
-    "launcherApps.startMainActivity(app.componentName, app.user, validBounds, options)",
-    "awaitingHomeReturnAnimation = true",
-    "homeReturnSerial.value += 1",
+    "ActivityOptions.makeClipRevealAnimation(",
+    "launcherApps.startMainActivity(",
+    "getLocationInWindow(windowLocation)",
+    "getLocationOnScreen(screenLocation)",
+    "sourceBoundsOnScreen = screenBounds",
+    "startBoundsInSourceView = localBounds",
 ):
     if required not in main_activity:
-        fail(f"native app launch/return animation is missing: {required}")
+        fail(f"icon-origin app launch transition is missing: {required}")
+if "homeReturnSerial" in main_activity or "awaitingHomeReturnAnimation" in main_activity:
+    fail("HOME must not run a launcher-owned re-entry animation")
 
-if "versionCode = 32" not in app_build or 'versionName = "0.18.2-dev"' not in app_build:
+if "versionCode = 35" not in app_build or 'versionName = "0.18.5-dev"' not in app_build:
     fail("reference-matched vertical split Roll must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -280,13 +284,17 @@ for required in (
     "private fun LayoutCoordinates.androidBoundsInWindow(): AndroidRect?",
     "boundsInWindow()",
     "onGloballyPositioned",
-    "Animatable(1f)",
-    "homeReturnProgress.snapTo(0.94f)",
-    "homeReturnProgress.animateTo(",
     "onClick: (AndroidRect?) -> Unit",
 ):
     if required not in home_screen:
-        fail(f"icon-origin launch or HOME return animation is missing: {required}")
+        fail(f"icon-origin launch geometry is missing: {required}")
+if "homeReturnProgress" in home_screen or "translationY = (1f - progress) * 40.dp.toPx()" in home_screen:
+    fail("HOME must not animate upward from below after returning from an app")
+home_return_handler = home_screen.split("LaunchedEffect(homeLaunchSerial)", 1)[1].split(
+    "// Keep the root HOME activity alive.", 1
+)[0]
+if "animateScrollToPage(0)" in home_return_handler or "scrollToPage(0)" in home_return_handler:
+    fail("returning HOME must preserve the last active desktop page")
 for required in ("private fun HomeServiceCards(", ".drawBehind {", "currentPage = { pagerState.currentPage }", "val largeFolders = remember(folderApps)"):
     if required not in home_screen:
         fail(f"animation-time recomposition isolation is missing: {required}")
@@ -337,6 +345,19 @@ if "displayedTime.length > 5" not in home_screen:
     fail("the wider 12-hour clock label must use a compact font size")
 if "invalidatePackage" not in repository or "iconCache" not in repository:
     fail("launcher repository must cache icons and invalidate changed packages")
+if "private val apps = mutableStateOf(retainedApps)" not in main_activity:
+    fail("HOME must restore its process-retained app snapshot immediately")
+if "retainedRepository" not in main_activity or "retainedApps = result" not in main_activity:
+    fail("app models and rasterized icons must survive HOME Activity recreation")
+if "if (apps.value.isEmpty()) refreshApps()" not in main_activity:
+    fail("normal HOME returns must not trigger a full app scan")
+resume_block = main_activity.split("override fun onResume()", 1)[1].split("override fun onPause()", 1)[0]
+if resume_block.count("refreshApps()") != 1:
+    fail("onResume may only scan when no retained app snapshot exists")
+if "registerCallback(packageCallback, mainHandler)" not in main_activity or "unregisterCallback(packageCallback)" not in main_activity:
+    fail("package-change callbacks must stay registered for the HOME Activity lifetime")
+if "if (apps.value == result) return@runOnUiThread" not in main_activity:
+    fail("unchanged app scans must not republish the app snapshot")
 if "val rendered = activityInfo.getIcon(0).asLauncherBitmap()" not in repository or "iconCache.getOrPut(key)" not in repository:
     fail("icon rendering must happen outside the cache monitor")
 if "postDelayed(refreshRunnable" not in main_activity or "removeCallbacks(refreshRunnable)" not in main_activity:
@@ -399,7 +420,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.18.2-dev" not in validation_doc:
+if "Required checks for 0.18.5-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")

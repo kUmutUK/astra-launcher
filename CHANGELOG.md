@@ -1,3 +1,20 @@
+## 0.18.5-dev
+
+- Keep the last complete app list and rasterized icon bitmaps in process memory across HOME Activity recreation.
+- Stop rescanning every installed app whenever the user returns from another app; perform the initial scan only when no snapshot exists.
+- Keep LauncherApps package callbacks registered for the HOME Activity lifetime so installs, removals and updates still refresh the list while Astra is in the background.
+- Publish a new app snapshot only when its app models or cached icons actually change, avoiding unnecessary Compose page/grid reconstruction.
+- Restore favorites, pinned shortcuts and folder contents immediately from the retained app snapshot.
+- Increment Android versionCode to 35.
+
+## 0.18.3-dev
+
+- Preserve the currently active desktop page when Android returns to HOME; do not jump to the clock/widget page.
+- Convert Compose window-space icon bounds to ActivityOptions source-view coordinates and screen-space LauncherApps source bounds.
+- Use a visible 300 ms HOME re-entry motion after returning from another app.
+- Keep a system fade fallback when an app is launched from search without an icon origin.
+- Increment Android versionCode to 33.
+
 ## 0.18.2-dev
 
 - Add native Android scale-up launch transitions anchored to the tapped app icon across desktop, drawer, large folders and favorites dock.

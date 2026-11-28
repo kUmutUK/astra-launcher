@@ -54,11 +54,11 @@ jobs:
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug
 
-      - name: Assemble preview APK
-        run: gradle --no-daemon :app:assemblePreview
-
       - name: Create debug APK checksum
         run: sha256sum app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/app-debug.apk.sha256"
+
+      - name: Assemble preview APK
+        run: gradle --no-daemon :app:assemblePreview
 
       - name: Create preview APK checksum
         run: sha256sum app/build/outputs/apk/preview/app-preview.apk > "$RUNNER_TEMP/app-preview.apk.sha256"

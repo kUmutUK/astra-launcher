@@ -1,3 +1,11 @@
+## 0.17.3-dev
+
+- Replace the ineffective RuntimeShader split with two direct, clipped drawing passes for each home app tile, widget card and large-folder preview.
+- Scale left and right panels around their outer edges so the top-to-bottom center seam opens visibly with pager progress.
+- Remove all per-item RenderEffect/RuntimeShader layers and avoid extra offscreen compositing.
+- Preserve the native 72° page roll; slightly increase pager settling stiffness.
+- Increment Android versionCode to 27.
+
 ## 0.17.2-dev
 
 - Keep the native 72° edge-pivoted page turn and the stable favorites dock/page controls.

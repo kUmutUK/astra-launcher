@@ -39,6 +39,24 @@ if home_activities[0].get(android_ns + "excludeFromRecents") != "true":
 if home_activities[0].get(android_ns + "launchMode") != "singleTask":
     fail("the HOME activity must have a single reusable task")
 
+setup_aliases = manifest.findall("application/activity-alias")
+setup_alias = [
+    alias for alias in setup_aliases
+    if alias.get(android_ns + "name") == ".LauncherSetup"
+    and alias.get(android_ns + "targetActivity") == ".MainActivity"
+]
+if len(setup_alias) != 1:
+    fail("the temporary launcher entry must be a distinct alias targeting MainActivity")
+if setup_alias[0].get(android_ns + "enabled") != "true":
+    fail("the temporary setup entry must be enabled for first-run setup")
+if setup_alias[0].get(android_ns + "exported") != "true":
+    fail("the temporary setup entry must be externally launchable")
+for activity in activities:
+    for intent_filter in activity.findall("intent-filter"):
+        categories = {node.get(android_ns + "name") for node in intent_filter.findall("category")}
+        if "android.intent.category.LAUNCHER" in categories:
+            fail("the system HOME activity must not also be a regular app-drawer entry")
+
 manifest_text = MANIFEST.read_text(encoding="utf-8")
 if "QUERY_ALL_PACKAGES" in manifest_text:
     fail("broad QUERY_ALL_PACKAGES permission is not allowed")
@@ -120,7 +138,6 @@ for required in (
     "HorizontalPager(",
     "rememberPagerState(",
     "AppDrawerHandle(",
-    "LaunchedEffect(roleManager)",
     "LaunchedEffect(homeLaunchSerial)",
 ):
     if required not in home_screen:
@@ -131,13 +148,17 @@ if "darkColorScheme(" not in theme:
     fail("NixOS-inspired dark surface palette is missing")
 
 main_activity = (ROOT / "app/src/main/java/dev/kumutuk/astra/MainActivity.kt").read_text(encoding="utf-8")
-if "RoleManager.ROLE_HOME" not in home_screen:
-    fail("launcher must request Android's default HOME role")
+if "RoleManager.ROLE_HOME" not in activity or "createRequestRoleIntent" not in activity:
+    fail("the temporary setup entry must request Android's default HOME role")
+if "LauncherSetup" not in activity or "setComponentEnabledSetting" not in activity:
+    fail("the temporary setup entry must disable itself after HOME role consent")
+if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
+    fail("the setup entry must be distinguishable from system HOME launches")
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 6" not in app_build or 'versionName = "0.5.0-dev"' not in app_build:
-    fail("HOME-task and multi-page launcher changes must increment the app version")
+if "versionCode = 7" not in app_build or 'versionName = "0.5.1-dev"' not in app_build:
+    fail("system HOME-only entry changes must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -174,4 +195,4 @@ for required in ("MAX_HOME_SHORTCUTS = 48", "HOME_PAGE_CAPACITY = 16", "splitHom
 if not (ROOT / "app/src/test/java/dev/kumutuk/astra/HomePagesTest.kt").exists():
     fail("multi-page shortcut layout regression tests are missing")
 
-print("OK: HOME role, package visibility, pinned toolchain, immutable CI actions, app discovery, Harmony-inspired cards, adaptive summary-card height, persistent favorites dock, unit tests and app version.")
+print("OK: dedicated HOME activity, hideable setup entry, HOME role consent, root Back handling, package visibility, pinned toolchain, immutable CI actions, app discovery, home pages, persistent favorites dock, unit tests and app version.")

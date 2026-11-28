@@ -89,7 +89,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.18.3-dev":
+if source_version != "0.18.4-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -198,10 +198,8 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 for required in (
-    "ActivityOptions.makeScaleUpAnimation(",
+    "ActivityOptions.makeClipRevealAnimation(",
     "launcherApps.startMainActivity(",
-    "awaitingHomeReturnAnimation = true",
-    "homeReturnSerial.value += 1",
     "getLocationInWindow(windowLocation)",
     "getLocationOnScreen(screenLocation)",
     "sourceBoundsOnScreen = screenBounds",
@@ -210,7 +208,7 @@ for required in (
     if required not in main_activity:
         fail(f"native app launch/return animation is missing: {required}")
 
-if "versionCode = 33" not in app_build or 'versionName = "0.18.3-dev"' not in app_build:
+if "versionCode = 34" not in app_build or 'versionName = "0.18.4-dev"' not in app_build:
     fail("reference-matched vertical split Roll must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -284,17 +282,12 @@ for required in (
     "private fun LayoutCoordinates.androidBoundsInWindow(): AndroidRect?",
     "boundsInWindow()",
     "onGloballyPositioned",
-    "Animatable(1f)",
-    "homeReturnProgress.snapTo(0f)",
-    "homeReturnProgress.animateTo(",
-    "durationMillis = 300",
-    "alpha = 0.72f + 0.28f * progress",
-    "scaleX = 0.92f + 0.08f * progress",
-    "translationY = (1f - progress) * 40.dp.toPx()",
     "onClick: (AndroidRect?) -> Unit",
 ):
     if required not in home_screen:
-        fail(f"icon-origin launch or HOME return animation is missing: {required}")
+        fail(f"icon-origin launch geometry is missing: {required}")
+if "homeReturnProgress" in home_screen or "translationY = (1f - progress) * 40.dp.toPx()" in home_screen:
+    fail("HOME must not animate upward from below after returning from an app")
 home_return_handler = home_screen.split("LaunchedEffect(homeLaunchSerial)", 1)[1].split(
     "// Keep the root HOME activity alive.", 1
 )[0]

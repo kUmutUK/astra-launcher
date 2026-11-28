@@ -3,7 +3,7 @@
 **Current source snapshot: 0.5.1-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
-Astra is a native Android HOME-role launcher. It is designed as a daily home screen rather than an app-list screen: a personal desktop, a separate app drawer, and a persistent favorites dock. It does not modify firmware, require root, or replace the stock HONOR launcher.
+Astra is a native Android HOME-role launcher. It is designed as a daily home screen rather than an app-list screen: a personal desktop, a separate app drawer, and a persistent favorites dock. It does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
 
 ## 0.5.1-dev — Home launcher
 

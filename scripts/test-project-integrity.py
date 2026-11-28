@@ -227,9 +227,6 @@ for required in (
     "itemsIndexed(",
     "Modifier.verticalSplitRoll(pageOffset)",
     "drawWithContent",
-    "rememberGraphicsLayer()",
-    "contentLayer.record",
-    "drawLayer(contentLayer)",
     "clipRect(",
     "withTransform(",
     "scale(",
@@ -245,8 +242,14 @@ for required in (
         fail(f"fluid motion or indexed launcher state is missing: {required}")
 if "RuntimeShader" in home_screen or "RenderEffect" in home_screen:
     fail("home surface splitting must use recorded Compose layers, not runtime shader effects")
-if home_screen.count("contentLayer.record") != 1 or home_screen.count("drawLayer(contentLayer)") != 2:
-    fail("split surfaces must record child drawing once and replay it exactly twice")
+if "HomeHeroCard(" not in home_screen or "QuickInfoCard(" not in home_screen:
+    fail("the two widget cards must remain independently split")
+if "modifier = modifier\\n            .then(rollSplit)\\n            .graphicsLayer()\\n            .height(CardHeight)" not in home_screen:
+    fail("widget card content must use a retained graphics layer under the split draw modifier")
+if "modifier = modifier.then(rollSplit).graphicsLayer()" not in home_screen:
+    fail("large folder content must use a retained graphics layer under the split draw modifier")
+if ".pressScale(interactionSource)" not in home_screen:
+    fail("app tiles must retain their graphics-layer press animation for split replay")
 if "shadowElevation = distance" in home_screen:
     fail("the rolling home page must not cast a dark rectangular shadow over the wallpaper")
 if "BackHandler(enabled = true)" not in home_screen:

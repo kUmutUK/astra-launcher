@@ -84,6 +84,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,6 +107,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -114,6 +116,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.metrics.performance.PerformanceMetricsState
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -314,6 +317,23 @@ fun AstraHomeScreen(
     }
     val homePageCount = homePages.size
     val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
+
+    // Attach interaction labels without reading animated progress every frame.
+    val view = LocalView.current
+    val metricsStateHolder = remember(view) {
+        PerformanceMetricsState.getHolderForHierarchy(view)
+    }
+    LaunchedEffect(metricsStateHolder, pagerState) {
+        snapshotFlow {
+            when {
+                isDrawerOpen -> "drawer"
+                pagerState.isScrollInProgress -> "home_roll"
+                else -> "idle"
+            }
+        }.collect { interaction ->
+            metricsStateHolder.state?.putState("AstraInteraction", interaction)
+        }
+    }
 
     // Android reuses this singleTask activity for the system HOME intent.
     // Restore the surface selected in the persistent launcher mode.

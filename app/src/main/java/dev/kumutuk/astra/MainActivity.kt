@@ -146,7 +146,6 @@ class MainActivity : ComponentActivity() {
                     folderNames = folderNames.value,
                     launcherMode = launcherMode.value,
                     homeLaunchSerial = homeLaunchSerial.value,
-                    homeReturnSerial = homeReturnSerial.value,
                     onLaunchApp = ::launchApp,
                     onToggleFavorite = ::toggleFavorite,
                     onTogglePinned = ::togglePinned,

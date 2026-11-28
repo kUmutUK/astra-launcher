@@ -2,11 +2,11 @@
 
 ## Current source snapshot
 
-- Version: 0.17.1-dev (versionCode 25)
+- Version: 0.17.2-dev (versionCode 26)
 - Target device: HONOR 200
 - Target platform: MagicOS / Android 16 (API 36)
 - Minimum supported API: 29
-- Architecture: separate system HOME activity, temporary first-run launcher alias, selectable persistent Standard (default: all launchable apps across desktop pages) and Drawer (pinned desktop shortcuts plus swipe-up app drawer) modes, searchable adaptive app grid with pre-normalized search fields keyed placement animations, animated desktop/drawer transitions, spring press feedback, directional cylindrical page Roll with a visible 72° edge-pivoted transform and vertical left/right splitting on app tiles, widget cards and large-folder previews, plus a stable favorites dock and vertically locked widget page, forty-eight pinned shortcut slots in Drawer mode, two persistent named 3×3 large folders and an independent five-item reorderable favorites dock
+- Architecture: separate system HOME activity, temporary first-run launcher alias, selectable persistent Standard and Drawer modes, searchable adaptive app grid, native 72° edge-pivoted page Roll, shared vertical left/right split shaders for app tiles and widget/folder surfaces, stable favorites dock and vertically locked widget page, forty-eight pinned shortcut slots in Drawer mode, two persistent named 3×3 large folders and an independent five-item reorderable favorites dock
 - Source-integrity checks for this revision: pending CI
 - Android Lint for this revision: pending CI
 - JVM unit tests for this revision: pending CI
@@ -19,7 +19,7 @@ The owner reported a successful 0.2.0-dev build. The 0.1.0-dev APK was owner-rep
 
 The previous 0.3.1-dev source record explicitly marked its exact APK build and HONOR 200 dock/card checks as pending.
 
-## Required checks for 0.17.1-dev
+## Required checks for 0.17.2-dev
 
 1. Run python3 scripts/test-project-integrity.py.
 2. Run :app:lintDebug and :app:testDebugUnitTest, including HomePagesTest, PinnedAppsTest, FavoritesTest, AppSearchTest (including composed/decomposed Unicode), LargeFoldersTest, ShortcutCleanupTest and LauncherModeTest.
@@ -36,4 +36,4 @@ Verify that a simulated LauncherApps enumeration failure leaves the last known a
 
 Also verify large folders: add/remove, 18-app limit, direct launch, custom names (including blank-name reset and long Unicode names), name persistence, app removal when its launcher activity disappears while the package remains installed, small and landscape screens; search pill tap opens the keyboard and swipe-up does not.
 
-The 0.17.0-dev CI run (#46172341069) passed source integrity, Android Lint, JVM unit tests, debug APK assembly, checksum creation, clean-checkout verification and artifact upload. However, owner feedback after installing that APK on HONOR 200 reported that page changes still looked like a normal horizontal slide. Source review found that the Android 13+ path set rotationY to zero and relied only on the AGSL shader. The 0.17.1-dev follow-up restores the visible 72° page transform while retaining the cylindrical shader and vertical left/right split. Re-run CI and confirm the animation on HONOR 200 before treating the effect as verified.
+The owner reported after installing 0.17.1-dev on HONOR 200 that page turning worked, but icons, folders and widgets did not visibly split and the gesture was not smooth. The 0.17.2-dev follow-up shares compiled per-page split shaders across equal-sized surfaces, explicitly enables offscreen compositing, increases the visible panel gap, and removes the additional full-grid shader pass. CI and HONOR 200 runtime validation are pending for this revision.

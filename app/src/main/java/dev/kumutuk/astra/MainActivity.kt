@@ -56,7 +56,6 @@ class MainActivity : ComponentActivity() {
     private val folderNames = mutableStateOf<List<String>>(emptyList())
     private val launcherMode = mutableStateOf(LauncherMode.STANDARD)
     private val homeLaunchSerial = mutableStateOf(0)
-    private val homeReturnSerial = mutableStateOf(0)
     private val loader = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val refreshRunnable = Runnable { loadApps() }
@@ -69,7 +68,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var launcherModeStore: LauncherModeStore
     private var callbackRegistered = false
     private var homeRoleRequestInFlight = false
-    private var awaitingHomeReturnAnimation = false
     private var jankStats: JankStats? = null
 
     // Debug-only frame reporting. Healthy frames do not allocate log messages.
@@ -186,10 +184,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (awaitingHomeReturnAnimation) {
-            awaitingHomeReturnAnimation = false
-            homeReturnSerial.value += 1
-        }
         if (isHomeRoleHeld()) disableSetupEntry()
         startJankTracking()
         refreshApps()
@@ -388,7 +382,7 @@ class MainActivity : ComponentActivity() {
                 ?.takeIf { it.width() > 0 && it.height() > 0 }
                 ?.let(decorView::resolveLaunchBounds)
             val options = resolvedBounds?.let { bounds ->
-                ActivityOptions.makeScaleUpAnimation(
+                ActivityOptions.makeClipRevealAnimation(
                     decorView,
                     bounds.startBoundsInSourceView.left,
                     bounds.startBoundsInSourceView.top,
@@ -406,7 +400,6 @@ class MainActivity : ComponentActivity() {
                 resolvedBounds?.sourceBoundsOnScreen,
                 options,
             )
-            awaitingHomeReturnAnimation = true
         }.onFailure { error ->
             Toast.makeText(
                 this,

@@ -3,17 +3,20 @@ package dev.kumutuk.astra
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,11 +26,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -39,8 +42,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -57,34 +58,44 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private val TurkishLocale = Locale("tr", "TR")
-private val AstraSurface = Color(0xFF1B202B)
-private val AstraSurfaceRaised = Color(0xFF252C39)
-private val AstraText = Color(0xFFF0F2F7)
-private val AstraMuted = Color(0xFFA0A9BA)
-private val AstraTeal = Color(0xFF76C4D7)
-private val AstraRose = Color(0xFFEAB2C2)
-private val AstraGold = Color(0xFFE2B86B)
+private val AstraText = Color.White
+private val AstraMuted = Color(0xCCFFFFFF)
+private val AstraBlue = Color(0xFF0A59F7)
+private val AstraGold = Color(0xFFFFB400)
+private val CardWhite = Color(0xE6FFFFFF)
+private val CardInk = Color(0xFF182431)
+private val CardInkMuted = Color(0x99182431)
+private val Glass = Color(0x3DFFFFFF)
+private val IconShape = RoundedCornerShape(percent = 28)
+private val CardShape = RoundedCornerShape(24.dp)
+
+/** Keeps white labels readable on bright wallpapers. */
+private val OnWallpaperShadow = TextStyle(
+    shadow = Shadow(color = Color(0x80000000), offset = Offset(0f, 1f), blurRadius = 6f),
+)
 
 @Composable
 fun AstraHomeScreen(
@@ -109,6 +120,10 @@ fun AstraHomeScreen(
         }
     }
 
+    val homePages = remember(pinnedApps) { pinnedApps.chunked(HOME_PAGE_CAPACITY) }
+    val homePageCount = homePages.size
+    val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
+
     // Android reuses this singleTask activity for the system HOME intent.
     // Restore the desktop instead of keeping a stale drawer/search surface.
     LaunchedEffect(homeLaunchSerial) {
@@ -117,6 +132,7 @@ fun AstraHomeScreen(
             query = ""
             keyboardController?.hide()
             focusManager.clearFocus()
+            pagerState.animateScrollToPage(0)
         }
     }
 
@@ -146,17 +162,17 @@ fun AstraHomeScreen(
         apps.filter { matchesAppQuery(it.label, it.packageName, query) }
     }
     val dateLabel = remember(now.toLocalDate()) {
-        now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", TurkishLocale))
-            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(TurkishLocale) else it.toString() }
+        now.format(DateTimeFormatter.ofPattern("d MMMM", TurkishLocale))
+    }
+    val weekdayLabel = remember(now.toLocalDate()) {
+        now.format(DateTimeFormatter.ofPattern("EEEE", TurkishLocale))
+            .replaceFirstChar { it.titlecase(TurkishLocale) }
     }
     val monthLabel = remember(now.toLocalDate()) {
         now.format(DateTimeFormatter.ofPattern("MMMM", TurkishLocale))
-            .uppercase(TurkishLocale)
+            .replaceFirstChar { it.titlecase(TurkishLocale) }
     }
     val timeLabel = now.format(DateTimeFormatter.ofPattern("HH:mm", TurkishLocale))
-    val homePages = remember(pinnedApps) { pinnedApps.chunked(HOME_PAGE_CAPACITY) }
-    val homePageCount = homePages.size
-    val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
 
     LaunchedEffect(homePageCount) {
         if (homePageCount > 0 && pagerState.currentPage >= homePageCount) {
@@ -164,52 +180,26 @@ fun AstraHomeScreen(
         }
     }
 
+    // The system wallpaper shows through; only a scrim is drawn on top of it.
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFF11151D),
-                        Color(0xFF171E29),
-                        Color(0xFF111720),
-                    ),
-                ),
+                if (isDrawerOpen) {
+                    Brush.verticalGradient(listOf(Color(0xE0101722), Color(0xF00C1119)))
+                } else {
+                    Brush.verticalGradient(
+                        listOf(Color(0x40000000), Color(0x14000000), Color(0x59000000)),
+                    )
+                },
             ),
     ) {
-        // Ambient fields echo the layered Hyprland desktop without competing
-        // with app icons or requiring wallpaper access.
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 18.dp, end = 2.dp)
-                .size(230.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(Color(0x3376C4D7), Color(0x0076C4D7)),
-                    ),
-                ),
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 0.dp, bottom = 80.dp)
-                .size(220.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(Color(0x2EEAB2C2), Color(0x00EAB2C2)),
-                    ),
-                ),
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .imePadding()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 16.dp),
         ) {
             if (isDrawerOpen) {
                 AppDrawerHeader(
@@ -232,18 +222,10 @@ fun AstraHomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (query.isBlank()) "TÜM UYGULAMALAR" else "ARAMA SONUÇLARI",
+                        text = if (query.isBlank()) "Tüm uygulamalar" else "Arama sonuçları",
                         color = AstraText,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.4.sp,
-                    )
-                    Box(modifier = Modifier.weight(1f))
-                    Text(
-                        text = "${visibleApps.size}",
-                        color = AstraMuted,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
                     )
                 }
 
@@ -297,88 +279,64 @@ fun AstraHomeScreen(
                         }
                     }
                 }
-                Text(
-                    text = "ASTRA  /  UYGULAMA ARŞİVİ",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 10.dp),
-                    color = AstraMuted.copy(alpha = 0.65f),
-                    fontSize = 9.sp,
-                    letterSpacing = 1.5.sp,
-                    textAlign = TextAlign.Center,
-                )
             } else {
-                Header(appCount = apps.size)
-
-                HomeHeroCard(
-                    time = timeLabel,
-                    date = dateLabel,
-                    greeting = greetingForHour(now.hour),
-                    modifier = Modifier.padding(top = 20.dp),
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    QuickInfoCard(
-                        modifier = Modifier.weight(1f),
-                        label = "BUGÜN",
-                        value = now.dayOfMonth.toString().padStart(2, '0'),
-                        detail = monthLabel,
-                        accent = AstraRose,
-                    )
-                    QuickInfoCard(
-                        modifier = Modifier.weight(1f),
-                        label = "UYGULAMA ARŞİVİ",
-                        value = apps.size.toString(),
-                        detail = "yüklü uygulama",
-                        accent = AstraTeal,
-                        onClick = { isDrawerOpen = true },
-                    )
-                }
-
-                SectionHeader(
-                    title = "Masaüstü",
-                    action = "Tüm uygulamalar",
-                    onAction = { isDrawerOpen = true },
-                    modifier = Modifier.padding(top = 22.dp, bottom = 10.dp),
-                )
-
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.weight(1f),
                     key = { page -> page },
                 ) { page ->
                     val pageApps = homePages.getOrNull(page).orEmpty()
-                    if (pageApps.isEmpty()) {
-                        EmptyHomeShortcuts(
-                            modifier = Modifier.fillMaxSize(),
-                            onOpenDrawer = { isDrawerOpen = true },
-                        )
-                    } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(4),
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(top = 4.dp, bottom = 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            items(
-                                pageApps,
-                                key = { it.componentName.flattenToString() + it.user.hashCode() },
-                            ) { app ->
-                                AppTile(
-                                    app = app,
-                                    isPinned = true,
-                                    isFavorite = favorites.any { it.componentName == app.componentName },
-                                    onClick = { onLaunchApp(app) },
-                                    onTogglePinned = { onTogglePinned(app) },
-                                    onToggleFavorite = { onToggleFavorite(app) },
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(4),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        // Service cards live on the first page only.
+                        if (page == 0) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    HomeHeroCard(
+                                        time = timeLabel,
+                                        date = dateLabel,
+                                        greeting = greetingForHour(now.hour),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    QuickInfoCard(
+                                        modifier = Modifier.weight(1f),
+                                        label = weekdayLabel,
+                                        value = now.dayOfMonth.toString(),
+                                        detail = monthLabel,
+                                    )
+                                }
+                            }
+                        }
+                        if (pageApps.isEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                EmptyHomeShortcuts(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onOpenDrawer = { isDrawerOpen = true },
                                 )
                             }
+                        }
+                        items(
+                            pageApps,
+                            key = { it.componentName.flattenToString() + it.user.hashCode() },
+                        ) { app ->
+                            AppTile(
+                                app = app,
+                                isPinned = true,
+                                isFavorite = favorites.any { it.componentName == app.componentName },
+                                onClick = { onLaunchApp(app) },
+                                onTogglePinned = { onTogglePinned(app) },
+                                onToggleFavorite = { onToggleFavorite(app) },
+                            )
                         }
                     }
                 }
@@ -391,17 +349,17 @@ fun AstraHomeScreen(
                     )
                 }
 
+                AppDrawerHandle(
+                    modifier = Modifier.padding(top = 4.dp),
+                    onOpenDrawer = { isDrawerOpen = true },
+                )
+
                 FavoriteDock(
                     favorites = favorites,
                     onLaunchApp = onLaunchApp,
                     onToggleFavorite = onToggleFavorite,
                     onOpenDrawer = { isDrawerOpen = true },
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-
-                AppDrawerHandle(
-                    modifier = Modifier.padding(top = 8.dp, bottom = 7.dp),
-                    onOpenDrawer = { isDrawerOpen = true },
+                    modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
                 )
             }
         }
@@ -423,10 +381,10 @@ private fun HomePageIndicator(
             Box(
                 modifier = Modifier
                     .padding(horizontal = 3.dp)
-                    .size(if (page == currentPage) 7.dp else 5.dp)
+                    .size(width = if (page == currentPage) 16.dp else 6.dp, height = 6.dp)
                     .clip(CircleShape)
                     .background(
-                        if (page == currentPage) AstraTeal else AstraMuted.copy(alpha = 0.38f),
+                        if (page == currentPage) AstraText else AstraText.copy(alpha = 0.4f),
                     ),
             )
         }
@@ -438,11 +396,10 @@ private fun AppDrawerHandle(
     modifier: Modifier = Modifier,
     onOpenDrawer: () -> Unit,
 ) {
-    Surface(
+    // Search pill: tap it or swipe it upwards to open the app drawer.
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(24.dp)
-            .combinedClickable(onClick = onOpenDrawer)
             .pointerInput(onOpenDrawer) {
                 detectVerticalDragGestures { change, dragAmount ->
                     if (dragAmount < -2f) {
@@ -450,78 +407,29 @@ private fun AppDrawerHandle(
                         onOpenDrawer()
                     }
                 }
-            },
-        color = Color.Transparent,
+            }
+            .padding(vertical = 4.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 38.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(AstraMuted.copy(alpha = 0.52f)),
-            )
-            Text(
-                text = "YUKARI KAYDIR  •  TÜM UYGULAMALAR",
-                modifier = Modifier.padding(top = 4.dp),
-                color = AstraMuted.copy(alpha = 0.66f),
-                fontSize = 7.sp,
-                letterSpacing = 1.1.sp,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Header(appCount: Int) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(42.dp)
-                .shadow(12.dp, RoundedCornerShape(15.dp), ambientColor = Color(0x3376C4D7))
-                .clip(RoundedCornerShape(15.dp))
-                .background(
-                    Brush.linearGradient(listOf(AstraTeal, AstraRose)),
-                ),
-            contentAlignment = Alignment.Center,
+                .clip(RoundedCornerShape(50))
+                .background(Glass)
+                .combinedClickable(onClick = onOpenDrawer)
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("A", color = Color(0xFF17212A), fontWeight = FontWeight.Black, fontSize = 21.sp)
-        }
-        Column(modifier = Modifier.padding(start = 11.dp)) {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = "Tüm uygulamaları aç",
+                tint = AstraText,
+                modifier = Modifier.size(16.dp),
+            )
             Text(
-                text = "ASTRA",
+                text = "Ara",
+                modifier = Modifier.padding(start = 6.dp),
                 color = AstraText,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 2.4.sp,
-            )
-            Text(
-                text = "MOBILE  /  HOME ENVIRONMENT",
-                color = AstraMuted,
-                fontSize = 8.sp,
-                letterSpacing = 0.8.sp,
-            )
-        }
-        Box(modifier = Modifier.weight(1f))
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = AstraSurfaceRaised,
-        ) {
-            Text(
-                text = "$appCount APPS",
-                modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-                color = AstraTeal,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
             )
         }
     }
@@ -534,68 +442,24 @@ private fun HomeHeroCard(
     greeting: String,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    Column(
         modifier = modifier
-            .fillMaxWidth()
-            .shadow(14.dp, RoundedCornerShape(30.dp), ambientColor = Color(0x2276C4D7)),
-        shape = RoundedCornerShape(30.dp),
-        color = AstraSurface,
+            .aspectRatio(1f)
+            .clip(CardShape)
+            .background(Brush.linearGradient(listOf(Color(0xFF3F8CFF), AstraBlue)))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Box {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 4.dp, end = 2.dp)
-                    .size(150.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(Color(0x3376C4D7), Color(0x0076C4D7)),
-                        ),
-                    ),
-            )
-            Column(modifier = Modifier.padding(horizontal = 22.dp, vertical = 18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(AstraTeal),
-                    )
-                    Text(
-                        text = "  $greeting",
-                        color = AstraMuted,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.8.sp,
-                    )
-                    Box(modifier = Modifier.weight(1f))
-                    Text(
-                        text = "LOCAL TIME",
-                        color = AstraMuted.copy(alpha = 0.58f),
-                        fontSize = 8.sp,
-                        letterSpacing = 1.2.sp,
-                    )
-                }
-                Text(
-                    text = time,
-                    modifier = Modifier.padding(top = 3.dp),
-                    color = AstraText,
-                    fontSize = 58.sp,
-                    lineHeight = 62.sp,
-                    fontWeight = FontWeight.Light,
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = (-3).sp,
-                )
-                Text(
-                    text = date,
-                    modifier = Modifier.padding(top = 1.dp),
-                    color = AstraMuted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-        }
+        Text(text = greeting, color = AstraMuted, fontSize = 11.sp, maxLines = 1)
+        Text(
+            text = time,
+            color = AstraText,
+            fontSize = 44.sp,
+            fontWeight = FontWeight.Light,
+            maxLines = 1,
+            softWrap = false,
+        )
+        Text(text = date, color = AstraMuted, fontSize = 12.sp, maxLines = 1)
     }
 }
 
@@ -605,88 +469,30 @@ private fun QuickInfoCard(
     label: String,
     value: String,
     detail: String,
-    accent: Color,
-    onClick: (() -> Unit)? = null,
 ) {
-    Surface(
+    Column(
         modifier = modifier
-            .height(96.dp)
-            .then(if (onClick != null) Modifier.combinedClickable(onClick = onClick) else Modifier),
-        shape = RoundedCornerShape(22.dp),
-        color = AstraSurface.copy(alpha = 0.96f),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = label,
-                    color = AstraMuted,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.0.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = value,
-                    modifier = Modifier.padding(top = 2.dp),
-                    color = AstraText,
-                    fontSize = 26.sp,
-                    lineHeight = 29.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = detail,
-                    color = AstraMuted,
-                    fontSize = 9.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(accent),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SectionHeader(
-    title: String,
-    action: String,
-    onAction: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+            .aspectRatio(1f)
+            .clip(CardShape)
+            .background(CardWhite)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            text = title,
-            color = AstraText,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
+            text = label,
+            color = Color(0xFFE84026),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
         )
-        Box(modifier = Modifier.weight(1f))
-        Surface(
-            modifier = Modifier.combinedClickable(onClick = onAction),
-            shape = RoundedCornerShape(50),
-            color = AstraSurfaceRaised,
-        ) {
-            Text(
-                text = action,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                color = AstraTeal,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        Text(
+            text = value,
+            color = CardInk,
+            fontSize = 52.sp,
+            fontWeight = FontWeight.Light,
+            maxLines = 1,
+        )
+        Text(text = detail, color = CardInkMuted, fontSize = 12.sp, maxLines = 1)
     }
 }
 
@@ -695,61 +501,34 @@ private fun EmptyHomeShortcuts(
     modifier: Modifier = Modifier,
     onOpenDrawer: () -> Unit,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        color = AstraSurface.copy(alpha = 0.72f),
+    Column(
+        modifier = modifier
+            .clip(CardShape)
+            .background(Glass)
+            .combinedClickable(onClick = onOpenDrawer)
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(AstraSurfaceRaised),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    tint = AstraTeal,
-                    modifier = Modifier.size(25.dp),
-                )
-            }
-            Text(
-                text = "Masaüstünü oluştur",
-                modifier = Modifier.padding(top = 12.dp),
-                color = AstraText,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = "Uygulama arşivinden sık kullandıklarını ana ekrana sabitle",
-                modifier = Modifier
-                    .padding(top = 5.dp)
-                    .fillMaxWidth(0.86f),
-                color = AstraMuted,
-                fontSize = 11.sp,
-                textAlign = TextAlign.Center,
-                lineHeight = 16.sp,
-            )
-            Button(
-                onClick = onOpenDrawer,
-                modifier = Modifier.padding(top = 14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AstraTeal,
-                    contentColor = Color(0xFF10232A),
-                ),
-                shape = RoundedCornerShape(15.dp),
-            ) {
-                Text("UYGULAMALARI GÖR", fontWeight = FontWeight.Bold, fontSize = 10.sp)
-            }
-        }
+        Icon(
+            imageVector = Icons.Default.Add,
+            contentDescription = null,
+            tint = AstraText,
+            modifier = Modifier.size(28.dp),
+        )
+        Text(
+            text = "Uygulama ekle",
+            modifier = Modifier.padding(top = 8.dp),
+            color = AstraText,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        Text(
+            text = "Listeden bir uygulamaya basılı tutup ana ekrana sabitle",
+            modifier = Modifier.padding(top = 4.dp),
+            color = AstraMuted,
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -773,25 +552,17 @@ private fun AppDrawerHeader(
         }
         Column(modifier = Modifier.padding(start = 5.dp)) {
             Text(
-                text = "Uygulama arşivi",
+                text = "Uygulamalar",
                 color = AstraText,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Yüklü uygulamalar ve kısayollar",
+                text = "$appCount uygulama",
                 color = AstraMuted,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
             )
         }
-        Box(modifier = Modifier.weight(1f))
-        Text(
-            text = appCount.toString().padStart(2, '0'),
-            color = AstraTeal,
-            fontSize = 13.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-        )
     }
 }
 
@@ -804,9 +575,9 @@ private fun SearchField(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp),
-        shape = RoundedCornerShape(19.dp),
-        color = AstraSurfaceRaised,
+            .height(48.dp),
+        shape = RoundedCornerShape(50),
+        color = Glass,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 15.dp),
@@ -815,7 +586,7 @@ private fun SearchField(
             Icon(
                 imageVector = Icons.Default.Search,
                 contentDescription = null,
-                tint = AstraTeal,
+                tint = AstraMuted,
                 modifier = Modifier.size(20.dp),
             )
             BasicTextField(
@@ -828,6 +599,7 @@ private fun SearchField(
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                     color = AstraText,
                 ),
+                cursorBrush = SolidColor(AstraText),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = {}),
                 decorationBox = { innerTextField ->
@@ -872,19 +644,21 @@ private fun AppTile(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(19.dp))
+            .clip(RoundedCornerShape(18.dp))
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = { menuExpanded = true },
             )
-            .padding(vertical = 7.dp),
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(contentAlignment = Alignment.TopEnd) {
             Image(
                 bitmap = bitmap,
                 contentDescription = app.label,
-                modifier = Modifier.size(49.dp),
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(IconShape),
             )
             if (isFavorite) {
                 Surface(
@@ -895,7 +669,7 @@ private fun AppTile(
                     Icon(
                         imageVector = Icons.Default.Star,
                         contentDescription = "Dock favorisi",
-                        tint = Color(0xFF2B2418),
+                        tint = Color.White,
                         modifier = Modifier.padding(3.dp),
                     )
                 }
@@ -906,11 +680,12 @@ private fun AppTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 6.dp, start = 1.dp, end = 1.dp),
-            color = AstraText.copy(alpha = 0.9f),
-            fontSize = 10.sp,
-            lineHeight = 13.sp,
+            color = AstraText,
+            style = OnWallpaperShadow,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         DropdownMenu(
@@ -945,13 +720,13 @@ private fun FavoriteDock(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(25.dp),
-        color = AstraSurfaceRaised.copy(alpha = 0.97f),
+        shape = RoundedCornerShape(30.dp),
+        color = Glass,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 9.dp, vertical = 10.dp),
+                .padding(horizontal = 9.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -998,42 +773,55 @@ private fun FavoriteDockItem(
             Image(
                 bitmap = bitmap,
                 contentDescription = app?.label,
-                modifier = Modifier.size(37.dp),
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(IconShape),
             )
         } else {
             Box(
                 modifier = Modifier
-                    .size(37.dp)
-                    .clip(CircleShape)
-                    .background(AstraSurface),
+                    .size(52.dp)
+                    .clip(IconShape)
+                    .background(Glass),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = "Dock'a uygulama ekle",
-                    tint = AstraTeal,
-                    modifier = Modifier.size(20.dp),
+                    tint = AstraText,
+                    modifier = Modifier.size(22.dp),
                 )
             }
         }
-        Text(
-            text = app?.label ?: "Ekle",
-            color = AstraMuted,
-            fontSize = 8.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
+/**
+ * Renders every icon as a full square tile so one rounded mask can be applied.
+ * Adaptive layers are drawn directly to bypass the device's own icon mask;
+ * legacy icons are inset on a white tile.
+ */
 private fun Drawable.asLauncherBitmap(): ImageBitmap {
-    val sizePx = 160
+    val sizePx = 192
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
+    if (this is AdaptiveIconDrawable) {
+        // Adaptive layers extend a quarter of the visible size past each edge.
+        val overflow = sizePx / 4
+        listOfNotNull(background, foreground).forEach { layer ->
+            layer.drawAt(canvas, -overflow, sizePx + overflow)
+        }
+    } else {
+        canvas.drawColor(android.graphics.Color.WHITE)
+        val inset = sizePx / 10
+        drawAt(canvas, inset, sizePx - inset)
+    }
+    return bitmap.asImageBitmap()
+}
+
+private fun Drawable.drawAt(canvas: Canvas, start: Int, end: Int) {
     val previousBounds = Rect(bounds)
-    setBounds(0, 0, sizePx, sizePx)
+    setBounds(start, start, end, end)
     draw(canvas)
     bounds = previousBounds
-    return bitmap.asImageBitmap()
 }

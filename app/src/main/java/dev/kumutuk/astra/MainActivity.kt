@@ -239,7 +239,7 @@ class MainActivity : ComponentActivity() {
     private fun disableSetupEntry() {
         val setupActivity = ComponentName(this, LauncherSetupActivity::class.java)
         if (
-            packageManager.getComponentEnabledSetting(setupAlias) !=
+            packageManager.getComponentEnabledSetting(setupActivity) !=
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         ) {
             packageManager.setComponentEnabledSetting(

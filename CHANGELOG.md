@@ -1,6 +1,10 @@
-# Changelog
+## 0.17.2-dev
 
-All notable changes to Astra Launcher are recorded here.
+- Keep the native 72° edge-pivoted page turn and the stable favorites dock/page controls.
+- Share one compiled split shader across app tiles and one across equal-width widget/folder surfaces per page, instead of compiling a shader for every item.
+- Force offscreen compositing for each split surface so Android applies the shader consistently.
+- Increase the visible left/right panel separation and remove the extra full-grid shader pass to reduce GPU work during swipes.
+- Increment Android versionCode to 26.
 
 ## 0.17.1-dev
 

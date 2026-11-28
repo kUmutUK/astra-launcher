@@ -147,7 +147,7 @@ fun AstraHomeScreen(
     val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
 
     // Android reuses this singleTask activity for the system HOME intent.
-    // Restore the desktop instead of keeping a stale drawer/search surface.
+    // Restore the surface selected in the persistent launcher mode.
     LaunchedEffect(homeLaunchSerial) {
         if (homeLaunchSerial > 0) {
             isDrawerOpen = launcherMode == LauncherMode.DRAWER
@@ -276,7 +276,7 @@ fun AstraHomeScreen(
                     onSearch = {
                         val first = visibleApps.firstOrNull()
                         if (query.isNotBlank() && first != null) {
-                            isDrawerOpen = false
+                            isDrawerOpen = launcherMode == LauncherMode.DRAWER
                             query = ""
                             keyboardController?.hide()
                             focusManager.clearFocus()
@@ -340,7 +340,7 @@ fun AstraHomeScreen(
                                 isFavorite = favorites.any { it.componentName == app.componentName },
                                 isInFolder = folderApps.any { it.componentName == app.componentName },
                                 onClick = {
-                                    isDrawerOpen = false
+                                    isDrawerOpen = launcherMode == LauncherMode.DRAWER
                                     query = ""
                                     keyboardController?.hide()
                                     focusManager.clearFocus()

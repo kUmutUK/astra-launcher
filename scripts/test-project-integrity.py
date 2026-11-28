@@ -81,7 +81,7 @@ app_build = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 if "implementation(libs.androidx.compose.animation)" not in app_build:
     fail("the launcher must depend explicitly on Compose Animation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.15.0-dev":
+if source_version != "0.16.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")

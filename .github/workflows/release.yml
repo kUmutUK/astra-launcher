@@ -41,10 +41,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          ci_runs="$(gh run list --workflow check.yml --commit "$GITHUB_SHA" \
-            --json headSha,status,conclusion --limit 100)"
+          ci_runs="$(gh run list --workflow check.yml --branch main --commit "$GITHUB_SHA" \
+            --json headSha,headBranch,status,conclusion --limit 100)"
           if ! jq -e --arg sha "$GITHUB_SHA" '
-            any(.[]; .headSha == $sha and .status == "completed" and .conclusion == "success")
+            any(.[]; .headSha == $sha and .headBranch == "main"
+              and .status == "completed" and .conclusion == "success")
           ' <<< "$ci_runs" >/dev/null; then
             echo "::error::No successful Android CI run exists for exact source $GITHUB_SHA."
             exit 1

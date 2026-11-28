@@ -76,6 +76,9 @@ if 'activity-compose = "1.13.0"' not in catalog:
     fail("Activity Compose must use the stable 1.13.0 release")
 root_build = (ROOT / "build.gradle.kts").read_text(encoding="utf-8")
 app_build = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
+source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
+if source_version != "0.9.0-dev":
+    fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
 
@@ -165,8 +168,8 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 15" not in app_build or 'versionName = "0.8.1-dev"' not in app_build:
-    fail("Standard desktop and Drawer layout changes must increment the app version")
+if "versionCode = 16" not in app_build or 'versionName = "0.9.0-dev"' not in app_build:
+    fail("smoothness, resilient refresh and dock reordering changes must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -179,6 +182,11 @@ if "combinedClickable" not in home_screen or "FavoriteDock(" not in home_screen:
     fail("home screen must expose app context actions and the persistent dock")
 if not (ROOT / "app/src/test/java/dev/kumutuk/astra/FavoritesTest.kt").exists():
     fail("favorite toggle regression tests are missing")
+for required in ("moveFavoriteKey", "movesFavoriteOnePositionLeftAndRight", "movingFirstOrLastFavoritePastTheEdge"):
+    if required not in favorites_logic and required not in (ROOT / "app/src/test/java/dev/kumutuk/astra/FavoritesTest.kt").read_text(encoding="utf-8"):
+        fail(f"favorite dock reordering regression coverage is missing: {required}")
+if "fun move(key: String, offset: Int)" not in favorites_store:
+    fail("favorite dock reordering must persist through FavoritesStore")
 
 pinned_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/PinnedApps.kt").read_text(encoding="utf-8")
 pinned_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/PinnedAppsStore.kt").read_text(encoding="utf-8")
@@ -190,6 +198,12 @@ if "getSharedPreferences" not in pinned_store or "home_pinned_components" not in
 if not (ROOT / "app/src/test/java/dev/kumutuk/astra/PinnedAppsTest.kt").exists():
     fail("home shortcut regression tests are missing")
 
+if "onMoveFavorite" not in home_screen or "Sola taşı" not in home_screen or "Sağa taşı" not in home_screen:
+    fail("favorite dock must expose one-slot left/right reordering from its item menu")
+if "rememberUpdatedState" not in home_screen or "swipeThresholdPx" not in home_screen:
+    fail("app drawer swipe must use a deliberate movement threshold")
+if "SearchableApp(" not in home_screen or "normalizedLabel" not in home_screen:
+    fail("app search fields must be pre-normalized when the app list changes")
 if "BackHandler(enabled = true)" not in home_screen:
     fail("the launcher root must consume Back instead of finishing the Home activity")
 if "createRequestRoleIntent(RoleManager.ROLE_HOME)" not in activity:
@@ -212,6 +226,8 @@ if "time.length > 5" not in home_screen:
     fail("the wider 12-hour clock label must use a compact font size")
 if "invalidatePackage" not in repository or "iconCache" not in repository:
     fail("launcher repository must cache icons and invalidate changed packages")
+if "val rendered = activityInfo.getIcon(0).asLauncherBitmap()" not in repository or "iconCache.getOrPut(key)" not in repository:
+    fail("icon rendering must happen outside the cache monitor")
 if "postDelayed(refreshRunnable" not in main_activity or "removeCallbacks(refreshRunnable)" not in main_activity:
     fail("package-change refreshes must be debounced and cancelled with the Activity")
 search_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/AppSearch.kt").read_text(encoding="utf-8")
@@ -247,6 +263,8 @@ for store_path in (
         fail(f"{store_path.name} must clean by exact launcher component")
 if "availableComponents" not in main_activity or "isPackageInstalled" in main_activity:
     fail("Activity refresh must prune shortcuts from the current launchable component list")
+if "scan.exceptionOrNull()" not in main_activity or "keeping the last known launcher state" not in main_activity:
+    fail("a failed app scan must preserve the last known list and persisted shortcuts")
 
 mode_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherMode.kt").read_text(encoding="utf-8")
 mode_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherModeStore.kt").read_text(encoding="utf-8")
@@ -270,9 +288,9 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.8.1-dev" not in validation_doc:
+if "Required checks for 0.9.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
-if "Required checks for 0.8.0-dev" in validation_doc:
+if "Required checks for 0.8.1-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")
 
 readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -292,4 +310,4 @@ mode_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherMode.kt").read
 if "LauncherMode.STANDARD -> allAppKeys" not in mode_logic or "LauncherMode.DRAWER -> pinnedKeys" not in mode_logic:
     fail("desktop mode projection must map Standard to all apps and Drawer to pinned shortcuts")
 
-print("OK: HOME role lifecycle, persisted Standard/Drawer desktop projections, wallpaper and adaptive icons, responsive grids, cached package refresh, Turkish search, persistent shortcuts, favorites dock, large folders and tests.")
+print("OK: HOME role lifecycle, resilient app refresh, non-blocking icon cache, pre-indexed Turkish search, Standard/Drawer projections, persistent reorderable favorites dock, large folders and tests.")

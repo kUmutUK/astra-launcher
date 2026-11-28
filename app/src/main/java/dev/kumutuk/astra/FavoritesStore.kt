@@ -23,6 +23,15 @@ internal class FavoritesStore(context: Context) {
         return result
     }
 
+    /** Moves a favorite one slot and persists the resulting dock order. */
+    fun move(key: String, offset: Int): List<String> {
+        val reordered = moveFavoriteKey(loadKeys(), key, offset)
+        preferences.edit()
+            .putString(KEY_FAVORITES, reordered.joinToString(ENTRY_SEPARATOR))
+            .apply()
+        return reordered
+    }
+
     /** Returns the saved keys after forgetting uninstalled apps. */
     fun prune(isLaunchableComponent: (String) -> Boolean): List<String> {
         val current = loadKeys()

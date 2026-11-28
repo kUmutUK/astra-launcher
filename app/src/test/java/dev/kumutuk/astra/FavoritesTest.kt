@@ -50,4 +50,46 @@ class FavoritesTest {
     fun rejectsNonPositiveLimit() {
         toggleFavoriteKey(emptyList(), "camera", maxFavorites = 0)
     }
+
+    @Test
+    fun movesFavoriteOnePositionLeftAndRight() {
+        val current = listOf("camera", "messages", "browser")
+
+        assertEquals(
+            listOf("messages", "camera", "browser"),
+            moveFavoriteKey(current, "messages", -1),
+        )
+        assertEquals(
+            listOf("camera", "browser", "messages"),
+            moveFavoriteKey(current, "messages", 1),
+        )
+    }
+
+    @Test
+    fun movingFirstOrLastFavoritePastTheEdgeKeepsOrder() {
+        val current = listOf("camera", "messages", "browser")
+
+        assertEquals(current, moveFavoriteKey(current, "camera", -1))
+        assertEquals(current, moveFavoriteKey(current, "browser", 1))
+    }
+
+    @Test
+    fun movingMissingFavoriteDoesNotChangeTheDock() {
+        val current = listOf("camera", "messages")
+
+        assertEquals(current, moveFavoriteKey(current, "calendar", 1))
+    }
+
+    @Test
+    fun movingFavoriteNormalizesDuplicateAndBlankKeys() {
+        assertEquals(
+            listOf("messages", "camera", "browser"),
+            moveFavoriteKey(listOf("camera", "", "messages", "camera", "browser"), "camera", 1),
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsFavoriteMoveLargerThanOneSlot() {
+        moveFavoriteKey(listOf("camera", "messages"), "camera", 2)
+    }
 }

@@ -55,7 +55,16 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
 
       - name: Create debug APK checksum
-        run: sha256sum app/build/outputs/apk/debug/app-debug.apk > app-debug.apk.sha256
+        run: sha256sum app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/app-debug.apk.sha256"
+
+      - name: Verify validation left the source checkout clean
+        run: |
+          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+            echo "::error::Validation modified the source checkout."
+            git status --short
+            exit 1
+          fi
+          echo "  source checkout clean"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -63,6 +72,6 @@ jobs:
           name: astra-launcher-debug-${{ github.sha }}
           path: |
             app/build/outputs/apk/debug/app-debug.apk
-            app-debug.apk.sha256
+            ${{ runner.temp }}/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 14

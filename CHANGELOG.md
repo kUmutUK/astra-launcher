@@ -2,6 +2,16 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.9.0-dev
+
+- Keep the last known app list and saved shortcuts when a temporary LauncherApps scan fails; do not prune favorites, pinned apps or folders from a failed scan.
+- Move favorites one position left or right from the dock item's long-press menu, with deterministic boundary behavior and persistent ordering.
+- Pre-normalize app labels and package names when the app list changes so each search keystroke only checks cached fields.
+- Render cache misses outside the icon-cache monitor to avoid blocking the main thread during package-change invalidation.
+- Require a deliberate 48dp upward drag on the search pill before opening the drawer.
+- Strengthen CI source-cleanliness and require a successful check run on the exact main-branch commit before building a release.
+- Increment Android versionCode to 16.
+
 ## 0.8.1-dev
 
 - Correct Standard mode so every launchable app is shown on the desktop across as many pages as needed; apps grouped in large folders are represented by their folder instead of duplicate tiles.

@@ -42,7 +42,7 @@ internal fun resolveFavoriteApps(
     apps: List<LauncherApp>,
     favoriteKeys: List<String>,
 ): List<LauncherApp> {
-    val byKey = apps.associateBy { it.componentName.flattenToString() }
+    val byKey = apps.associateBy { it.componentKey }
     return favoriteKeys.distinct().mapNotNull(byKey::get).take(MAX_FAVORITES)
 }
 

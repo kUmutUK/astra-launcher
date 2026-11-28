@@ -80,8 +80,16 @@ root_build = (ROOT / "build.gradle.kts").read_text(encoding="utf-8")
 app_build = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 if "implementation(libs.androidx.compose.animation)" not in app_build:
     fail("the launcher must depend explicitly on Compose Animation")
+if 'metrics-performance = "1.0.0"' not in catalog:
+    fail("JankStats version must remain explicitly pinned")
+if 'androidx-metrics-performance = { module = "androidx.metrics:metrics-performance", version.ref = "metrics-performance" }' not in catalog:
+    fail("JankStats must be declared in the version catalog")
+if "implementation(libs.androidx.metrics.performance)" not in app_build:
+    fail("the app must include JankStats frame diagnostics")
+if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
+    fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.17.1-dev":
+if source_version != "0.18.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -106,7 +114,7 @@ for workflow_path in (ROOT / ".github/workflows").glob("*.yml"):
         fail(f"{workflow_path.name} must install Android Build Tools 36.0.0")
 
 workflow = WORKFLOW.read_text(encoding="utf-8")
-for required in ("testDebugUnitTest", "lintDebug", "assembleDebug", "test-project-integrity.py"):
+for required in ("testDebugUnitTest", "lintDebug", "assembleDebug", "assemblePreview", "test-project-integrity.py"):
     if required not in workflow:
         fail(f"CI workflow does not run required gate: {required}")
 release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
@@ -134,6 +142,8 @@ if not greeting_test.exists():
     fail("time-of-day greeting unit tests are missing")
 
 home_screen = (ROOT / "app/src/main/java/dev/kumutuk/astra/AstraHomeScreen.kt").read_text(encoding="utf-8")
+if "PerformanceMetricsState.getHolderForHierarchy(view)" not in home_screen or "snapshotFlow {" not in home_screen or '"home_roll"' not in home_screen:
+    fail("frame diagnostics must distinguish home Roll and drawer interactions without per-frame recomposition")
 for required in (
     "HomeHeroCard(",
     "QuickInfoCard(",
@@ -156,13 +166,22 @@ if "darkColorScheme(" not in theme:
 for required in ("0xFF76C4D7", "0xFFEAB2C2", "0xFFE2B86B", "0xFF1B202B"):
     if required not in home_screen and required not in theme:
         fail(f"the NixOS/Hyprland accent palette is missing: {required}")
-icon_rendering = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherApp.kt").read_text(encoding="utf-8")
+launcher_app = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherApp.kt").read_text(encoding="utf-8")
+for required in ("@Immutable", "val componentKey: String", "val listKey: String", "bitmap.prepareToDraw()"):
+    if required not in launcher_app:
+        fail(f"launcher app hot-path optimisation is missing: {required}")
+icon_rendering = launcher_app
 if "drawAt(canvas, 0, sizePx)" not in icon_rendering:
     fail("adaptive icons must retain Android's platform rendering and mask")
 if "listOfNotNull(background, foreground)" in icon_rendering:
     fail("adaptive icon layers must not be stretched manually")
 
 main_activity = (ROOT / "app/src/main/java/dev/kumutuk/astra/MainActivity.kt").read_text(encoding="utf-8")
+for required in ("JankStats.createAndTrack(window, jankFrameListener)", "frameData.isJank", "jankStats?.isTrackingEnabled = false", "ApplicationInfo.FLAG_DEBUGGABLE", 'JANK_TAG = "AstraJank"'):
+    if required not in main_activity:
+        fail(f"debug frame diagnostics are missing required behavior: {required}")
+if not (ROOT / "docs/PERFORMANCE.md").exists():
+    fail("performance investigation and Rust decision notes are missing")
 if "RoleManager.ROLE_HOME" not in activity or "createRequestRoleIntent" not in activity:
     fail("the temporary setup entry must request Android's default HOME role")
 if "LauncherSetup" not in activity or "setComponentEnabledSetting" not in activity:
@@ -172,8 +191,8 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 25" not in app_build or 'versionName = "0.17.1-dev"' not in app_build:
-    fail("reference-matched cylindrical Roll must increment the app version")
+if "versionCode = 30" not in app_build or 'versionName = "0.18.0-dev"' not in app_build:
+    fail("reference-matched vertical split Roll must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -225,41 +244,42 @@ for required in (
     "userScrollEnabled = page != 0",
     "splitHomePages(",
     "itemsIndexed(",
-    "CYLINDER_ROLL_SHADER",
-    "uniform shader content;",
-    "uniform float2 resolution;",
-    "uniform float progress;",
-    "uniform float direction;",
-    "createRuntimeShaderEffect(shader, \"content\")",
-    "configureCylinderRoll(",
-    "setFloatUniform(\"progress\", progress)",
-    "setFloatUniform(\"direction\", direction)",
-    "VERTICAL_SPLIT_ROLL_SHADER",
-    "uniform float progress;",
-    "createVerticalSplitRollEffect()",
-    "rememberVerticalSplitRollModifier(pageOffset)",
-    "configureVerticalSplitRoll(",
+    "Modifier.verticalSplitRoll(pageOffset)",
+    "drawWithContent",
+    "clipRect(",
+    "withTransform(",
+    "scale(",
     "private fun HomeHeroCard(",
     "private fun QuickInfoCard(",
     "private fun LargeFolderRow(",
     "private fun LargeFolder(",
     "private fun AppTile(",
-    "direction = if (offset > 0f) -1f else 1f,",
-    "Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && cylinderRoll != null",
-    "float activeSide = direction < 0.0 ? normalizedX : 1.0 - normalizedX;",
-    "float maxAngle = amount * 1.28;",
-    "float perspective = 1.0 / (1.0 + depth * 0.24);",
     "rotationY = offset * 72f",
-    "pageOffset.value.coerceIn(-1f, 1f)",
-    "Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU",
-    "return half4(sampleColor.rgb * sideLight, sampleColor.a)",
+    "pageOffset.value.absoluteValue.coerceIn(0f, 1f)",
 ):
     if required not in home_screen:
         fail(f"fluid motion or indexed launcher state is missing: {required}")
-if "RollingSplitIcon(" in home_screen or "drawWithContent" in home_screen:
-    fail("Realme Roll must use vertical left/right surface splitting, not the old horizontal top/bottom icon experiment")
-if "rotationY = offset * 72f" not in home_screen:
-    fail("the visible 72-degree page Roll must remain active alongside the cylindrical shader")
+if "RuntimeShader" in home_screen or "RenderEffect" in home_screen:
+    fail("home surface splitting must reuse retained Compose drawing layers, not runtime shader effects")
+for required in ("private fun HomeServiceCards(", ".drawBehind {", "currentPage = { pagerState.currentPage }", "val largeFolders = remember(folderApps)"):
+    if required not in home_screen:
+        fail(f"animation-time recomposition isolation is missing: {required}")
+
+
+def composable_block(source: str, function_name: str) -> str:
+    start = source.index(f"private fun {function_name}(")
+    marker = "\n@Composable\nprivate fun "
+    following = source.find(marker, start + 1)
+    end = following if following >= 0 else len(source)
+    return source[start:end]
+
+
+for function_name in ("HomeHeroCard", "QuickInfoCard", "LargeFolder"):
+    block = composable_block(home_screen, function_name)
+    if ".then(rollSplit)" not in block or ".graphicsLayer()" not in block:
+        fail(f"{function_name} must retain a graphics layer beneath its split draw modifier")
+if ".pressScale(interactionSource)" not in home_screen:
+    fail("app tiles must retain their graphics-layer press animation for split replay")
 if "shadowElevation = distance" in home_screen:
     fail("the rolling home page must not cast a dark rectangular shadow over the wallpaper")
 if "BackHandler(enabled = true)" not in home_screen:
@@ -353,7 +373,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.17.1-dev" not in validation_doc:
+if "Required checks for 0.18.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")
@@ -375,4 +395,4 @@ mode_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherMode.kt").read
 if "LauncherMode.STANDARD -> allAppKeys" not in mode_logic or "LauncherMode.DRAWER -> pinnedKeys" not in mode_logic:
     fail("desktop mode projection must map Standard to all apps and Drawer to pinned shortcuts")
 
-print("OK: HOME role lifecycle, directional cylindrical Roll, vertical left/right splitting on home icons, widget cards and folders, stable dock, press feedback and tests.")
+print("OK: HOME role lifecycle, optimized 72-degree Roll with retained vertical split animation, scoped Compose state, preview build and tests.")

@@ -1,11 +1,7 @@
 package dev.kumutuk.astra
 
-import android.graphics.RenderEffect as PlatformRenderEffect
-import android.graphics.RuntimeShader
-import android.os.Build
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.BackHandler
-import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -88,26 +84,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -116,6 +117,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.metrics.performance.PerformanceMetricsState
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -138,182 +140,75 @@ private val CardHeight = 168.dp
 private const val LARGE_FOLDER_COLUMNS = 3
 
 /**
- * Splits a home-screen surface along a vertical seam. Left and right panels
- * rotate away from each other around a top-to-bottom center axis.
+ * Draws a home surface as two independently clipped panels. Each panel folds
+ * around its outside edge so the vertical center seam opens with pager progress.
+ * Pager state is read in the draw phase, avoiding per-frame composition work.
  */
-private const val VERTICAL_SPLIT_ROLL_SHADER = """
-    uniform shader content;
-    uniform float2 resolution;
-    uniform float progress;
-    uniform float direction;
+private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
+    if (pageOffset == null) return this
 
-    half4 main(float2 fragCoord) {
-        float width = max(resolution.x, 1.0);
-        float amount = clamp(progress, 0.0, 1.0);
-        if (amount < 0.001) {
-            return content.eval(fragCoord);
+    return drawWithContent {
+        val amount = pageOffset.value.absoluteValue.coerceIn(0f, 1f)
+        if (amount < 0.001f || size.width <= 1f || size.height <= 1f) {
+            drawContent()
+            return@drawWithContent
         }
 
-        float center = width * 0.5;
-        float halfWidth = width * 0.5;
-        float angle = amount * 0.95;
-        float projected = max(cos(angle), 0.2);
-        float gap = width * 0.045 * amount;
-        float leftOuter = center - halfWidth * projected;
-        float leftInner = center - gap * 0.5;
-        float rightInner = center + gap * 0.5;
-        float rightOuter = center + halfWidth * projected;
-        float sourceX;
-        float light;
+        val center = size.width * 0.5f
+        val panelScale = 1f - 0.12f * amount
+        val middleY = size.height * 0.5f
 
-        if (fragCoord.x >= leftOuter && fragCoord.x <= leftInner) {
-            sourceX = center + (fragCoord.x - leftInner) / projected;
-            light = direction > 0.0 ? 0.91 : 0.83;
-        } else if (fragCoord.x >= rightInner && fragCoord.x <= rightOuter) {
-            sourceX = center + (fragCoord.x - rightInner) / projected;
-            light = direction > 0.0 ? 0.83 : 0.91;
-        } else {
-            return half4(0.0, 0.0, 0.0, 0.0);
-        }
-
-        half4 sampleColor = content.eval(float2(clamp(sourceX, 0.0, width), fragCoord.y));
-        float seamGlow = 0.08 * exp(-pow(abs(fragCoord.x - center) / max(width * 0.03, 1.0), 2.0));
-        float panelLight = clamp(light + seamGlow * amount, 0.65, 1.0);
-        return half4(sampleColor.rgb * panelLight, sampleColor.a);
-    }
-"""
-
-private data class VerticalSplitRollEffect(
-    val shader: RuntimeShader,
-    val renderEffect: androidx.compose.ui.graphics.RenderEffect,
-)
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun createVerticalSplitRollEffect(): VerticalSplitRollEffect {
-    val shader = RuntimeShader(VERTICAL_SPLIT_ROLL_SHADER)
-    val effect = PlatformRenderEffect
-        .createRuntimeShaderEffect(shader, "content")
-        .asComposeRenderEffect()
-    return VerticalSplitRollEffect(shader, effect)
-}
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun RuntimeShader.configureVerticalSplitRoll(
-    width: Float,
-    height: Float,
-    progress: Float,
-    direction: Float,
-) {
-    setFloatUniform("resolution", width, height)
-    setFloatUniform("progress", progress)
-    setFloatUniform("direction", direction)
-}
-
-/**
- * Per-surface split effect. Pager state is read inside graphicsLayer so only
- * the affected render layer is invalidated during the finger-tracked motion.
- */
-@Composable
-private fun rememberVerticalSplitRollModifier(
-    pageOffset: State<Float>?,
-): Modifier {
-    if (pageOffset == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        return Modifier
-    }
-    val split = remember(pageOffset) { createVerticalSplitRollEffect() }
-    return Modifier.graphicsLayer {
-        val offset = pageOffset.value.coerceIn(-1f, 1f)
-        val progress = offset.absoluteValue
-        if (progress < 0.001f) {
-            renderEffect = null
-        } else {
-            split.shader.configureVerticalSplitRoll(
-                width = size.width,
-                height = size.height,
-                progress = progress,
-                direction = if (offset > 0f) -1f else 1f,
+        // Transform each original source half first, then clip in transformed
+        // coordinates. Inner graphics layers keep child draw commands reusable.
+        withTransform({
+            scale(
+                scaleX = panelScale,
+                scaleY = 1f,
+                pivot = Offset(0f, middleY),
             )
-            renderEffect = split.renderEffect
+            clipRect(
+                left = 0f,
+                top = 0f,
+                right = center,
+                bottom = size.height,
+            )
+        }) {
+            this@drawWithContent.drawContent()
         }
+
+        withTransform({
+            scale(
+                scaleX = panelScale,
+                scaleY = 1f,
+                pivot = Offset(size.width, middleY),
+            )
+            clipRect(
+                left = center,
+                top = 0f,
+                right = size.width,
+                bottom = size.height,
+            )
+        }) {
+            this@drawWithContent.drawContent()
+        }
+
+        // The gap and inner-edge shade make the split visible without shadows.
+        val seamAlpha = 0.24f * amount
+        val leftSeamX = center * panelScale
+        val rightSeamX = size.width - center * panelScale
+        drawLine(
+            color = Color.Black.copy(alpha = seamAlpha),
+            start = Offset(leftSeamX, 0f),
+            end = Offset(leftSeamX, size.height),
+            strokeWidth = 1.5f,
+        )
+        drawLine(
+            color = Color.Black.copy(alpha = seamAlpha),
+            start = Offset(rightSeamX, 0f),
+            end = Offset(rightSeamX, size.height),
+            strokeWidth = 1.5f,
+        )
     }
-}
-
-/**
- * Projects the home grid onto a vertical cylinder as it rolls toward the
- * leading edge. The dock stays outside this layer and therefore remains still.
- *
- * Positive pager offsets roll the right edge away; negative offsets roll the
- * left edge away. Every icon/widget is sampled as part of the same surface.
- */
-private const val CYLINDER_ROLL_SHADER = """
-    uniform shader content;
-    uniform float2 resolution;
-    uniform float progress;
-    uniform float direction;
-
-    half4 main(float2 fragCoord) {
-        float width = max(resolution.x, 1.0);
-        float height = max(resolution.y, 1.0);
-        float amount = clamp(progress, 0.0, 1.0);
-        if (amount < 0.001) {
-            return content.eval(fragCoord);
-        }
-
-        float normalizedX = clamp(fragCoord.x / width, 0.0, 1.0);
-        float activeSide = direction < 0.0 ? normalizedX : 1.0 - normalizedX;
-
-        // A page column is placed on a circular arc. The inverse sine maps the
-        // projected cylinder back to the source texture without slicing icons.
-        float maxAngle = amount * 1.28;
-        float theta = asin(clamp(activeSide * sin(maxAngle), 0.0, 0.999));
-        float arcPosition = theta / max(maxAngle, 0.001);
-        float sourceX = direction < 0.0
-            ? arcPosition * width
-            : (1.0 - arcPosition) * width;
-
-        // The receding side moves farther from the camera and narrows slightly.
-        float depth = 1.0 - cos(theta);
-        float perspective = 1.0 / (1.0 + depth * 0.24);
-        float centerY = height * 0.5;
-        float sourceY = centerY + (fragCoord.y - centerY) / perspective;
-        if (sourceY < 0.0 || sourceY > height) {
-            return half4(0.0, 0.0, 0.0, 0.0);
-        }
-
-        half4 sampleColor = content.eval(
-            float2(clamp(sourceX, 0.0, width), sourceY)
-        );
-        float edgeShade = 1.0 - 0.20 * pow(activeSide, 1.7) * amount;
-        float rimLight = 0.12 * exp(-pow((1.0 - activeSide) * 48.0, 2.0)) * amount;
-        float sideLight = clamp(edgeShade + rimLight, 0.62, 1.04);
-        return half4(sampleColor.rgb * sideLight, sampleColor.a);
-    }
-"""
-
-private data class CylinderRollEffect(
-    val shader: RuntimeShader,
-    val renderEffect: androidx.compose.ui.graphics.RenderEffect,
-)
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun createCylinderRollEffect(): CylinderRollEffect {
-    val shader = RuntimeShader(CYLINDER_ROLL_SHADER)
-    val effect = PlatformRenderEffect
-        .createRuntimeShaderEffect(shader, "content")
-        .asComposeRenderEffect()
-    return CylinderRollEffect(shader, effect)
-}
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun RuntimeShader.configureCylinderRoll(
-    width: Float,
-    height: Float,
-    progress: Float,
-    direction: Float,
-) {
-    setFloatUniform("resolution", width, height)
-    setFloatUniform("progress", progress)
-    setFloatUniform("direction", direction)
 }
 
 /** Pre-normalized fields keep per-keystroke search work small. */
@@ -376,17 +271,7 @@ fun AstraHomeScreen(
     var query by remember { mutableStateOf("") }
     var focusSearch by remember { mutableStateOf(false) }
     var showModeDialog by remember { mutableStateOf(false) }
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = LocalDateTime.now()
-            // Wake just after the next minute boundary.
-            delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
-        }
-    }
-
-    val drawerScrimProgress by animateFloatAsState(
+    val drawerScrimProgress = animateFloatAsState(
         targetValue = if (isDrawerOpen) 1f else 0f,
         animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
         label = "drawer-scrim-progress",
@@ -404,13 +289,13 @@ fun AstraHomeScreen(
     val desktopAppKeys = remember(apps, pinnedApps, folderApps, launcherMode) {
         selectDesktopAppKeys(
             mode = launcherMode,
-            allAppKeys = apps.map { it.componentName.flattenToString() },
-            pinnedKeys = pinnedApps.map { it.componentName.flattenToString() },
-            folderKeys = folderApps.map { it.componentName.flattenToString() },
+            allAppKeys = apps.map { it.componentKey },
+            pinnedKeys = pinnedApps.map { it.componentKey },
+            folderKeys = folderApps.map { it.componentKey },
         )
     }
     val desktopApps = remember(apps, desktopAppKeys) {
-        val appsByKey = apps.associateBy { it.componentName.flattenToString() }
+        val appsByKey = apps.associateBy { it.componentKey }
         desktopAppKeys.mapNotNull(appsByKey::get)
     }
     val firstPageCapacity = if (folderApps.isNotEmpty()) {
@@ -422,7 +307,25 @@ fun AstraHomeScreen(
         splitHomePages(items = desktopApps, firstPageSize = firstPageCapacity)
     }
     val homePageCount = homePages.size
+    val largeFolders = remember(folderApps) { splitIntoLargeFolders(folderApps) }
     val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
+
+    // Attach interaction labels without reading animated progress every frame.
+    val view = LocalView.current
+    val metricsStateHolder = remember(view) {
+        PerformanceMetricsState.getHolderForHierarchy(view)
+    }
+    LaunchedEffect(metricsStateHolder, pagerState) {
+        snapshotFlow {
+            when {
+                isDrawerOpen -> "drawer"
+                pagerState.isScrollInProgress -> "home_roll"
+                else -> "idle"
+            }
+        }.collect { interaction ->
+            metricsStateHolder.state?.putState("AstraInteraction", interaction)
+        }
+    }
 
     // Android reuses this singleTask activity for the system HOME intent.
     // Restore the surface selected in the persistent launcher mode.
@@ -477,29 +380,6 @@ fun AstraHomeScreen(
             .map { it.app }
             .toList()
     }
-    val dateLabel = remember(now.toLocalDate()) {
-        now.format(DateTimeFormatter.ofPattern("d MMMM", TurkishLocale))
-    }
-    val weekdayLabel = remember(now.toLocalDate()) {
-        now.format(DateTimeFormatter.ofPattern("EEEE", TurkishLocale))
-            .replaceFirstChar { it.titlecase(TurkishLocale) }
-    }
-    val monthLabel = remember(now.toLocalDate()) {
-        now.format(DateTimeFormatter.ofPattern("MMMM", TurkishLocale))
-            .replaceFirstChar { it.titlecase(TurkishLocale) }
-    }
-    val context = LocalContext.current
-    val use24HourClock = AndroidDateFormat.is24HourFormat(context)
-    val timePattern = remember(use24HourClock) {
-        AndroidDateFormat.getBestDateTimePattern(
-            TurkishLocale,
-            if (use24HourClock) "Hm" else "hma",
-        )
-    }
-    val timeFormatter = remember(timePattern) {
-        DateTimeFormatter.ofPattern(timePattern, TurkishLocale)
-    }
-    val timeLabel = now.format(timeFormatter)
 
     LaunchedEffect(homePageCount) {
         if (homePageCount > 0 && pagerState.currentPage >= homePageCount) {
@@ -511,15 +391,19 @@ fun AstraHomeScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        lerp(Color(0x50111720), Color(0xF0111720), drawerScrimProgress),
-                        lerp(Color(0x2C111720), Color(0xF51B202B), drawerScrimProgress),
-                        lerp(Color(0x78111720), Color(0xF51B202B), drawerScrimProgress),
+            // Read the animated value in the draw phase, not during composition.
+            .drawBehind {
+                val progress = drawerScrimProgress.value
+                drawRect(
+                    Brush.verticalGradient(
+                        listOf(
+                            lerp(Color(0x50111720), Color(0xF0111720), progress),
+                            lerp(Color(0x2C111720), Color(0xF51B202B), progress),
+                            lerp(Color(0x78111720), Color(0xF51B202B), progress),
+                        ),
                     ),
-                ),
-            ),
+                )
+            },
     ) {
         // Subtle teal and rose light fields bring the Hyprland palette through
         // without hiding the user's wallpaper.
@@ -651,7 +535,7 @@ fun AstraHomeScreen(
                     ) {
                         items(
                             visibleApps,
-                            key = { it.componentName.flattenToString() + it.user.hashCode() },
+                            key = { it.listKey },
                         ) { app ->
                             AppTile(
                                 app = app,
@@ -683,7 +567,7 @@ fun AstraHomeScreen(
                             state = pagerState,
                             snapAnimationSpec = spring(
                                 dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMediumLow,
+                                stiffness = Spring.StiffnessMedium,
                             ),
                             snapPositionalThreshold = 0.4f,
                         ),
@@ -698,13 +582,6 @@ fun AstraHomeScreen(
                                 (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                             }
                         }
-                        val cylinderRoll = remember(page) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                createCylinderRollEffect()
-                            } else {
-                                null
-                            }
-                        }
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 76.dp),
                             userScrollEnabled = page != 0,
@@ -712,37 +589,12 @@ fun AstraHomeScreen(
                                 .fillMaxSize()
                                 .graphicsLayer {
                                     val offset = pageOffset.value.coerceIn(-1f, 1f)
-                                    val distance = offset.absoluteValue
                                     cameraDistance = 24f * density
-
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && cylinderRoll != null) {
-                                        cylinderRoll.shader.configureCylinderRoll(
-                                            width = size.width,
-                                            height = size.height,
-                                            progress = distance,
-                                            direction = if (offset > 0f) -1f else 1f,
-                                        )
-                                        renderEffect = cylinderRoll.renderEffect
-                                    } else {
-                                        // Keep the same visible page turn on older Android versions;
-                                        // only the AGSL cylindrical surface shading is unavailable.
-                                        renderEffect = null
-                                    }
-
-                                    // Keep a strong, visible page turn on every supported Android
-                                    // version. The shader adds the cylindrical surface treatment;
-                                    // the native transform prevents a plain horizontal pager slide
-                                    // if a device does not apply RuntimeShader effects as expected.
                                     rotationY = offset * 72f
                                     transformOrigin = TransformOrigin(
                                         pivotFractionX = if (offset >= 0f) 1f else 0f,
                                         pivotFractionY = 0.5f,
                                     )
-                                    val pageScale = 1f - distance * 0.035f
-                                    scaleX = pageScale
-                                    scaleY = pageScale
-                                    alpha = 1f - distance * 0.08f
-
                                 },
                             contentPadding = PaddingValues(top = 16.dp, bottom = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -751,41 +603,19 @@ fun AstraHomeScreen(
                             // Service cards live on the first page only.
                             if (page == 0) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
-                                    Row(
-                                        modifier = Modifier
-                                            .wrapContentWidth()
-                                            .widthIn(max = 420.dp)
-                                            .fillMaxWidth()
-                                            .padding(bottom = 8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    ) {
-                                        HomeHeroCard(
-                                            time = timeLabel,
-                                            date = dateLabel,
-                                            greeting = greetingForHour(now.hour),
-                                            modifier = Modifier.weight(1f),
-                                            pageOffset = pageOffset,
-                                        )
-                                        QuickInfoCard(
-                                            modifier = Modifier.weight(1f),
-                                            label = weekdayLabel,
-                                            value = now.dayOfMonth.toString(),
-                                            detail = monthLabel,
-                                            pageOffset = pageOffset,
-                                        )
-                                    }
+                                    HomeServiceCards(pageOffset = pageOffset)
                                 }
                             }
                             if (page == 0 && folderApps.isNotEmpty()) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
                                     LargeFolderRow(
-                                        folders = splitIntoLargeFolders(folderApps),
+                                        folders = largeFolders,
                                         folderNames = folderNames,
                                         onLaunchApp = onLaunchApp,
                                         onRemove = onToggleFolder,
                                         onRenameFolder = onRenameFolder,
                                         pageOffset = pageOffset,
-                                    )
+                                        )
                                 }
                             }
                             if (pageApps.isEmpty() && (page != 0 || folderApps.isEmpty())) {
@@ -798,7 +628,7 @@ fun AstraHomeScreen(
                             }
                             itemsIndexed(
                                 pageApps,
-                                key = { _, app -> app.componentName.flattenToString() + app.user.hashCode() },
+                                key = { _, app -> app.componentKey + app.user.hashCode() },
                             ) { index, app ->
                                 AppTile(
                                     app = app,
@@ -820,7 +650,7 @@ fun AstraHomeScreen(
                     if (homePageCount > 1) {
                         HomePageIndicator(
                             pageCount = homePageCount,
-                            currentPage = pagerState.currentPage,
+                            currentPage = { pagerState.currentPage },
                             modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
                         )
                     }
@@ -928,7 +758,7 @@ private fun LauncherModeOption(
 @Composable
 private fun HomePageIndicator(
     pageCount: Int,
-    currentPage: Int,
+    currentPage: () -> Int,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -937,7 +767,7 @@ private fun HomePageIndicator(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(pageCount) { page ->
-            val selected = page == currentPage
+            val selected = page == currentPage()
             val indicatorWidth by animateDpAsState(
                 targetValue = if (selected) 16.dp else 6.dp,
                 animationSpec = spring(
@@ -1050,6 +880,67 @@ private fun AppDrawerHandle(
     }
 }
 
+/**
+ * Keeps minute ticks and date formatting inside the service-card subtree.
+ * The original page-linked left/right split remains attached to both cards.
+ */
+@Composable
+private fun HomeServiceCards(pageOffset: State<Float>?) {
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = LocalDateTime.now()
+            delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
+        }
+    }
+
+    val today = now.toLocalDate()
+    val dateLabel = remember(today) {
+        today.format(DateTimeFormatter.ofPattern("d MMMM", TurkishLocale))
+    }
+    val weekdayLabel = remember(today) {
+        today.format(DateTimeFormatter.ofPattern("EEEE", TurkishLocale))
+            .replaceFirstChar { it.titlecase(TurkishLocale) }
+    }
+    val monthLabel = remember(today) {
+        today.format(DateTimeFormatter.ofPattern("MMMM", TurkishLocale))
+            .replaceFirstChar { it.titlecase(TurkishLocale) }
+    }
+    val context = LocalContext.current
+    val use24HourClock = AndroidDateFormat.is24HourFormat(context)
+    val timeFormatter = remember(use24HourClock) {
+        val pattern = AndroidDateFormat.getBestDateTimePattern(
+            TurkishLocale,
+            if (use24HourClock) "Hm" else "hma",
+        )
+        DateTimeFormatter.ofPattern(pattern, TurkishLocale)
+    }
+
+    Row(
+        modifier = Modifier
+            .wrapContentWidth()
+            .widthIn(max = 420.dp)
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        HomeHeroCard(
+            time = now.format(timeFormatter),
+            date = dateLabel,
+            greeting = greetingForHour(now.hour),
+            modifier = Modifier.weight(1f),
+            pageOffset = pageOffset,
+        )
+        QuickInfoCard(
+            modifier = Modifier.weight(1f),
+            label = weekdayLabel,
+            value = now.dayOfMonth.toString(),
+            detail = monthLabel,
+            pageOffset = pageOffset,
+        )
+    }
+}
+
 @Composable
 private fun HomeHeroCard(
     time: String,
@@ -1058,10 +949,11 @@ private fun HomeHeroCard(
     modifier: Modifier = Modifier,
     pageOffset: State<Float>? = null,
 ) {
-    val rollSplit = rememberVerticalSplitRollModifier(pageOffset)
+    val rollSplit = Modifier.verticalSplitRoll(pageOffset)
     Box(
         modifier = modifier
             .then(rollSplit)
+            .graphicsLayer()
             .height(CardHeight)
             .clip(CardShape)
             .background(
@@ -1150,10 +1042,11 @@ private fun QuickInfoCard(
     detail: String,
     pageOffset: State<Float>? = null,
 ) {
-    val rollSplit = rememberVerticalSplitRollModifier(pageOffset)
+    val rollSplit = Modifier.verticalSplitRoll(pageOffset)
     Box(
         modifier = modifier
             .then(rollSplit)
+            .graphicsLayer()
             .height(CardHeight)
             .clip(CardShape)
             .background(
@@ -1386,7 +1279,7 @@ private fun AppTile(
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
-    val rollSplit = rememberVerticalSplitRollModifier(pageOffset)
+    val rollSplit = Modifier.verticalSplitRoll(pageOffset)
 
     Column(
         modifier = modifier
@@ -1520,10 +1413,10 @@ private fun LargeFolder(
 ) {
     var renameDialogOpen by remember(folderIndex) { mutableStateOf(false) }
     var editedName by remember(folderIndex, folderName) { mutableStateOf(folderName) }
-    val rollSplit = rememberVerticalSplitRollModifier(pageOffset)
+    val rollSplit = Modifier.verticalSplitRoll(pageOffset)
 
     Column(
-        modifier = modifier.then(rollSplit),
+        modifier = modifier.then(rollSplit).graphicsLayer(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(

@@ -3,6 +3,7 @@ package dev.kumutuk.astra
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
@@ -15,6 +16,8 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.metrics.performance.JankStats
+import androidx.metrics.performance.PerformanceMetricsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.view.WindowCompat
 import java.util.concurrent.Executors
@@ -39,6 +42,15 @@ class MainActivity : ComponentActivity() {
     private lateinit var launcherModeStore: LauncherModeStore
     private var callbackRegistered = false
     private var homeRoleRequestInFlight = false
+    private var jankStats: JankStats? = null
+
+    // Debug-only frame reporting. Healthy frames do not allocate log messages.
+    private val jankFrameListener = JankStats.OnFrameListener { frameData ->
+        if (frameData.isJank) {
+            val durationMs = frameData.frameDurationUiNanos / 1_000_000L
+            Log.w(JANK_TAG, "slow frame ${durationMs}ms $frameData")
+        }
+    }
 
     private val homeRoleRequest = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -146,7 +158,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (isHomeRoleHeld()) disableSetupEntry()
+        startJankTracking()
         refreshApps()
+    }
+
+    override fun onPause() {
+        jankStats?.isTrackingEnabled = false
+        super.onPause()
     }
 
     override fun onStop() {
@@ -158,9 +176,28 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        jankStats?.isTrackingEnabled = false
+        jankStats = null
         mainHandler.removeCallbacks(refreshRunnable)
         loader.shutdownNow()
         super.onDestroy()
+    }
+
+    private fun startJankTracking() {
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
+
+        val tracker = jankStats ?: runCatching {
+            JankStats.createAndTrack(window, jankFrameListener)
+        }.onFailure { error ->
+            Log.w(TAG, "Unable to initialize frame pacing diagnostics", error)
+        }.getOrNull() ?: return
+
+        jankStats = tracker
+        PerformanceMetricsState.getHolderForHierarchy(window.decorView).state?.apply {
+            putState("Activity", "AstraHome")
+            putState("AstraInteraction", "idle")
+        }
+        tracker.isTrackingEnabled = true
     }
 
     private fun isLauncherSetupIntent(intent: Intent?): Boolean =
@@ -243,7 +280,7 @@ class MainActivity : ComponentActivity() {
                 if (!isFinishing && !isDestroyed) {
                     // Read on the main thread so a concurrent toggle cannot be overwritten.
                     val availableComponents = result
-                        .mapTo(HashSet()) { it.componentName.flattenToString() }
+                        .mapTo(HashSet()) { it.componentKey }
                     val isLaunchableComponent: (String) -> Boolean = availableComponents::contains
                     val favoriteKeys = favoritesStore.prune(isLaunchableComponent)
                     val pinnedKeys = pinnedAppsStore.prune(isLaunchableComponent)
@@ -258,7 +295,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toggleFavorite(app: LauncherApp) {
-        val result = favoritesStore.toggle(app.componentName.flattenToString())
+        val result = favoritesStore.toggle(app.componentKey)
         favorites.value = resolveFavoriteApps(apps.value, result.keys)
         val message = when {
             result.limitReached -> "Favori dock en fazla $MAX_FAVORITES uygulama tutabilir"
@@ -269,12 +306,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun moveFavorite(app: LauncherApp, offset: Int) {
-        val keys = favoritesStore.move(app.componentName.flattenToString(), offset)
+        val keys = favoritesStore.move(app.componentKey, offset)
         favorites.value = resolveFavoriteApps(apps.value, keys)
     }
 
     private fun togglePinned(app: LauncherApp) {
-        val result = pinnedAppsStore.toggle(app.componentName.flattenToString())
+        val result = pinnedAppsStore.toggle(app.componentKey)
         pinnedApps.value = resolvePinnedApps(apps.value, result.keys)
         val message = when {
             result.limitReached -> "Ana ekranda en fazla $MAX_HOME_SHORTCUTS kısayol olabilir"
@@ -285,7 +322,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toggleFolder(app: LauncherApp) {
-        val result = largeFolderStore.toggle(app.componentName.flattenToString())
+        val result = largeFolderStore.toggle(app.componentKey)
         folderApps.value = resolveFolderApps(apps.value, result.keys)
         val message = when {
             result.limitReached -> "Büyük klasörler en fazla $MAX_FOLDER_APPS uygulama tutabilir"
@@ -299,7 +336,7 @@ class MainActivity : ComponentActivity() {
         available: List<LauncherApp>,
         keys: List<String>,
     ): List<LauncherApp> {
-        val byKey = available.associateBy { it.componentName.flattenToString() }
+        val byKey = available.associateBy { it.componentKey }
         return keys.mapNotNull(byKey::get)
     }
 
@@ -325,6 +362,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "AstraLauncher"
+        const val JANK_TAG = "AstraJank"
         const val APP_REFRESH_DEBOUNCE_MS = 180L
     }
 }

@@ -1,15 +1,25 @@
 # Astra Launcher
 
-**Current source snapshot: 0.17.1-dev**  
+**Current source snapshot: 0.18.0-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
+
+## 0.18.0-dev — Animation-preserving performance pass
+
+- Keep the 72° page Roll and vertical left/right split animation on icons, cards and folders.
+- Reduce animation-time recomposition by drawing the drawer scrim in the draw phase and isolating clock/date state.
+- Cache app identity keys and folder grouping; prepare icon bitmaps before first display.
+- Use the release-optimised `preview` APK for smoothness testing; debug builds retain frame diagnostics.
+
 
 Astra is a native Android HOME-role launcher with two selectable layouts. Standard mode is the default and places all launchable apps directly on the desktop across swipeable pages; apps grouped into large folders are represented inside their folder rather than duplicated as loose tiles. Drawer mode keeps a shortcut desktop and opens the full app list with an upward swipe. Both modes retain the clock/date cards, folders and favorites dock, and the selected mode is saved across restarts. Astra does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
 
-## 0.17.1-dev — Visible Realme Roll and vertical split
+## 0.17.3-dev — Direct-drawn vertical split and smoother Roll
 
-- Restore the visible 72° edge-pivoted page turn on every supported Android version; keep the AGSL cylinder shader as the surface treatment.
-- Keep the vertical left/right split on home app tiles, clock/date cards, info cards and large-folder previews.
-- Keep the favorites dock and page controls stable outside the animated page surface.
+- Keep the native 72° edge-pivoted page turn and stable favorites dock/page controls.
+- Draw each app tile, clock/info card and large-folder preview twice through mirrored left/right clipping regions.
+- Fold the halves around their outer edges so the vertical center seam opens visibly during the swipe.
+- Remove all per-item RuntimeShader/RenderEffect layers; the split runs in Compose's draw phase.
+- Increase pager settling stiffness for a more responsive release.
 
 ## 0.17.0-dev — Reference-matched cylindrical Roll
 

@@ -1,6 +1,27 @@
-# Changelog
+## 0.18.0-dev
 
-All notable changes to Astra Launcher are recorded here.
+- Preserve the 72° edge-pivoted page Roll and vertical left/right split on app tiles, widget cards and large-folder previews.
+- Move the drawer scrim animation read into the draw phase and isolate the clock/date minute tick inside its own card subtree.
+- Precompute launcher component/list keys, mark launcher app models immutable, pre-upload icon bitmaps and cache large-folder grouping.
+- Add a release-optimised, debug-signed preview build for on-device smoothness comparisons; CI publishes its APK and SHA-256.
+- Keep JankStats debug-only for diagnosis; do not add a per-frame JNI/Rust hop without evidence that it addresses the measured bottleneck.
+- Increment Android versionCode to 30.
+
+## 0.17.3-dev
+
+- Replace the ineffective RuntimeShader split with two direct, clipped drawing passes for each home app tile, widget card and large-folder preview.
+- Scale left and right panels around their outer edges so the top-to-bottom center seam opens visibly with pager progress.
+- Remove all per-item RenderEffect/RuntimeShader layers and avoid extra offscreen compositing.
+- Preserve the native 72° page roll; slightly increase pager settling stiffness.
+- Increment Android versionCode to 27.
+
+## 0.17.2-dev
+
+- Keep the native 72° edge-pivoted page turn and the stable favorites dock/page controls.
+- Share one compiled split shader across app tiles and one across equal-width widget/folder surfaces per page, instead of compiling a shader for every item.
+- Force offscreen compositing for each split surface so Android applies the shader consistently.
+- Increase the visible left/right panel separation and remove the extra full-grid shader pass to reduce GPU work during swipes.
+- Increment Android versionCode to 26.
 
 ## 0.17.1-dev
 

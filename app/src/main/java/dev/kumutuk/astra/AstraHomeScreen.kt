@@ -40,15 +40,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -108,11 +112,13 @@ fun AstraHomeScreen(
     favorites: List<LauncherApp>,
     pinnedApps: List<LauncherApp>,
     folderApps: List<LauncherApp>,
+    folderNames: List<String>,
     homeLaunchSerial: Int,
     onLaunchApp: (LauncherApp) -> Unit,
     onToggleFavorite: (LauncherApp) -> Unit,
     onTogglePinned: (LauncherApp) -> Unit,
     onToggleFolder: (LauncherApp) -> Unit,
+    onRenameFolder: (Int, String) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -383,8 +389,10 @@ fun AstraHomeScreen(
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 LargeFolderRow(
                                     folders = splitIntoLargeFolders(folderApps),
+                                    folderNames = folderNames,
                                     onLaunchApp = onLaunchApp,
                                     onRemove = onToggleFolder,
+                                    onRenameFolder = onRenameFolder,
                                 )
                             }
                         }
@@ -891,8 +899,10 @@ private fun AppTile(
 @Composable
 private fun LargeFolderRow(
     folders: List<List<LauncherApp>>,
+    folderNames: List<String>,
     onLaunchApp: (LauncherApp) -> Unit,
     onRemove: (LauncherApp) -> Unit,
+    onRenameFolder: (Int, String) -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -909,8 +919,11 @@ private fun LargeFolderRow(
             } else {
                 LargeFolder(
                     apps = folder,
+                    folderIndex = index,
+                    folderName = folderNames.getOrNull(index) ?: defaultLargeFolderName(index),
                     onLaunchApp = onLaunchApp,
                     onRemove = onRemove,
+                    onRenameFolder = onRenameFolder,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -921,10 +934,16 @@ private fun LargeFolderRow(
 @Composable
 private fun LargeFolder(
     apps: List<LauncherApp>,
+    folderIndex: Int,
+    folderName: String,
     onLaunchApp: (LauncherApp) -> Unit,
     onRemove: (LauncherApp) -> Unit,
+    onRenameFolder: (Int, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var renameDialogOpen by remember(folderIndex) { mutableStateOf(false) }
+    var editedName by remember(folderIndex, folderName) { mutableStateOf(folderName) }
+
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             modifier = Modifier
@@ -961,12 +980,66 @@ private fun LargeFolder(
                 }
             }
         }
-        Text(
-            text = "Klasör",
-            modifier = Modifier.padding(top = 6.dp),
-            color = AstraText,
-            style = OnWallpaperShadow,
-            fontSize = 11.sp,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = folderName,
+                modifier = Modifier.padding(start = 6.dp),
+                color = AstraText,
+                style = OnWallpaperShadow,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            IconButton(
+                onClick = {
+                    editedName = folderName
+                    renameDialogOpen = true
+                },
+                modifier = Modifier.size(30.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Klasör adını değiştir",
+                    tint = AstraMuted,
+                    modifier = Modifier.size(13.dp),
+                )
+            }
+        }
+    }
+
+    if (renameDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { renameDialogOpen = false },
+            title = { Text("Klasör adını değiştir") },
+            text = {
+                OutlinedTextField(
+                    value = editedName,
+                    onValueChange = { editedName = it },
+                    singleLine = true,
+                    label = { Text("Klasör adı") },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRenameFolder(folderIndex, editedName)
+                        renameDialogOpen = false
+                    },
+                ) {
+                    Text("Kaydet")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameDialogOpen = false }) {
+                    Text("İptal")
+                }
+            },
         )
     }
 }

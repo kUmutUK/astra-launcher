@@ -165,7 +165,7 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 10" not in app_build or 'versionName = "0.6.2-dev"' not in app_build:
+if "versionCode = 11" not in app_build or 'versionName = "0.6.3-dev"' not in app_build:
     fail("visual refinement changes must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -203,4 +203,19 @@ for required in ("MAX_HOME_SHORTCUTS = 48", "HOME_PAGE_CAPACITY = 16", "splitHom
 if not (ROOT / "app/src/test/java/dev/kumutuk/astra/HomePagesTest.kt").exists():
     fail("multi-page shortcut layout regression tests are missing")
 
-print("OK: dedicated HOME activity, hideable setup entry, HOME role consent, root Back handling, NixOS/Hyprland palette, HarmonyOS cards, wallpaper scrims, native adaptive icons, package visibility, pinned toolchain, app discovery, home pages, persistent favorites dock, unit tests and app version.")
+# Responsive layout, clock preference, cached refresh and normalized search checks.
+if home_screen.count("GridCells.Adaptive(minSize = 76.dp)") != 2:
+    fail("home and app-drawer grids must adapt to the available width")
+if "AndroidDateFormat.is24HourFormat(context)" not in home_screen or "getBestDateTimePattern" not in home_screen:
+    fail("the home clock must follow Android's 12/24-hour preference")
+if "time.length > 5" not in home_screen:
+    fail("the wider 12-hour clock label must use a compact font size")
+if "invalidatePackage" not in repository or "lastUpdateTime" not in repository or "iconCache" not in repository:
+    fail("launcher repository must cache icons and invalidate changed packages")
+if "postDelayed(refreshRunnable" not in main_activity or "removeCallbacks(refreshRunnable)" not in main_activity:
+    fail("package-change refreshes must be debounced and cancelled with the Activity")
+search_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/AppSearch.kt").read_text(encoding="utf-8")
+if "Normalizer.normalize" not in search_logic or "NON_SPACING_MARK" not in search_logic:
+    fail("app search must normalize composed and decomposed Unicode text")
+
+print("OK: HOME role lifecycle, wallpaper and adaptive icons, pinned toolchain, responsive grids, system clock preference, cached/debounced package refresh, Unicode-aware Turkish search, persistent shortcuts, favorites dock, unit tests and app version.")

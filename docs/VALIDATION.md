@@ -2,36 +2,32 @@
 
 ## Current source snapshot
 
-- Version: `0.3.1-dev`
+- Version: 0.4.0-dev (versionCode 5)
 - Target device: HONOR 200
-- Target system: MagicOS 10 / Android 16 (API 36)
+- Target platform: MagicOS / Android 16 (API 36)
 - Minimum supported API: 29
-- Source implementation: HarmonyOS-inspired card-led home screen, content-responsive summary cards and persistent five-item favorites dock
-- Source-integrity regression script for this revision: **run locally in the packaging environment and passed**
-- APK build for this exact source revision: **not run**
-- Android emulator test for this exact source revision: **not run**
-- HONOR 200 test for the 0.3.1-dev card-sizing hotfix and favorites dock: **pending**
-- Owner-reported 0.2.0-dev build success: the owner confirmed the Android build completed, but no APK/source hash or build transcript is retained here.
+- Architecture: native Android HOME launcher with a dedicated home desktop, searchable app drawer, twelve home-shortcut slots and independent five-item favorites dock
+- Source-integrity checks for this revision: pending CI
+- Android Lint for this exact source revision: pending CI
+- JVM unit tests for this exact source revision: pending CI
+- Debug APK build and SHA-256 for this exact source revision: pending CI
+- HONOR 200 runtime verification: pending
 
-## Prior device baseline (0.1.0-dev, owner-reported)
+## Previous evidence (0.3.x)
 
-The owner reported that the earlier 0.1.0-dev APK:
+The owner reported a successful 0.2.0-dev build. The 0.1.0-dev APK was owner-reported to pass five basic HONOR 200 smoke tests. Exact APK/source hashes and a complete device build transcript were not retained. Neither result verifies the 0.4.0-dev launcher architecture.
 
-1. Was selected as the default Home app.
-2. Returned to the Astra home screen successfully.
-3. Listed installed launchable apps correctly.
-4. Searched for and launched an app successfully.
-5. Remained the default launcher after a device restart.
+The previous 0.3.1-dev source record explicitly marked its exact APK build and HONOR 200 dock/card checks as pending.
 
-All five checks were reported as passing. The exact source SHA, APK SHA-256, full MagicOS build string, and Android API for that APK were not retained. Therefore this is a useful owner-reported baseline, not independently reproducible evidence and not validation of the later 0.2.0-dev visual screen, 0.3.0-dev favorites dock or 0.3.1-dev card-sizing hotfix.
+## Required checks for 0.4.0-dev
 
-## Required checks for 0.3.1-dev
+1. Run python3 scripts/test-project-integrity.py.
+2. Run :app:lintDebug and :app:testDebugUnitTest, including PinnedAppsTest, FavoritesTest, AppSearchTest and HomeGreetingTest.
+3. Run :app:assembleDebug and record the APK SHA-256.
+4. Install as an update with adb install -r ...; select Astra through Android's default Home role prompt.
+5. Verify that Home returns to Astra, Back at the home root does not finish Astra, Back from the app drawer returns to the home desktop, and opening an app then returning leaves the user on the home desktop.
+6. Verify drawer search, app launch, twelve-shortcut limit, pin/unpin persistence, five-item dock limit, dock launch, empty dock slots, package removal/reinstall and refresh behavior.
+7. Check portrait/landscape, keyboard/IME insets, default and enlarged system font scales, status/navigation bar contrast and process/device restart.
+8. Record exact source SHA, APK SHA-256, full MagicOS build string, Android API, date, tested steps and pass/fail results. Do not infer device compatibility from compileSdk, CI or a previous APK.
 
-1. Run `python3 scripts/test-project-integrity.py`.
-2. Run Android Lint and JVM unit tests, including `HomeGreetingTest` and `FavoritesTest`.
-3. Assemble the debug APK and record its SHA-256.
-4. Install the APK as an update (`adb install -r ...`) and verify the app remains selectable as the Home app.
-5. On the HONOR 200, verify that both summary-card detail rows remain visible without clipping at the default font scale; also check larger system font scaling, clock/date rendering, search keyboard/insets, icon grid scrolling, favorite pin/unpin, five-item limit, dock app launching, persistence after app/device restart, Home return, and app removal/reinstall behavior.
-6. Check portrait/landscape and system light/dark appearance; document known limits.
-
-For a new device test, append the exact source SHA, APK SHA-256, MagicOS full build string, Android API, date, test steps and pass/fail result. Do not infer device compatibility from `compileSdk`, CI, or a previous APK.
+Until these checks are recorded, the 0.4.0-dev revision is source-authored but not device-validated.

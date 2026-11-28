@@ -4,6 +4,15 @@ All notable changes to Astra Launcher are recorded here.
 
 ## [Unreleased]
 
+## 0.4.0-dev
+
+- Replace the previous all-apps-first screen with a persistent Android Home experience: a dedicated desktop, an app drawer, and a five-slot favorites dock.
+- Add up to twelve ordered home shortcuts, independently persisted from dock favorites.
+- Add long-press app actions for pinning/unpinning shortcuts and dock favorites.
+- Keep the root launcher alive when Back is pressed; Back closes the app drawer first and otherwise stays on the home screen.
+- Introduce a NixOS/Hyprland-inspired graphite, teal, rose and gold palette with HarmonyOS-style information cards and spacious touch targets.
+- Increment Android versionCode to 5 for safe in-place updates from 0.3.1-dev.
+
 ## 0.3.1-dev
 
 - Fix clipped detail text in the date and app-count summary cards by replacing the fixed 94dp height with a content-responsive minimum height of 116dp.

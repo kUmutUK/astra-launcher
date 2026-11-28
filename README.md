@@ -1,17 +1,21 @@
 # Astra Launcher
 
-**Current source snapshot: 0.3.1-dev**  
-Target device: HONOR 200 · Target platform: MagicOS 10 / Android 16 (API 36)
+**Current source snapshot: 0.4.0-dev**  
+Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
-Astra is an independent Android home-screen launcher inspired by HarmonyOS card-based layouts. It remains a standard Android `ROLE_HOME` app; it does not modify firmware, require root, or replace the stock HONOR launcher.
+Astra is a native Android HOME-role launcher. It is designed as a daily home screen rather than an app-list screen: a personal desktop, a separate app drawer, and a persistent favorites dock. It does not modify firmware, require root, or replace the stock HONOR launcher.
 
-## 0.3.1-dev
+## 0.4.0-dev — Home launcher
 
-- HarmonyOS-inspired live clock, Turkish date and greeting.
-- Rounded date and app-count summary cards with a content-responsive 116dp minimum height to prevent clipped detail rows.
-- Persistent five-app favorites dock; long-press an app to pin/unpin, tap a dock item to launch.
-- Favorites stored in app-private SharedPreferences.
-- Android version: `versionCode 4`, `versionName 0.3.1-dev`.
+- A dedicated home screen with a live clock, Turkish date and restrained information cards.
+- A separate searchable app drawer containing launchable Android apps.
+- Up to twelve home shortcuts, with order and membership stored in app-private preferences.
+- A five-slot favorites dock, persisted independently from home shortcuts.
+- Long-press app actions to pin/unpin a home shortcut or add/remove a dock favorite.
+- Android HOME-role request flow and a Back handler that keeps the root launcher on screen; Back closes the app drawer before returning to the home desktop.
+- Graphite, teal, rose and gold surfaces inspired by the user's NixOS/Hyprland desktop palette, combined with HarmonyOS-style card spacing and clear touch targets.
+
+Folders, multiple home pages, real Android AppWidget hosting, drag-to-reorder and wallpaper-derived colors are not claimed as implemented in this version. They remain future milestones.
 
 ## Toolchain
 
@@ -19,6 +23,4 @@ AGP 9.5.1 · Gradle 9.9.2 · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.
 
 ## Validation
 
-The source snapshot's internal SHA-256 manifest and source-integrity script passed at packaging time. Previous 0.1.0-dev device checks were owner-reported; 0.3.1-dev still requires a fresh Android build and HONOR 200 verification. See `docs/VALIDATION.md` in the source tree for the evidence boundary.
-
-The complete 0.3.1-dev source tree is being imported as the next repository update.
+The source-integrity gate, Android Lint, JVM unit tests and debug APK build must pass for the exact commit before it is treated as build-validated. The current 0.4.0-dev revision still requires CI execution and a fresh HONOR 200 smoke test. See docs/VALIDATION.md for the evidence boundary and device checklist.

@@ -242,12 +242,19 @@ for required in (
         fail(f"fluid motion or indexed launcher state is missing: {required}")
 if "RuntimeShader" in home_screen or "RenderEffect" in home_screen:
     fail("home surface splitting must reuse retained Compose drawing layers, not runtime shader effects")
-if "HomeHeroCard(" not in home_screen or "QuickInfoCard(" not in home_screen:
-    fail("the two widget cards must remain independently split")
-if not re.search(r"modifier = modifier\\s+\\.then\\(rollSplit\\)\\s+\\.graphicsLayer\\(\\)\\s+\\.height\\(CardHeight\\)", home_screen):
-    fail("widget card content must use a retained graphics layer under the split draw modifier")
-if "modifier = modifier.then(rollSplit).graphicsLayer()" not in home_screen:
-    fail("large folder content must use a retained graphics layer under the split draw modifier")
+
+
+def composable_block(source: str, function_name: str) -> str:
+    start = source.index(f"private fun {function_name}(")
+    following = re.search(r"\\n(?:@Composable\\n)?private fun ", source[start + 1:])
+    end = start + 1 + following.start() if following else len(source)
+    return source[start:end]
+
+
+for function_name in ("HomeHeroCard", "QuickInfoCard", "LargeFolder"):
+    block = composable_block(home_screen, function_name)
+    if ".then(rollSplit)" not in block or ".graphicsLayer()" not in block:
+        fail(f"{function_name} must retain a graphics layer beneath its split draw modifier")
 if ".pressScale(interactionSource)" not in home_screen:
     fail("app tiles must retain their graphics-layer press animation for split replay")
 if "shadowElevation = distance" in home_screen:

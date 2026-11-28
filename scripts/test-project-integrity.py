@@ -165,8 +165,8 @@ if "hasCategory(Intent.CATEGORY_LAUNCHER)" not in activity:
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 
-if "versionCode = 11" not in app_build or 'versionName = "0.6.3-dev"' not in app_build:
-    fail("visual refinement changes must increment the app version")
+if "versionCode = 12" not in app_build or 'versionName = "0.7.0-dev"' not in app_build:
+    fail("large folder changes must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -218,4 +218,10 @@ search_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/AppSearch.kt").read_
 if "Normalizer.normalize" not in search_logic or "NON_SPACING_MARK" not in search_logic:
     fail("app search must normalize composed and decomposed Unicode text")
 
-print("OK: HOME role lifecycle, wallpaper and adaptive icons, pinned toolchain, responsive grids, system clock preference, cached/debounced package refresh, Unicode-aware Turkish search, persistent shortcuts, favorites dock, unit tests and app version.")
+folder_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/LargeFolderStore.kt").read_text(encoding="utf-8")
+if "large_folder_components" not in folder_store or "LargeFolderRow(" not in home_screen:
+    fail("large folders must persist and render on the home screen")
+if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LargeFoldersTest.kt").exists():
+    fail("large folder regression tests are missing")
+
+print("OK: HOME role lifecycle, wallpaper and adaptive icons, pinned toolchain, responsive grids, system clock preference, cached/debounced package refresh, Unicode-aware Turkish search, persistent shortcuts, favorites dock, large folders, unit tests and app version.")

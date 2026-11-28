@@ -2,6 +2,12 @@
 
 All notable changes to Astra Launcher are recorded here.
 
+## 0.7.0-dev
+
+- Add up to two large folders (3 x 3, direct launch) on the first home page, managed from the app long-press menu.
+- Open the keyboard when the search pill is tapped.
+- Increment Android versionCode to 12.
+
 ## 0.6.3-dev
 
 - Make home and app-drawer grids responsive to available screen width.

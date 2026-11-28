@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -91,6 +95,7 @@ private val GlassEdge = Color(0x4076C4D7)
 private val IconShape = RoundedCornerShape(percent = 28)
 private val CardShape = RoundedCornerShape(26.dp)
 private val CardHeight = 168.dp
+private const val LARGE_FOLDER_COLUMNS = 3
 
 /** Keeps white labels readable on bright wallpapers. */
 private val OnWallpaperShadow = TextStyle(
@@ -102,15 +107,18 @@ fun AstraHomeScreen(
     apps: List<LauncherApp>,
     favorites: List<LauncherApp>,
     pinnedApps: List<LauncherApp>,
+    folderApps: List<LauncherApp>,
     homeLaunchSerial: Int,
     onLaunchApp: (LauncherApp) -> Unit,
     onToggleFavorite: (LauncherApp) -> Unit,
     onTogglePinned: (LauncherApp) -> Unit,
+    onToggleFolder: (LauncherApp) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var isDrawerOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var focusSearch by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
 
     LaunchedEffect(Unit) {
@@ -261,6 +269,8 @@ fun AstraHomeScreen(
                             onLaunchApp(first)
                         }
                     },
+                    autoFocus = focusSearch,
+                    onAutoFocused = { focusSearch = false },
                     modifier = Modifier.padding(top = 16.dp),
                 )
                 Row(
@@ -314,6 +324,7 @@ fun AstraHomeScreen(
                                 app = app,
                                 isPinned = pinnedApps.any { it.componentName == app.componentName },
                                 isFavorite = favorites.any { it.componentName == app.componentName },
+                                isInFolder = folderApps.any { it.componentName == app.componentName },
                                 onClick = {
                                     isDrawerOpen = false
                                     query = ""
@@ -323,6 +334,7 @@ fun AstraHomeScreen(
                                 },
                                 onTogglePinned = { onTogglePinned(app) },
                                 onToggleFavorite = { onToggleFavorite(app) },
+                                onToggleFolder = { onToggleFolder(app) },
                             )
                         }
                     }
@@ -367,7 +379,16 @@ fun AstraHomeScreen(
                                 }
                             }
                         }
-                        if (pageApps.isEmpty()) {
+                        if (page == 0 && folderApps.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                LargeFolderRow(
+                                    folders = splitIntoLargeFolders(folderApps),
+                                    onLaunchApp = onLaunchApp,
+                                    onRemove = onToggleFolder,
+                                )
+                            }
+                        }
+                        if (pageApps.isEmpty() && (page != 0 || folderApps.isEmpty())) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 EmptyHomeShortcuts(
                                     modifier = Modifier.fillMaxWidth(),
@@ -383,9 +404,11 @@ fun AstraHomeScreen(
                                 app = app,
                                 isPinned = true,
                                 isFavorite = favorites.any { it.componentName == app.componentName },
+                                isInFolder = folderApps.any { it.componentName == app.componentName },
                                 onClick = { onLaunchApp(app) },
                                 onTogglePinned = { onTogglePinned(app) },
                                 onToggleFavorite = { onToggleFavorite(app) },
+                                onToggleFolder = { onToggleFolder(app) },
                             )
                         }
                     }
@@ -402,6 +425,10 @@ fun AstraHomeScreen(
                 AppDrawerHandle(
                     modifier = Modifier.padding(top = 4.dp),
                     onOpenDrawer = { isDrawerOpen = true },
+                    onOpenSearch = {
+                        focusSearch = true
+                        isDrawerOpen = true
+                    },
                 )
 
                 FavoriteDock(
@@ -445,8 +472,9 @@ private fun HomePageIndicator(
 private fun AppDrawerHandle(
     modifier: Modifier = Modifier,
     onOpenDrawer: () -> Unit,
+    onOpenSearch: () -> Unit,
 ) {
-    // Search pill: tap it or swipe it upwards to open the app drawer.
+    // Search pill: tap it to type right away, swipe it upwards to browse apps.
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -466,13 +494,13 @@ private fun AppDrawerHandle(
                 .clip(RoundedCornerShape(50))
                 .background(Glass)
                 .border(1.dp, GlassEdge, RoundedCornerShape(50))
-                .combinedClickable(onClick = onOpenDrawer)
+                .combinedClickable(onClick = onOpenSearch)
                 .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Default.Search,
-                contentDescription = "Tüm uygulamaları aç",
+                contentDescription = "Uygulama ara",
                 tint = AstraText,
                 modifier = Modifier.size(16.dp),
             )
@@ -699,8 +727,19 @@ private fun SearchField(
     value: String,
     onValueChange: (String) -> Unit,
     onSearch: () -> Unit,
+    autoFocus: Boolean,
+    onAutoFocused: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(autoFocus) {
+        if (autoFocus) {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+            onAutoFocused()
+        }
+    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -724,7 +763,8 @@ private fun SearchField(
                 onValueChange = onValueChange,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 11.dp),
+                    .padding(start = 11.dp)
+                    .focusRequester(focusRequester),
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                     color = AstraText,
@@ -764,9 +804,11 @@ private fun AppTile(
     app: LauncherApp,
     isPinned: Boolean,
     isFavorite: Boolean,
+    isInFolder: Boolean,
     onClick: () -> Unit,
     onTogglePinned: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onToggleFolder: () -> Unit,
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
 
@@ -833,6 +875,132 @@ private fun AppTile(
                 onClick = {
                     menuExpanded = false
                     onToggleFavorite()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(if (isInFolder) "Klasörden çıkar" else "Büyük klasöre ekle") },
+                onClick = {
+                    menuExpanded = false
+                    onToggleFolder()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LargeFolderRow(
+    folders: List<List<LauncherApp>>,
+    onLaunchApp: (LauncherApp) -> Unit,
+    onRemove: (LauncherApp) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .wrapContentWidth()
+            .widthIn(max = 420.dp)
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        repeat(MAX_LARGE_FOLDERS) { index ->
+            val folder = folders.getOrNull(index)
+            if (folder == null) {
+                Box(modifier = Modifier.weight(1f))
+            } else {
+                LargeFolder(
+                    apps = folder,
+                    onLaunchApp = onLaunchApp,
+                    onRemove = onRemove,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LargeFolder(
+    apps: List<LauncherApp>,
+    onLaunchApp: (LauncherApp) -> Unit,
+    onRemove: (LauncherApp) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(CardShape)
+                .background(Glass)
+                .border(1.dp, GlassEdge, CardShape)
+                .padding(8.dp),
+        ) {
+            repeat(LARGE_FOLDER_COLUMNS) { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                ) {
+                    repeat(LARGE_FOLDER_COLUMNS) { column ->
+                        val app = apps.getOrNull(row * LARGE_FOLDER_COLUMNS + column)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (app != null) {
+                                LargeFolderIcon(
+                                    app = app,
+                                    onClick = { onLaunchApp(app) },
+                                    onRemove = { onRemove(app) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            text = "Klasör",
+            modifier = Modifier.padding(top = 6.dp),
+            color = AstraText,
+            style = OnWallpaperShadow,
+            fontSize = 11.sp,
+        )
+    }
+}
+
+@Composable
+private fun LargeFolderIcon(
+    app: LauncherApp,
+    onClick: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
+    Box {
+        Image(
+            bitmap = app.icon,
+            contentDescription = app.label,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(4.dp)
+                .aspectRatio(1f)
+                .clip(IconShape)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = { menuExpanded = true },
+                ),
+        )
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text("Klasörden çıkar") },
+                onClick = {
+                    menuExpanded = false
+                    onRemove()
                 },
             )
         }

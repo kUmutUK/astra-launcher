@@ -104,7 +104,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.20.0-dev":
+if source_version != "0.21.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -224,15 +224,11 @@ if not (ROOT / "docs/HOME-TRANSITIONS.md").exists():
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 for required in (
-    "ActivityOptions.makeScaleUpAnimation(",
     "ActivityOptions.makeCustomAnimation(",
     "R.anim.astra_app_open_fade_enter",
     "R.anim.astra_app_open_exit",
     "launcherApps.startMainActivity(",
-    "getLocationInWindow(windowLocation)",
-    "getLocationOnScreen(screenLocation)",
-    "sourceBoundsOnScreen = screenBounds",
-    "startBoundsInSourceView = localBounds",
+    "app.user,\n                null,\n                options,",
 ):
     if required not in main_activity:
         fail(f"icon-origin app launch transition is missing: {required}")
@@ -250,7 +246,7 @@ for animation_path in (
 if "GestureNavContract.consume(intent)" not in main_activity:
     fail("gesture HOME intents must be offered the closing app's icon position")
 
-if "versionCode = 40" not in app_build or 'versionName = "0.20.0-dev"' not in app_build:
+if "versionCode = 41" not in app_build or 'versionName = "0.21.0-dev"' not in app_build:
     fail("the split Roll update must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -461,7 +457,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.20.0-dev" not in validation_doc:
+if "Required checks for 0.21.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")
@@ -512,6 +508,12 @@ if "val presence = homePresence()" not in home_folder_ui or "alpha = homeContent
     fail("expanded home folders must share HOME return motion")
 if "heightIn(min = 240.dp" not in home_folder_ui:
     fail("expanded home folders must keep a visible expanded size")
+if "addableApps: List<LauncherApp> = apps" not in home_folder_ui or "onAddApp(app.componentKey)" not in home_folder_ui:
+    fail("large folder panels must allow app search and direct addition")
+if "onOpenFolder = { onOpenFolder(index) }" not in home_screen or "largeFolderItemKey(folderIndex)" not in home_screen:
+    fail("large folder tiles must open and retain their source bounds")
+if "HOME_WIDGET_PAGE_CAPACITY = 8" not in pinned_logic:
+    fail("the non-scrollable widget page must reserve space for the dock and bottom inset")
 if "BackHandler(enabled = true, onBack = close)" not in home_folder_ui:
     fail("expanded home folders must close through the system Back action")
 

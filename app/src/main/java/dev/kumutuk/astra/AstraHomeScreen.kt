@@ -1,5 +1,12 @@
 package dev.kumutuk.astra
 
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import android.graphics.Rect as AndroidRect
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.BackHandler
@@ -40,7 +47,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -259,7 +265,7 @@ private fun Modifier.pressScale(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun AstraHomeScreen(
     apps: List<LauncherApp>,
@@ -287,9 +293,16 @@ fun AstraHomeScreen(
     var query by remember { mutableStateOf("") }
     var focusSearch by remember { mutableStateOf(false) }
     var showModeDialog by remember { mutableStateOf(false) }
+    // A drawer left open by an app launch closes without motion on HOME.
+    var launchedFromDrawer by remember { mutableStateOf(false) }
+    var snapDrawerClose by remember { mutableStateOf(false) }
     val drawerScrimProgress = animateFloatAsState(
         targetValue = if (isDrawerOpen) 1f else 0f,
-        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        animationSpec = if (snapDrawerClose && !isDrawerOpen) {
+            snap()
+        } else {
+            tween(durationMillis = 260, easing = FastOutSlowInEasing)
+        },
         label = "drawer-scrim-progress",
     )
     val favoriteComponents = remember(favorites) {
@@ -347,6 +360,8 @@ fun AstraHomeScreen(
     // Restore the surface selected in the persistent launcher mode.
     LaunchedEffect(homeLaunchSerial) {
         if (homeLaunchSerial > 0) {
+            snapDrawerClose = launchedFromDrawer
+            launchedFromDrawer = false
             isDrawerOpen = false
             query = ""
             keyboardController?.hide()
@@ -364,6 +379,7 @@ fun AstraHomeScreen(
                 focusManager.clearFocus()
             }
             isDrawerOpen -> {
+                snapDrawerClose = false
                 isDrawerOpen = false
                 keyboardController?.hide()
                 focusManager.clearFocus()
@@ -447,7 +463,10 @@ fun AstraHomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+                // Reserve bar space even while another app has hidden the bars.
+                .windowInsetsPadding(
+                    WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout),
+                )
                 .imePadding(),
         ) {
             AnimatedContent(
@@ -472,7 +491,11 @@ fun AstraHomeScreen(
                             slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 12 } +
                             scaleOut(tween(160), targetScale = 0.985f)
                     }
-                    enter togetherWith exit
+                    if (!targetState && snapDrawerClose) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        enter togetherWith exit
+                    }
                 },
                 label = "home-drawer-transition",
             ) { drawerOpen ->
@@ -485,6 +508,7 @@ fun AstraHomeScreen(
                     AppDrawerHeader(
                         appCount = visibleApps.size,
                         onBack = {
+                            snapDrawerClose = false
                             isDrawerOpen = false
                             query = ""
                             focusManager.clearFocus()
@@ -497,8 +521,7 @@ fun AstraHomeScreen(
                         onSearch = {
                             val first = visibleApps.firstOrNull()
                             if (query.isNotBlank() && first != null) {
-                                isDrawerOpen = false
-                                query = ""
+                                launchedFromDrawer = true
                                 keyboardController?.hide()
                                 focusManager.clearFocus()
                                 onLaunchApp(first, null)
@@ -563,8 +586,7 @@ fun AstraHomeScreen(
                                 isFavorite = app.componentName in favoriteComponents,
                                 isInFolder = app.componentName in folderComponents,
                                 onClick = { sourceBounds ->
-                                    isDrawerOpen = false
-                                    query = ""
+                                    launchedFromDrawer = true
                                     keyboardController?.hide()
                                     focusManager.clearFocus()
                                     onLaunchApp(app, sourceBounds)

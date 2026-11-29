@@ -33,6 +33,8 @@ android_ns = "{http://schemas.android.com/apk/res/android}"
 application = manifest.find("application")
 if application is None:
     fail("manifest application element is missing")
+if application.get(android_ns + "theme") != "@style/Theme.Astra":
+    fail("application must use the AppCompat-backed Theme.Astra theme")
 
 activities = application.findall("activity")
 home_activities = []
@@ -58,6 +60,8 @@ if home.get(android_ns + "launchMode") != "singleTask":
     fail("HOME activity must be a reusable singleTask entry")
 if home.get(android_ns + "taskAffinity") != "":
     fail("HOME activity must use the dedicated empty task affinity")
+if home.get(android_ns + "theme") != "@style/Theme.Astra":
+    fail("HOME activity must explicitly use the AppCompat-backed Theme.Astra theme")
 if "android.intent.category.LAUNCHER_APP" not in categories:
     fail("HOME filter must expose LAUNCHER_APP category")
 if "android.intent.category.LAUNCHER" not in {
@@ -157,9 +161,13 @@ require_contains(ROOT / "native/src/ui.rs", (
     "fn launch",
 ))
 
+require_contains(ROOT / "app/src/main/res/values/styles.xml", (
+    '<style name="Theme.Astra" parent="Theme.AppCompat.Light.NoActionBar">',
+))
+
 app_build = require_contains(APP_BUILD, (
     'versionName = "0.19.0-dev"',
-    "versionCode = 38",
+    "versionCode = 39",
     'ndkVersion = "28.2.13676358"',
     'implementation("androidx.games:games-activity:4.4.2")',
     "buildRustAndroid",

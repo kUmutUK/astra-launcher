@@ -29,6 +29,7 @@
             android:screenOrientation="unspecified"
             android:stateNotNeeded="true"
             android:taskAffinity=""
+            android:theme="@style/Theme.Astra"
             android:windowSoftInputMode="adjustResize">
 
             <meta-data

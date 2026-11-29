@@ -320,10 +320,7 @@ internal fun HomeFolderDialog(
                             items(folderApps, key = { it.listKey }) { app ->
                                 HomeFolderAppItem(
                                     app = app,
-                                    onClick = { bounds ->
-                                        close()
-                                        onLaunchApp(app, bounds)
-                                    },
+                                    onClick = { bounds -> onLaunchApp(app, bounds) },
                                     onRemove = { onRemoveApp(app.componentKey) },
                                 )
                             }

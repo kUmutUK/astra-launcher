@@ -527,9 +527,11 @@ internal fun AstraHomeScreen(
                 .fillMaxSize()
                 // Read in the layer phase; app and overview transitions do not recompose.
                 .graphicsLayer {
-                    val scale = homeContentScale(homePresence())
+                    val presence = homePresence()
+                    val scale = homeContentScale(presence)
                     scaleX = scale
                     scaleY = scale
+                    alpha = homeContentAlpha(presence)
                 }
                 // Reserve bar space even while another app has hidden the bars.
                 .windowInsetsPadding(
@@ -893,6 +895,7 @@ internal fun AstraHomeScreen(
         HomeFolderDialog(
             folder = folder,
             apps = apps,
+            sourceBounds = homeItemBounds[homeFolderItemKey(folder.id)],
             onLaunchApp = onLaunchApp,
             onRemoveApp = { appKey -> onRemoveAppFromFolder(appKey, folder.id) },
             onDismiss = { openedHomeFolder = null },

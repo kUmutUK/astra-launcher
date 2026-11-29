@@ -1,7 +1,16 @@
 # Astra Launcher
 
-**Current source snapshot: 0.19.0-dev**  
+**Current source snapshot: 0.20.0-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
+
+## 0.20.0-dev — Morphing folders and explicit app transitions
+
+- Launch applications with explicit scale/fade window animations instead of relying on OEM Clip Reveal support.
+- Bring HOME back with a visible, bounded scale-and-opacity settle and a shorter staggered icon wave.
+- Expand user-created folders directly from their home tile into a large same-window panel; close by reversing to the exact tile position.
+- Keep the folder overlay in the HOME Compose layer rather than launching a separate Android Dialog window.
+- Add geometry tests for the folder's start/end morph and fade tests for HOME return.
+- CI and HONOR 200 runtime verification pending.
 
 ## 0.19.0-dev — Home interactions and animated folders
 
@@ -9,7 +18,7 @@ Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 - Drop one app onto another to create a persistent folder, or drop onto a folder to add it.
 - Open folders with a spring expansion, close with a fade/scale transition, rename them and remove apps.
 - Keep icon-origin app launch and the Android-owned app-close transition separate.
-- Pending CI and HONOR 200 device verification.
+- CI and HONOR 200 device verification pending.
 
 ## 0.18.8-dev — Visible split Roll
 

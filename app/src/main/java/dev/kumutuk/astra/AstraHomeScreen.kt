@@ -1729,6 +1729,8 @@ private fun LargeFolderRow(
     onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
     onRemove: (LauncherApp) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
+    onOpenFolder: (Int) -> Unit,
+    onBoundsChanged: (String, ComposeRect) -> Unit,
     pageOffset: State<Float>? = null,
 ) {
     Row(
@@ -1751,6 +1753,8 @@ private fun LargeFolderRow(
                     onLaunchApp = onLaunchApp,
                     onRemove = onRemove,
                     onRenameFolder = onRenameFolder,
+                    onOpenFolder = { onOpenFolder(index) },
+                    onBoundsChanged = onBoundsChanged,
                     modifier = Modifier.weight(1f),
                     pageOffset = pageOffset,
                 )
@@ -1767,6 +1771,8 @@ private fun LargeFolder(
     onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
     onRemove: (LauncherApp) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
+    onOpenFolder: () -> Unit,
+    onBoundsChanged: (String, ComposeRect) -> Unit,
     modifier: Modifier = Modifier,
     pageOffset: State<Float>? = null,
 ) {
@@ -1775,7 +1781,12 @@ private fun LargeFolder(
     val rollSplit = Modifier.verticalSplitRoll(pageOffset)
 
     Column(
-        modifier = modifier.then(rollSplit).graphicsLayer(),
+        modifier = modifier
+            .then(rollSplit)
+            .graphicsLayer()
+            .onGloballyPositioned { coordinates ->
+                onBoundsChanged(largeFolderItemKey(folderIndex), coordinates.boundsInRoot())
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
@@ -1839,6 +1850,9 @@ private fun LargeFolder(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            TextButton(onClick = onOpenFolder) {
+                Text("Aç", fontSize = 10.sp)
+            }
             IconButton(
                 onClick = {
                     editedName = folderName

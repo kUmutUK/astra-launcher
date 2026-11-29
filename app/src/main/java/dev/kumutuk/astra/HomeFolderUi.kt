@@ -280,20 +280,20 @@ internal fun HomeFolderDialog(
                     targetHeight = destination.height,
                 )
             } ?: HomeFolderMorphOrigin(
-                folderScaleX = 0.84f,
-                folderScaleY = 0.84f,
-                folderTranslationX = 0f,
-                folderTranslationY = 0f,
+                scaleX = 0.84f,
+                scaleY = 0.84f,
+                translationX = 0f,
+                translationY = 0f,
             )
 
-        startScaleX = origin.folderScaleX
-        startScaleY = origin.folderScaleY
-        startTranslationX = origin.folderTranslationX
-        startTranslationY = origin.folderTranslationY
-        folderScaleX.snapTo(origin.folderScaleX)
-        folderScaleY.snapTo(origin.folderScaleY)
-        folderTranslationX.snapTo(origin.folderTranslationX)
-        folderTranslationY.snapTo(origin.folderTranslationY)
+        startScaleX = origin.scaleX
+        startScaleY = origin.scaleY
+        startTranslationX = origin.translationX
+        startTranslationY = origin.translationY
+        folderScaleX.snapTo(origin.scaleX)
+        folderScaleY.snapTo(origin.scaleY)
+        folderTranslationX.snapTo(origin.translationX)
+        folderTranslationY.snapTo(origin.translationY)
         folderSurfaceAlpha.snapTo(0.94f)
         animationReady = true
 

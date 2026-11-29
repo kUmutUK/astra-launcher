@@ -1,7 +1,17 @@
 # Astra Launcher
 
-**Current source snapshot: 0.20.0-dev**  
+**Current source snapshot: 0.21.0-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
+
+## 0.21.0-dev — Openable folders, app transitions and layout fixes
+
+- Open either large 3×3 folder from its home tile with a measured-origin morph.
+- Search and add apps from inside a large folder; remove or launch apps from its expanded panel.
+- Use explicit scale-and-fade window enter/exit animations on every app-launch path.
+- Make the launcher-owned HOME return more visible while keeping the system-owned app close transition separate.
+- Reduce the fixed clock-page app budget to eight and add bottom breathing room so the final icon row stays above the dock.
+- Keep transition updates on retained graphics layers and avoid extra animation-frame work.
+- CI and HONOR 200 runtime verification pending.
 
 ## 0.20.0-dev — Morphing folders and explicit app transitions
 

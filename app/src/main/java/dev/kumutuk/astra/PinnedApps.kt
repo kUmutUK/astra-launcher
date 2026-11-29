@@ -4,7 +4,7 @@ package dev.kumutuk.astra
 internal const val MAX_HOME_SHORTCUTS = 48
 internal const val HOME_PAGE_CAPACITY = 16
 // Keep the clock/date page static while leaving room for its cards and dock.
-internal const val HOME_WIDGET_PAGE_CAPACITY = 12
+internal const val HOME_WIDGET_PAGE_CAPACITY = 8
 internal const val HOME_WIDGET_FOLDER_PAGE_CAPACITY = 4
 internal const val HOME_WIDGET_USER_FOLDER_PAGE_CAPACITY = 1
 

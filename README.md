@@ -1,7 +1,15 @@
 # Astra Launcher
 
-**Current source snapshot: 0.18.8-dev**  
+**Current source snapshot: 0.19.0-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
+
+## 0.19.0-dev — Home interactions and animated folders
+
+- Long-press and drag desktop icons to reorder them; the new order is saved across restarts.
+- Drop one app onto another to create a persistent folder, or drop onto a folder to add it.
+- Open folders with a spring expansion, close with a fade/scale transition, rename them and remove apps.
+- Keep icon-origin app launch and the Android-owned app-close transition separate.
+- Pending CI and HONOR 200 device verification.
 
 ## 0.18.8-dev — Visible split Roll
 

@@ -42,6 +42,18 @@ class HomePagesTest {
     }
 
     @Test
+    fun userCreatedFolderRowLeavesTheClockPageWithOneLooseAppSlot() {
+        val pages = splitHomePages(
+            (1..19).toList(),
+            firstPageSize = HOME_WIDGET_USER_FOLDER_PAGE_CAPACITY,
+        )
+
+        assertEquals(listOf(1), pages[0])
+        assertEquals((2..17).toList(), pages[1])
+        assertEquals(listOf(18, 19), pages[2])
+    }
+
+    @Test
     fun splitHomePagesKeepsEveryEntryAndHandlesEmptyInput() {
         val items = (1..MAX_HOME_SHORTCUTS).toList()
         val pages = splitHomePages(items, firstPageSize = HOME_WIDGET_PAGE_CAPACITY)

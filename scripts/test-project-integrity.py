@@ -104,7 +104,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.18.8-dev":
+if source_version != "0.19.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -238,7 +238,7 @@ if "animateHomePresence(1f" not in main_activity or "animateHomePresence(0f" not
 if "GestureNavContract.consume(intent)" not in main_activity:
     fail("gesture HOME intents must be offered the closing app's icon position")
 
-if "versionCode = 38" not in app_build or 'versionName = "0.18.8-dev"' not in app_build:
+if "versionCode = 39" not in app_build or 'versionName = "0.19.0-dev"' not in app_build:
     fail("the split Roll update must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -356,6 +356,7 @@ for required in (
     "HOME_PAGE_CAPACITY = 16",
     "HOME_WIDGET_PAGE_CAPACITY = 12",
     "HOME_WIDGET_FOLDER_PAGE_CAPACITY = 4",
+    "HOME_WIDGET_USER_FOLDER_PAGE_CAPACITY = 1",
     "splitHomeShortcutKeys",
     "splitHomePages",
 ):
@@ -448,7 +449,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.18.6-dev" not in validation_doc:
+if "Required checks for 0.19.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")
@@ -469,5 +470,27 @@ for required in (
 mode_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/LauncherMode.kt").read_text(encoding="utf-8")
 if "LauncherMode.STANDARD -> allAppKeys" not in mode_logic or "LauncherMode.DRAWER -> pinnedKeys" not in mode_logic:
     fail("desktop mode projection must map Standard to all apps and Drawer to pinned shortcuts")
+
+home_folder_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/HomeFolders.kt").read_text(encoding="utf-8")
+home_folder_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/HomeFoldersStore.kt").read_text(encoding="utf-8")
+home_folder_ui = (ROOT / "app/src/main/java/dev/kumutuk/astra/HomeFolderUi.kt").read_text(encoding="utf-8")
+for required in ("createHomeFolderFromDrop", "addAppToHomeFolder", "removeAppFromHomeFolder", "reconcileHomeLayout", "moveHomeItem"):
+    if required not in home_folder_logic:
+        fail(f"home-folder interaction model is missing: {required}")
+for required in ("home_item_order_v1", "home_user_folders_v1", "createFolder", "addToFolder", "removeFromFolder"):
+    if required not in home_folder_store:
+        fail(f"home-folder persistence is missing: {required}")
+for required in ("HomeFolderRow(", "HomeFolderDialog(", "detectDragGesturesAfterLongPress(", "onHomeDrop", "dragScale"):
+    if required not in home_screen:
+        fail(f"desktop drag interaction is missing: {required}")
+for required in ("AnimatedVisibility(", "scaleIn(", "scaleOut(", "spring("):
+    if required not in home_folder_ui:
+        fail(f"animated folder presentation is missing: {required}")
+if "LocalLaunchIconRegistry.current?.track(app)" not in home_folder_ui:
+    fail("apps opened from user-created folders must retain their icon-origin return transition")
+if 'draggingAppKey != null -> "home_drag"' not in home_screen:
+    fail("drag interactions must be tagged separately in debug frame diagnostics")
+if not (ROOT / "app/src/test/java/dev/kumutuk/astra/HomeFoldersTest.kt").exists():
+    fail("home-folder drag, reorder and persistence model tests are missing")
 
 print("OK: HOME role lifecycle, optimized 72-degree Roll with retained vertical split animation, scoped Compose state, preview build and tests.")

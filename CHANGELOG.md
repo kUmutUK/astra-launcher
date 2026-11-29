@@ -1,3 +1,14 @@
+## 0.19.0-dev
+
+- Add persistent home-screen folders created by dragging one app icon onto another.
+- Add direct drop targets for adding apps to folders, plus folder rename and app removal.
+- Add animated folder open/close transitions with spring expansion and restrained fade/scale exit.
+- Add long-press drag-and-drop on desktop app tiles, drop-edge reordering and center-drop folder creation.
+- Animate moved tiles with Compose item placement and lift/scale feedback while dragging.
+- Preserve the existing icon-origin Android Clip Reveal launch path and HOME return animation; Android/MagicOS continues to own target-app close transitions.
+- Increment Android versionCode to 39.
+- CI and HONOR 200 runtime verification pending.
+
 ## 0.18.8-dev
 
 - Make the left/right split visible: each panel now folds by up to 28% of its width, peaking halfway through a swipe and returning to zero at both resting positions.

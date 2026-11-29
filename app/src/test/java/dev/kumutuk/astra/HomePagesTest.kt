@@ -24,12 +24,12 @@ class HomePagesTest {
     }
 
     @Test
-    fun widgetPageUsesTwelveAppsAndLaterPagesUseSixteen() {
+    fun widgetPageUsesEightAppsAndLaterPagesUseSixteen() {
         val pages = splitHomePages((1..30).toList(), firstPageSize = HOME_WIDGET_PAGE_CAPACITY)
 
-        assertEquals((1..12).toList(), pages[0])
-        assertEquals((13..28).toList(), pages[1])
-        assertEquals(listOf(29, 30), pages[2])
+        assertEquals((1..8).toList(), pages[0])
+        assertEquals((9..24).toList(), pages[1])
+        assertEquals((25..30).toList(), pages[2])
     }
 
     @Test

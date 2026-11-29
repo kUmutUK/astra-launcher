@@ -68,7 +68,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 private val HomeFolderSurface = Color(0xE61B202B)
@@ -270,12 +269,8 @@ internal fun HomeFolderDialog(
     var startTranslationX by remember(folder.id) { mutableStateOf(0f) }
     var startTranslationY by remember(folder.id) { mutableStateOf(0f) }
 
-    val folderScaleX = remember(folder.id) { Animatable(1f) }
-    val folderScaleY = remember(folder.id) { Animatable(1f) }
-    val folderTranslationX = remember(folder.id) { Animatable(0f) }
-    val folderTranslationY = remember(folder.id) { Animatable(0f) }
-    val folderScrimProgress = remember(folder.id) { Animatable(0f) }
-    val folderSurfaceAlpha = remember(folder.id) { Animatable(0f) }
+    // One timeline keeps panel geometry, scrim and alpha perfectly in sync.
+    val folderProgress = remember(folder.id) { Animatable(0f) }
 
     LaunchedEffect(targetBounds, sourceBounds) {
         val destination = targetBounds ?: return@LaunchedEffect
@@ -305,21 +300,12 @@ internal fun HomeFolderDialog(
         startScaleY = origin.scaleY
         startTranslationX = origin.translationX
         startTranslationY = origin.translationY
-        folderScaleX.snapTo(origin.scaleX)
-        folderScaleY.snapTo(origin.scaleY)
-        folderTranslationX.snapTo(origin.translationX)
-        folderTranslationY.snapTo(origin.translationY)
-        folderSurfaceAlpha.snapTo(0.94f)
+        folderProgress.snapTo(0f)
         animationReady = true
-
-        coroutineScope {
-            launch { folderScaleX.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 440f)) }
-            launch { folderScaleY.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 440f)) }
-            launch { folderTranslationX.animateTo(0f, spring(dampingRatio = 0.88f, stiffness = 440f)) }
-            launch { folderTranslationY.animateTo(0f, spring(dampingRatio = 0.88f, stiffness = 440f)) }
-            launch { folderScrimProgress.animateTo(0.56f, tween(190)) }
-            launch { folderSurfaceAlpha.animateTo(1f, tween(120)) }
-        }
+        folderProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(dampingRatio = 0.94f, stiffness = 380f),
+        )
     }
 
     val close: () -> Unit = {
@@ -327,14 +313,7 @@ internal fun HomeFolderDialog(
             closing = true
             scope.launch {
                 if (animationReady) {
-                    coroutineScope {
-                        launch { folderScaleX.animateTo(startScaleX, tween(190)) }
-                        launch { folderScaleY.animateTo(startScaleY, tween(190)) }
-                        launch { folderTranslationX.animateTo(startTranslationX, tween(190)) }
-                        launch { folderTranslationY.animateTo(startTranslationY, tween(190)) }
-                        launch { folderScrimProgress.animateTo(0f, tween(170)) }
-                        launch { folderSurfaceAlpha.animateTo(0.88f, tween(150)) }
-                    }
+                    folderProgress.animateTo(0f, tween(210))
                 }
                 onDismiss()
             }
@@ -359,7 +338,7 @@ internal fun HomeFolderDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = folderScrimProgress.value }
+                .graphicsLayer { alpha = folderProgress.value * 0.56f }
                 .background(Color.Black)
                 .clickable { close() },
         )
@@ -375,12 +354,13 @@ internal fun HomeFolderDialog(
                 }
                 .graphicsLayer {
                     transformOrigin = TransformOrigin.Center
-                    scaleX = folderScaleX.value
-                    scaleY = folderScaleY.value
-                    translationX = folderTranslationX.value
-                    translationY = folderTranslationY.value
-                    alpha = folderSurfaceAlpha.value
-                    shadowElevation = if (animationReady) 18.dp.toPx() else 0f
+                    val progress = folderProgress.value
+                    scaleX = startScaleX + (1f - startScaleX) * progress
+                    scaleY = startScaleY + (1f - startScaleY) * progress
+                    translationX = startTranslationX * (1f - progress)
+                    translationY = startTranslationY * (1f - progress)
+                    alpha = if (animationReady) 0.94f + 0.06f * progress else 0f
+                    shadowElevation = 18.dp.toPx() * progress
                     shape = HomeFolderShape
                     clip = true
                 },

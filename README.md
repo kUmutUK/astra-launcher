@@ -5,7 +5,7 @@ Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
 ## 0.20.0-dev — Morphing folders and explicit app transitions
 
-- Launch applications with explicit scale/fade window animations instead of relying on OEM Clip Reveal support.
+- Launch applications from their actual icon position with Android Scale-Up; use a fade fallback when no icon origin exists.
 - Bring HOME back with a visible, bounded scale-and-opacity settle and a shorter staggered icon wave.
 - Expand user-created folders directly from their home tile into a large same-window panel; close by reversing to the exact tile position.
 - Keep the folder overlay in the HOME Compose layer rather than launching a separate Android Dialog window.

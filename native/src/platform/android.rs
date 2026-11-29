@@ -48,13 +48,14 @@ impl AndroidPlatform {
             let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) };
             let result = vm
                 .attach_current_thread(|env| -> jni::errors::Result<Result<T, String>> {
-                    // AndroidApp exposes this as an unowned JNI global reference.
-                    // Keep the raw handle in the attachment scope as required by jni-rs.
+                    // AndroidApp exposes an unowned global reference. Copy it into the
+                    // current JNI local frame so the Rust borrow has the Env lifetime.
                     let activity_raw: jobject = app.activity_as_ptr() as _;
-                    let activity = unsafe {
+                    let activity_global = unsafe {
                         env.as_cast_raw::<Global<JObject>>(&activity_raw)?
                     };
-                    Ok(operation(env, activity.as_ref()))
+                    let activity = env.new_local_ref(activity_global.as_ref())?;
+                    Ok(operation(env, &activity))
                 })
                 .map_err(err)
                 .and_then(|inner| inner);
@@ -66,9 +67,9 @@ impl AndroidPlatform {
             .map_err(|_| "Android UI thread did not answer in time".to_owned())?
     }
 
-    fn load_app_list(
-        env: &mut Env<'_>,
-        activity: &JObject<'_>,
+    fn load_app_list<'local>(
+        env: &mut Env<'local>,
+        activity: &JObject<'local>,
     ) -> Result<Vec<AppInfo>, String> {
         let service_name = JString::new(env, "launcherapps").map_err(err)?;
         let launcher_apps = env

@@ -336,7 +336,8 @@ internal fun HomeFolderDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = scrimProgress.value))
+                .graphicsLayer { alpha = scrimProgress.value }
+                .background(Color.Black)
                 .clickable { close() },
         )
         Surface(

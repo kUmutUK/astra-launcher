@@ -238,6 +238,7 @@ internal fun HomeFolderDialog(
     folder: HomeFolder,
     apps: List<LauncherApp>,
     sourceBounds: Rect?,
+    homePresence: () -> Float,
     onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
     onRemoveApp: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -330,7 +331,14 @@ internal fun HomeFolderDialog(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .zIndex(20f),
+            .zIndex(20f)
+            .graphicsLayer {
+                val presence = homePresence()
+                val scale = homeContentScale(presence)
+                scaleX = scale
+                scaleY = scale
+                alpha = homeContentAlpha(presence)
+            },
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -344,7 +352,7 @@ internal fun HomeFolderDialog(
             modifier = Modifier
                 .fillMaxWidth(0.9f)
                 .widthIn(max = 380.dp)
-                .heightIn(max = 560.dp)
+                .heightIn(min = 240.dp, max = 560.dp)
                 .onGloballyPositioned { coordinates ->
                     if (targetBounds == null) {
                         targetBounds = coordinates.boundsInRoot()

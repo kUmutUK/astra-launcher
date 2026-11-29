@@ -6,7 +6,7 @@ val rustJniLibsDir = layout.buildDirectory.dir("generated/rustJniLibs")
 
 android {
     namespace = "dev.kumutuk.astra"
-    compileSdk = 37
+    compileSdk = 36
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
@@ -63,11 +63,11 @@ dependencies {
     // GameActivity extends AppCompatActivity and relies on the AndroidX runtime.
     // Keep the complete upstream AndroidX host stack in the APK; Astra's UI and
     // application logic remain Rust/egui.
-    implementation("androidx.appcompat:appcompat:1.8.0")
+    implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel:2.11.1")
     implementation("androidx.lifecycle:lifecycle-livedata:2.11.1")
     implementation("androidx.lifecycle:lifecycle-runtime:2.11.1")
-    implementation("androidx.core:core:1.19.1")
+    implementation("androidx.core:core:1.17.0")
     implementation("androidx.constraintlayout:constraintlayout:2.2.2")
     implementation("androidx.fragment:fragment:1.9.1")
     implementation("androidx.games:games-activity:4.4.2")

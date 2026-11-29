@@ -6,7 +6,7 @@ if [[ $# -ne 1 ]]; then
     exit 2
 fi
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT_DIR="$1"
 API_LEVEL="29"
 
@@ -66,16 +66,33 @@ build_target() {
     local target="$2"
     local linker="$3"
     local target_env
+    local target_env_underscored
     target_env="$(printf '%s' "$target" | tr '[:lower:]-' '[:upper:]_')"
+    target_env_underscored="${target//-/_}"
     local linker_path="$TOOLCHAIN/$linker"
+    local cxx_path="${linker_path}++"
 
     if [[ ! -x "$linker_path" ]]; then
         echo "Missing Android cross-linker: $linker_path" >&2
         exit 1
     fi
+    if [[ ! -x "$cxx_path" ]]; then
+        echo "Missing Android C++ cross-compiler: $cxx_path" >&2
+        exit 1
+    fi
 
     echo "Building complete Astra Rust launcher for $abi ($target)"
-    env "CARGO_TARGET_\${target_env}_LINKER=$linker_path" \
+    # cc-rs dependencies need an explicit C++ compiler as well as Cargo's
+    # Rust linker. Android NDK provides both wrappers beside each other.
+    env \
+        "CARGO_TARGET_${target_env}_LINKER=$linker_path" \
+        "CC=$linker_path" \
+        "CXX=$cxx_path" \
+        "CC_${target}=$linker_path" \
+        "CC_${target_env_underscored}=$linker_path" \
+        "CXX_${target}=$cxx_path" \
+        "CXX_${target_env_underscored}=$cxx_path" \
+        "AR=$TOOLCHAIN/llvm-ar" \
         cargo build --release --manifest-path "$ROOT/native/Cargo.toml" --target "$target" --lib
 
     mkdir -p "$OUTPUT_DIR/$abi"

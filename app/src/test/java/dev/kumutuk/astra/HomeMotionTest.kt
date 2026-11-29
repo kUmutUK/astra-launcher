@@ -35,3 +35,10 @@ class HomeMotionTest {
         assertEquals(HOME_RECEDED_SCALE, homeContentScale(-0.4f), 0.0001f)
     }
 }
+
+    @Test
+    fun coveredHomeFadesAndReturnsToFullOpacity() {
+        assertEquals(HOME_RECEDED_ALPHA, homeContentAlpha(0f), 0.0001f)
+        assertEquals(1f, homeContentAlpha(1f), 0f)
+        assertEquals(1f, homeContentAlpha(1.4f), 0f)
+    }

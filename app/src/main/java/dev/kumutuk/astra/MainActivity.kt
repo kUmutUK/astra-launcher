@@ -11,7 +11,6 @@ import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.graphics.Rect
 import android.graphics.RectF
-import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.os.Bundle
@@ -29,29 +28,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.view.WindowCompat
 import java.util.concurrent.Executors
-
-private data class ResolvedLaunchBounds(
-    val sourceBoundsOnScreen: Rect,
-    val startBoundsInSourceView: Rect,
-)
-
-private fun View.resolveLaunchBounds(boundsInWindow: Rect): ResolvedLaunchBounds {
-    val windowLocation = IntArray(2)
-    val screenLocation = IntArray(2)
-    getLocationInWindow(windowLocation)
-    getLocationOnScreen(screenLocation)
-
-    val localBounds = Rect(boundsInWindow).apply {
-        offset(-windowLocation[0], -windowLocation[1])
-    }
-    val screenBounds = Rect(localBounds).apply {
-        offset(screenLocation[0], screenLocation[1])
-    }
-    return ResolvedLaunchBounds(
-        sourceBoundsOnScreen = screenBounds,
-        startBoundsInSourceView = localBounds,
-    )
-}
 
 class MainActivity : ComponentActivity() {
     private val apps = mutableStateOf(retainedApps)
@@ -480,23 +456,12 @@ class MainActivity : ComponentActivity() {
         launcherMode.value = launcherModeStore.save(mode)
     }
 
-    private fun launchApp(app: LauncherApp, sourceBounds: Rect?) {
+    private fun launchApp(app: LauncherApp, @Suppress("UNUSED_PARAMETER") sourceBounds: Rect?) {
         runCatching {
-            val decorView = window.decorView
-            val resolvedBounds = sourceBounds
-                ?.takeIf { it.width() > 0 && it.height() > 0 }
-                ?.let(decorView::resolveLaunchBounds)
-            // Use Android's icon-origin scale-up for measured tiles. This is a
-            // different platform transition path from the OEM-sensitive Clip Reveal.
-            val options = resolvedBounds?.let { bounds ->
-                ActivityOptions.makeScaleUpAnimation(
-                    decorView,
-                    bounds.startBoundsInSourceView.left,
-                    bounds.startBoundsInSourceView.top,
-                    bounds.startBoundsInSourceView.width(),
-                    bounds.startBoundsInSourceView.height(),
-                ).toBundle()
-            } ?: ActivityOptions.makeCustomAnimation(
+            // Use one explicit window animation on every launcher path. Mixing an
+            // OEM-dependent icon Scale-Up with sourceBounds made MagicOS silently
+            // fall back to its default transition on several launch targets.
+            val options = ActivityOptions.makeCustomAnimation(
                 this,
                 R.anim.astra_app_open_fade_enter,
                 R.anim.astra_app_open_exit,
@@ -504,7 +469,7 @@ class MainActivity : ComponentActivity() {
             launcherApps.startMainActivity(
                 app.componentName,
                 app.user,
-                resolvedBounds?.sourceBoundsOnScreen,
+                null,
                 options,
             )
         }.onFailure { error ->

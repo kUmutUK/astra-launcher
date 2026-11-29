@@ -46,10 +46,11 @@ impl AndroidPlatform {
 
         self.app.run_on_java_main_thread(Box::new(move || {
             let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) };
-            let activity_raw: jobject = app.activity_as_ptr() as _;
             let result = vm
                 .attach_current_thread(|env| -> jni::errors::Result<Result<T, String>> {
                     // AndroidApp exposes this as an unowned JNI global reference.
+                    // Keep the raw handle in the attachment scope as required by jni-rs.
+                    let activity_raw: jobject = app.activity_as_ptr() as _;
                     let activity = unsafe {
                         env.as_cast_raw::<Global<JObject>>(&activity_raw)?
                     };

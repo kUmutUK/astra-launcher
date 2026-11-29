@@ -1,3 +1,14 @@
+## 0.21.0-dev
+
+- Make both persistent large 3×3 folders open from a measured home-tile origin into the same-window folder panel.
+- Add app search and direct app addition from inside a large folder, plus launch and remove actions.
+- Use explicit scale-and-fade window enter/exit animations for app launch on every launcher path.
+- Increase the visibility of launcher-owned HOME return motion without claiming control over the system-owned app-close window.
+- Reduce the fixed clock-page app capacity to eight and add bottom spacing to prevent the last icon row being clipped.
+- Add regression checks for large-folder tile identity and the smaller fixed widget page.
+- Increment Android versionCode to 41.
+- CI and HONOR 200 runtime verification pending.
+
 ## 0.20.0-dev
 
 - Replace the unreliable OEM-dependent Clip Reveal app launch with explicit window enter/exit scale and fade animations; keep a fade fallback for launches without an icon origin.

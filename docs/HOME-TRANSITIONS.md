@@ -39,9 +39,9 @@ runtime permission prompt or by becoming the default HOME app.
 - Checks the actual permission state at runtime.
 - Adds `remoteTransitionPermission=granted|denied` to debug
   `AstraLauncher HOME_TASK` lifecycle lines.
-- Uses explicit Android window enter/exit animation resources for app launches,
-  with a zoom/fade entrance for measured icon launches and a fade fallback for
-  search launches. This avoids relying solely on OEM Clip Reveal handling.
+- Uses Android Scale-Up for measured icon launches, starting from the actual tile
+  bounds; use explicit window enter/exit fade resources for launches without an
+  icon origin. This uses a different platform path from Clip Reveal.
 - Animates the visible HOME Compose layer with scale and opacity when the
   launcher is covered and when it resumes. This is a launcher-owned return
   effect, not a replacement for the system's app-window close animation.
@@ -81,9 +81,9 @@ MagicOS.
 
 ## 0.20.0-dev: explicit app launch and HOME return motion
 
-- App launches use `ActivityOptions.makeCustomAnimation` with explicit scale/fade
-  window resources. A measured icon origin selects the zoom entrance; a launch
-  without an icon origin uses the simpler fade entrance.
+- App launches from a measured tile use `ActivityOptions.makeScaleUpAnimation`
+  with that tile's local coordinates. A launch without an icon origin uses
+  `ActivityOptions.makeCustomAnimation` with explicit fade window resources.
 - When Astra resumes, its HOME content animates from a reduced scale/opacity
   to rest. This is the part a regular launcher can own without privileged
   Shell integration.

@@ -486,6 +486,10 @@ for required in ("HomeFolderRow(", "HomeFolderDialog(", "detectDragGesturesAfter
 for required in ("AnimatedVisibility(", "scaleIn(", "scaleOut(", "spring("):
     if required not in home_folder_ui:
         fail(f"animated folder presentation is missing: {required}")
+if "LocalLaunchIconRegistry.current?.track(app)" not in home_folder_ui:
+    fail("apps opened from user-created folders must retain their icon-origin return transition")
+if 'draggingAppKey != null -> "home_drag"' not in home_screen:
+    fail("drag interactions must be tagged separately in debug frame diagnostics")
 if not (ROOT / "app/src/test/java/dev/kumutuk/astra/HomeFoldersTest.kt").exists():
     fail("home-folder drag, reorder and persistence model tests are missing")
 

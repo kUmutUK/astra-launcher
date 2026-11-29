@@ -343,6 +343,7 @@ private fun HomeFolderAppItem(
 ) {
     var menuExpanded by remember(app.componentKey) { mutableStateOf(false) }
     var launchBounds by remember(app.componentKey) { mutableStateOf<AndroidRect?>(null) }
+    val iconTracking = LocalLaunchIconRegistry.current?.track(app) ?: Modifier
     Column(
         modifier = Modifier
             .clip(HomeFolderShape)
@@ -358,6 +359,7 @@ private fun HomeFolderAppItem(
             contentDescription = app.label,
             modifier = Modifier
                 .size(54.dp)
+                .then(iconTracking)
                 .clip(HomeIconShape)
                 .onGloballyPositioned { coordinates ->
                     val bounds = coordinates.boundsInWindow()

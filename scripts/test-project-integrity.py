@@ -224,8 +224,9 @@ if not (ROOT / "docs/HOME-TRANSITIONS.md").exists():
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 for required in (
+    "ActivityOptions.makeScaleUpAnimation(",
     "ActivityOptions.makeCustomAnimation(",
-    "R.anim.astra_app_open_enter",
+    "R.anim.astra_app_open_fade_enter",
     "R.anim.astra_app_open_exit",
     "launcherApps.startMainActivity(",
     "getLocationInWindow(windowLocation)",
@@ -240,7 +241,6 @@ if "animateHomePresence(1f" not in main_activity or "animateHomePresence(0f" not
 if "homeContentAlpha(presence)" not in home_screen:
     fail("HOME return must fade and scale from one retained graphics layer")
 for animation_path in (
-    ROOT / "app/src/main/res/anim/astra_app_open_enter.xml",
     ROOT / "app/src/main/res/anim/astra_app_open_fade_enter.xml",
     ROOT / "app/src/main/res/anim/astra_app_open_exit.xml",
 ):

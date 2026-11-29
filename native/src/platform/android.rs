@@ -55,7 +55,7 @@ impl AndroidPlatform {
                     };
                     Ok(operation(env, activity.as_ref()))
                 })
-                .map_err(as_string)
+                .map_err(err)
                 .and_then(|inner| inner);
             let _ = sender.send(result);
         }));
@@ -572,11 +572,11 @@ fn render_launcher_icon(env: &mut Env<'_>, info: &JObject<'_>) -> Result<Vec<u8>
     Ok(rgba)
 }
 
-fn call_string<'local>(
+fn call_string<'local, 'sig, 'args>(
     env: &mut Env<'local>,
     object: &JObject<'local>,
     method: &jni::strings::JNIStr,
-    signature: impl AsRef<jni::signature::MethodSignature>,
+    signature: impl AsRef<jni::signature::MethodSignature<'sig, 'args>>,
 ) -> Result<String, String> {
     let value = env
         .call_method(object, method, signature, &[])

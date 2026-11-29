@@ -58,7 +58,7 @@ impl AstraLauncher {
         cc: &CreationContext<'_>,
         platform: Arc<dyn LauncherPlatform>,
     ) -> Self {
-        let mut style = (*cc.egui_ctx.style()).clone();
+        let mut style = (*cc.egui_ctx.global_style()).clone();
         style.visuals = egui::Visuals::dark();
         style.visuals.window_fill = BG;
         style.visuals.panel_fill = BG;
@@ -66,7 +66,7 @@ impl AstraLauncher {
         style.visuals.widgets.hovered.bg_fill = PANEL_LIGHT;
         style.visuals.widgets.active.bg_fill = Color32::from_rgb(49, 75, 91);
         style.spacing.item_spacing = Vec2::new(8.0, 8.0);
-        cc.egui_ctx.set_style(style);
+        cc.egui_ctx.set_global_style(style);
 
         let settings = platform.load_settings().unwrap_or_default();
         let role_held = platform.is_home_role_held().unwrap_or(false);
@@ -336,7 +336,7 @@ impl AstraLauncher {
                                     } else {
                                         "Favorilerden kaldırıldı".to_owned()
                                     });
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 if ui.button("Ana ekrana sabitle / kaldır").clicked() {
                                     let result = toggle_key(&mut self.settings.pinned, &app.key, MAX_HOME_SHORTCUTS);
@@ -348,13 +348,13 @@ impl AstraLauncher {
                                     } else {
                                         "Ana ekrandan kaldırıldı".to_owned()
                                     });
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 for folder_index in 0..2 {
                                     let action = format!("Klasör {}'e ekle / kaldır", folder_index + 1);
                                     if ui.button(action).clicked() {
                                         self.toggle_folder_app(folder_index, &app.key);
-                                        ui.close_menu();
+                                        ui.close();
                                     }
                                 }
                             });
@@ -459,23 +459,23 @@ impl AstraLauncher {
                         let initial = label.chars().next().unwrap_or('·').to_uppercase().to_string();
                         let response = ui.add_sized([48.0, 48.0], egui::Button::new(RichText::new(initial).size(20.0).color(TEXT)).fill(Self::tile_color(key)));
                         if response.clicked() {
-                            self.launch(key.clone());
+                            self.launch(key.clone(), None);
                         }
                         response.context_menu(|ui| {
                             if index > 0 && ui.button("Sola taşı").clicked() {
                                 move_key(&mut self.settings.favorites, key, -1, MAX_FAVORITES);
                                 self.persist();
-                                ui.close_menu();
+                                ui.close();
                             }
                             if index + 1 < favorites.len() && ui.button("Sağa taşı").clicked() {
                                 move_key(&mut self.settings.favorites, key, 1, MAX_FAVORITES);
                                 self.persist();
-                                ui.close_menu();
+                                ui.close();
                             }
                             if ui.button("Dock'tan kaldır").clicked() {
                                 toggle_key(&mut self.settings.favorites, key, MAX_FAVORITES);
                                 self.persist();
-                                ui.close_menu();
+                                ui.close();
                             }
                         });
                     }
@@ -597,23 +597,24 @@ impl AstraLauncher {
 }
 
 impl eframe::App for AstraLauncher {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.update_load_result();
+        let ctx = ui.ctx().clone();
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::symmetric(16, 18)))
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 ui.add_space(22.0);
                 ui.vertical(|ui| {
                     match self.surface {
-                        Surface::Home => self.draw_home(ui, ctx),
-                        Surface::Drawer => self.draw_drawer(ui, ctx),
-                        Surface::Folder(index) => self.draw_folder(ui, ctx, index),
+                        Surface::Home => self.draw_home(ui, &ctx),
+                        Surface::Drawer => self.draw_drawer(ui, &ctx),
+                        Surface::Folder(index) => self.draw_folder(ui, &ctx, index),
                         Surface::Settings => self.draw_settings(ui),
                     }
                 });
             });
-        self.draw_message(ctx);
+        self.draw_message(&ctx);
 
         if self.app_load.is_some() {
             ctx.request_repaint_after(Duration::from_millis(160));

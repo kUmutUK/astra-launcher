@@ -73,6 +73,8 @@ if manifest.findall("application/activity-alias"):
 manifest_text = MANIFEST.read_text(encoding="utf-8")
 if "QUERY_ALL_PACKAGES" in manifest_text:
     fail("broad QUERY_ALL_PACKAGES permission is not allowed")
+if "android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS" not in manifest_text:
+    fail("optional privileged Quickstep transition permission declaration is missing")
 if "android.intent.category.LAUNCHER" not in manifest_text:
     fail("manifest must declare targeted launcher-intent package visibility")
 
@@ -102,7 +104,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.18.6-dev":
+if source_version != "0.18.7-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -212,6 +214,13 @@ if ".addCategory(Intent.CATEGORY_HOME)" not in setup_activity:
 for required in ('HOME_TASK event=$event taskId=$taskId', 'taskId=$taskId', 'root=$isTaskRoot', 'roleHeld=${isHomeRoleHeld()}'):
     if required not in main_activity:
         fail(f"debug HOME task diagnostics are missing: {required}")
+if "QuickstepTransitionCapability.permissionStatus(this)" not in main_activity or "remoteTransitionPermission=$remoteTransitionPermission" not in main_activity:
+    fail("debug HOME lifecycle logs must expose remote-transition permission availability")
+quickstep_capability = (ROOT / "app/src/main/java/dev/kumutuk/astra/QuickstepTransitionCapability.kt").read_text(encoding="utf-8")
+if "CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS" not in quickstep_capability or "checkSelfPermission" not in quickstep_capability:
+    fail("Quickstep capability diagnostics must check the actual privileged permission")
+if not (ROOT / "docs/HOME-TRANSITIONS.md").exists():
+    fail("Quickstep HOME transition limitations and integration requirements must be documented")
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 for required in (
@@ -227,8 +236,8 @@ for required in (
 if "homeReturnSerial" in main_activity or "awaitingHomeReturnAnimation" in main_activity:
     fail("HOME must not run a launcher-owned re-entry animation")
 
-if "versionCode = 36" not in app_build or 'versionName = "0.18.6-dev"' not in app_build:
-    fail("reference-matched vertical split Roll must increment the app version")
+if "versionCode = 37" not in app_build or 'versionName = "0.18.7-dev"' not in app_build:
+    fail("Quickstep transition diagnostics must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")

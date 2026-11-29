@@ -21,6 +21,12 @@ class LargeFoldersTest {
     }
 
     @Test
+    fun largeFolderTileKeysAreStableAndIndexed() {
+        assertEquals("large-folder:0", largeFolderItemKey(0))
+        assertEquals("large-folder:1", largeFolderItemKey(1))
+    }
+
+    @Test
     fun emptyListCreatesNoFolder() {
         assertTrue(splitIntoLargeFolders(emptyList<Int>()).isEmpty())
     }

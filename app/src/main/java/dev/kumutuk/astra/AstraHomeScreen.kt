@@ -289,6 +289,7 @@ internal fun AstraHomeScreen(
     var dragTargetKey by remember { mutableStateOf<String?>(null) }
     var dragTargetFolderId by remember { mutableStateOf<String?>(null) }
     var openedHomeFolder by remember { mutableStateOf<HomeFolder?>(null) }
+    var openedLargeFolderIndex by remember { mutableStateOf<Int?>(null) }
     // Both modes enter on the desktop. Drawer mode exposes all apps only
     // after the user opens the swipe-up drawer.
     var isDrawerOpen by remember(launcherMode) {
@@ -317,6 +318,9 @@ internal fun AstraHomeScreen(
     }
     val folderComponents = remember(folderApps) {
         folderApps.mapTo(HashSet()) { it.componentName }
+    }
+    val folderAppKeys = remember(folderApps) {
+        folderApps.mapTo(HashSet()) { it.componentKey }
     }
     val userFolderComponents = remember(homeFolders) {
         homeFolders.flatMapTo(HashSet()) { it.appKeys }
@@ -352,6 +356,9 @@ internal fun AstraHomeScreen(
     }
     val homePageCount = homePages.size
     val largeFolders = remember(folderApps) { splitIntoLargeFolders(folderApps) }
+    val addableLargeFolderApps = remember(apps, folderAppKeys, userFolderComponents) {
+        apps.filterNot { it.componentKey in folderAppKeys || it.componentKey in userFolderComponents }
+    }
     val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
 
     val completeHomeDrag: (LauncherApp) -> Unit = { draggedApp ->
@@ -717,7 +724,7 @@ internal fun AstraHomeScreen(
                                 start = 16.dp,
                                 top = 16.dp,
                                 end = 16.dp,
-                                bottom = 12.dp,
+                                bottom = 20.dp,
                             ),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -735,7 +742,10 @@ internal fun AstraHomeScreen(
                                     HomeFolderRow(
                                         folders = orderedHomeFolders,
                                         apps = apps,
-                                        onOpenFolder = { openedHomeFolder = it },
+                                        onOpenFolder = {
+                                            openedLargeFolderIndex = null
+                                            openedHomeFolder = it
+                                        },
                                         onRenameFolder = onRenameHomeFolder,
                                         onBoundsChanged = { key, bounds -> homeItemBounds[key] = bounds },
                                         dropTargetFolderId = dragTargetFolderId,
@@ -750,8 +760,13 @@ internal fun AstraHomeScreen(
                                         onLaunchApp = onLaunchApp,
                                         onRemove = onToggleFolder,
                                         onRenameFolder = onRenameFolder,
+                                        onOpenFolder = { index ->
+                                            openedHomeFolder = null
+                                            openedLargeFolderIndex = index
+                                        },
+                                        onBoundsChanged = { key, bounds -> homeItemBounds[key] = bounds },
                                         pageOffset = pageOffset,
-                                        )
+                                    )
                                 }
                             }
                             if (pageApps.isEmpty() &&
@@ -901,6 +916,34 @@ internal fun AstraHomeScreen(
             onLaunchApp = onLaunchApp,
             onRemoveApp = { appKey -> onRemoveAppFromFolder(appKey, folder.id) },
             onDismiss = { openedHomeFolder = null },
+        )
+    }
+
+    val activeLargeFolder = openedLargeFolderIndex?.let { index ->
+        largeFolders.getOrNull(index)?.let { entries ->
+            HomeFolder(
+                id = largeFolderItemKey(index),
+                name = folderNames.getOrNull(index) ?: defaultLargeFolderName(index),
+                appKeys = entries.map { it.componentKey },
+            )
+        }
+    }
+    activeLargeFolder?.let { folder ->
+        val index = openedLargeFolderIndex ?: return@let
+        HomeFolderDialog(
+            folder = folder,
+            apps = apps,
+            sourceBounds = homeItemBounds[largeFolderItemKey(index)],
+            homePresence = homePresence,
+            onLaunchApp = onLaunchApp,
+            onRemoveApp = { appKey ->
+                apps.firstOrNull { it.componentKey == appKey }?.let(onToggleFolder)
+            },
+            onDismiss = { openedLargeFolderIndex = null },
+            addableApps = addableLargeFolderApps,
+            onAddApp = { appKey ->
+                apps.firstOrNull { it.componentKey == appKey }?.let(onToggleFolder)
+            },
         )
     }
 

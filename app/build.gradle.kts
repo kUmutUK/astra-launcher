@@ -13,7 +13,7 @@ android {
         applicationId = "dev.kumutuk.astra"
         minSdk = 29
         targetSdk = 36
-        versionCode = 38
+        versionCode = 39
         versionName = "0.19.0-dev"
         ndk {
             abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")

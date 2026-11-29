@@ -486,18 +486,17 @@ class MainActivity : ComponentActivity() {
             val resolvedBounds = sourceBounds
                 ?.takeIf { it.width() > 0 && it.height() > 0 }
                 ?.let(decorView::resolveLaunchBounds)
-            val options = resolvedBounds?.let { bounds ->
-                ActivityOptions.makeClipRevealAnimation(
-                    decorView,
-                    bounds.startBoundsInSourceView.left,
-                    bounds.startBoundsInSourceView.top,
-                    bounds.startBoundsInSourceView.width(),
-                    bounds.startBoundsInSourceView.height(),
-                ).toBundle()
-            } ?: ActivityOptions.makeCustomAnimation(
+            // Use explicit window animations instead of relying on OEM Clip Reveal handling.
+            // Keep the measured icon bounds as the source hint for HOME/gesture integrations.
+            val enterAnimation = if (resolvedBounds != null) {
+                R.anim.astra_app_open_enter
+            } else {
+                R.anim.astra_app_open_fade_enter
+            }
+            val options = ActivityOptions.makeCustomAnimation(
                 this,
-                android.R.anim.fade_in,
-                android.R.anim.fade_out,
+                enterAnimation,
+                R.anim.astra_app_open_exit,
             ).toBundle()
             launcherApps.startMainActivity(
                 app.componentName,

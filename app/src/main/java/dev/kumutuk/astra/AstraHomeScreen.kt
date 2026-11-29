@@ -897,6 +897,7 @@ internal fun AstraHomeScreen(
             folder = folder,
             apps = apps,
             sourceBounds = homeItemBounds[homeFolderItemKey(folder.id)],
+            homePresence = homePresence,
             onLaunchApp = onLaunchApp,
             onRemoveApp = { appKey -> onRemoveAppFromFolder(appKey, folder.id) },
             onDismiss = { openedHomeFolder = null },

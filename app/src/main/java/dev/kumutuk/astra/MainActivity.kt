@@ -486,8 +486,10 @@ class MainActivity : ComponentActivity() {
             val resolvedBounds = sourceBounds
                 ?.takeIf { it.width() > 0 && it.height() > 0 }
                 ?.let(decorView::resolveLaunchBounds)
+            // Use Android's icon-origin scale-up for measured tiles. This is a
+            // different platform transition path from the OEM-sensitive Clip Reveal.
             val options = resolvedBounds?.let { bounds ->
-                ActivityOptions.makeClipRevealAnimation(
+                ActivityOptions.makeScaleUpAnimation(
                     decorView,
                     bounds.startBoundsInSourceView.left,
                     bounds.startBoundsInSourceView.top,
@@ -496,8 +498,8 @@ class MainActivity : ComponentActivity() {
                 ).toBundle()
             } ?: ActivityOptions.makeCustomAnimation(
                 this,
-                android.R.anim.fade_in,
-                android.R.anim.fade_out,
+                R.anim.astra_app_open_fade_enter,
+                R.anim.astra_app_open_exit,
             ).toBundle()
             launcherApps.startMainActivity(
                 app.componentName,

@@ -480,8 +480,9 @@ internal fun AstraHomeScreen(
         }
     }
 
-    // The system wallpaper shows through; only a scrim is drawn on top of it.
-    Box(
+    Box(modifier = Modifier.fillMaxSize()) {
+        // The system wallpaper shows through; only a scrim is drawn on top of it.
+        Box(
         modifier = Modifier
             .fillMaxSize()
             // Read the animated value in the draw phase, not during composition.
@@ -527,9 +528,11 @@ internal fun AstraHomeScreen(
                 .fillMaxSize()
                 // Read in the layer phase; app and overview transitions do not recompose.
                 .graphicsLayer {
-                    val scale = homeContentScale(homePresence())
+                    val presence = homePresence()
+                    val scale = homeContentScale(presence)
                     scaleX = scale
                     scaleY = scale
+                    alpha = homeContentAlpha(presence)
                 }
                 // Reserve bar space even while another app has hidden the bars.
                 .windowInsetsPadding(
@@ -893,6 +896,8 @@ internal fun AstraHomeScreen(
         HomeFolderDialog(
             folder = folder,
             apps = apps,
+            sourceBounds = homeItemBounds[homeFolderItemKey(folder.id)],
+            homePresence = homePresence,
             onLaunchApp = onLaunchApp,
             onRemoveApp = { appKey -> onRemoveAppFromFolder(appKey, folder.id) },
             onDismiss = { openedHomeFolder = null },
@@ -912,6 +917,7 @@ internal fun AstraHomeScreen(
             },
             onDismiss = { showModeDialog = false },
         )
+    }
     }
 }
 

@@ -1,3 +1,11 @@
+## 0.20.0-dev
+
+- Replace the unreliable OEM-dependent Clip Reveal app launch with explicit window enter/exit scale and fade animations; keep a fade fallback for launches without an icon origin.
+- Increase the HOME return motion to a visible but bounded scale/opacity settle and shorten the row reveal wave.
+- Replace the separate user-folder Dialog window with a same-window morphing overlay that expands from the measured folder tile and closes back to its exact origin.
+- Add geometry and animation regression tests; increment Android versionCode to 40.
+- CI and HONOR 200 runtime verification pending.
+
 ## 0.19.0-dev
 
 - Add persistent home-screen folders created by dragging one app icon onto another.

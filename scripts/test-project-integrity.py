@@ -104,7 +104,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.19.0-dev":
+if source_version != "0.20.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -224,7 +224,10 @@ if not (ROOT / "docs/HOME-TRANSITIONS.md").exists():
 if "isAppearanceLightStatusBars = false" not in main_activity:
     fail("dark status-bar icon contrast must match the dark home surface")
 for required in (
-    "ActivityOptions.makeClipRevealAnimation(",
+    "ActivityOptions.makeScaleUpAnimation(",
+    "ActivityOptions.makeCustomAnimation(",
+    "R.anim.astra_app_open_fade_enter",
+    "R.anim.astra_app_open_exit",
     "launcherApps.startMainActivity(",
     "getLocationInWindow(windowLocation)",
     "getLocationOnScreen(screenLocation)",
@@ -235,10 +238,19 @@ for required in (
         fail(f"icon-origin app launch transition is missing: {required}")
 if "animateHomePresence(1f" not in main_activity or "animateHomePresence(0f" not in main_activity:
     fail("HOME must recede when covered and settle back to rest on resume")
+if "homeContentAlpha(presence)" not in home_screen:
+    fail("HOME return must fade and scale from one retained graphics layer")
+for animation_path in (
+    ROOT / "app/src/main/res/anim/astra_app_open_fade_enter.xml",
+    ROOT / "app/src/main/res/anim/astra_app_open_exit.xml",
+):
+    if not animation_path.exists():
+        fail(f"explicit app window animation resource is missing: {animation_path.name}")
+    ET.parse(animation_path)
 if "GestureNavContract.consume(intent)" not in main_activity:
     fail("gesture HOME intents must be offered the closing app's icon position")
 
-if "versionCode = 39" not in app_build or 'versionName = "0.19.0-dev"' not in app_build:
+if "versionCode = 40" not in app_build or 'versionName = "0.20.0-dev"' not in app_build:
     fail("the split Roll update must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
@@ -449,7 +461,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.19.0-dev" not in validation_doc:
+if "Required checks for 0.20.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")
@@ -492,5 +504,15 @@ if 'draggingAppKey != null -> "home_drag"' not in home_screen:
     fail("drag interactions must be tagged separately in debug frame diagnostics")
 if not (ROOT / "app/src/test/java/dev/kumutuk/astra/HomeFoldersTest.kt").exists():
     fail("home-folder drag, reorder and persistence model tests are missing")
+if not (ROOT / "app/src/test/java/dev/kumutuk/astra/HomeFolderMorphTest.kt").exists():
+    fail("home-folder origin-to-expanded morph geometry tests are missing")
+if "calculateHomeFolderMorphOrigin(" not in home_folder_ui or "Animatable(" not in home_folder_ui:
+    fail("home folders must morph from their measured desktop tile in the HOME window")
+if "val presence = homePresence()" not in home_folder_ui or "alpha = homeContentAlpha(presence)" not in home_folder_ui:
+    fail("expanded home folders must share HOME return motion")
+if "heightIn(min = 240.dp" not in home_folder_ui:
+    fail("expanded home folders must keep a visible expanded size")
+if "BackHandler(enabled = true, onBack = close)" not in home_folder_ui:
+    fail("expanded home folders must close through the system Back action")
 
 print("OK: HOME role lifecycle, optimized 72-degree Roll with retained vertical split animation, scoped Compose state, preview build and tests.")

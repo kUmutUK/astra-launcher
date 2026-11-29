@@ -32,15 +32,20 @@ not for third-party applications. Its current protection level is
 `signature|privileged|recents`. A normal APK cannot obtain it through a
 runtime permission prompt or by becoming the default HOME app.
 
-## What this Astra update does
+## What the 0.20.0-dev Astra update does
 
 - Declares the permission as an optional hook for a future OEM/system-image
   build. The declaration does not grant it.
 - Checks the actual permission state at runtime.
 - Adds `remoteTransitionPermission=granted|denied` to debug
   `AstraLauncher HOME_TASK` lifecycle lines.
-- Keeps app-icon launch animations separate from the system-owned
-  Recents-to-HOME transition.
+- Uses Android Scale-Up for measured icon launches, starting from the actual tile
+  bounds; use explicit window enter/exit fade resources for launches without an
+  icon origin. This uses a different platform path from Clip Reveal.
+- Animates the visible HOME Compose layer with scale and opacity when the
+  launcher is covered and when it resumes. This is a launcher-owned return
+  effect, not a replacement for the system's app-window close animation.
+- Keeps the system-owned Recents-to-HOME window transition separate.
 
 A normal installation is expected to log
 `remoteTransitionPermission=denied`. This is diagnostic information, not a
@@ -72,4 +77,22 @@ MagicOS.
   earlier rule against launcher-owned motion; it must be checked on device for
   double scaling or jank. The scale never exceeds 1.
 - The overview cards and their motion remain system-owned.
+
+
+## 0.20.0-dev: explicit app launch and HOME return motion
+
+- App launches from a measured tile use `ActivityOptions.makeScaleUpAnimation`
+  with that tile's local coordinates. A launch without an icon origin uses
+  `ActivityOptions.makeCustomAnimation` with explicit fade window resources.
+- When Astra resumes, its HOME content animates from a reduced scale/opacity
+  to rest. This is the part a regular launcher can own without privileged
+  Shell integration.
+- The user-created folder surface no longer lives in a separate Android
+  Dialog window. It measures the desktop tile and morphs a same-window overlay
+  from that tile to the expanded panel; Back, outside tap and the close icon
+  reverse the same transform.
+- The Android application being closed still owns its own exit/predictive-back
+  transition. The normal third-party HOME role cannot replace that window
+  transition on stock firmware. The system's gesture-navigation icon-position
+  contract may add a native return-to-icon effect when the OEM sends it.
 

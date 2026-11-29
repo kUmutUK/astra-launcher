@@ -4,6 +4,8 @@
 - Remove the two black seam lines drawn during the page turn.
 - Settle the pager on its current page when the HOME intent arrives, so a half-turned page is not carried over.
 - Add unit tests for the split curve.
+- Recede the home content to 92% when an app or the overview covers it, and settle it back to 100% on return.
+- Answer the gesture-navigation contract with the closing app's icon position, on systems that send it.
 - Increment Android versionCode to 38.
 - Not yet verified on a device.
 

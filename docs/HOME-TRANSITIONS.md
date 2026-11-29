@@ -60,7 +60,16 @@ SystemUI/Shell bridge. HONOR's implementation may differ from AOSP, so even a
 privileged AOSP integration is not guaranteed to work unchanged on stock
 MagicOS.
 
-Do not add a Compose scale counter-animation as a substitute. It would animate
-content inside the HOME window while the system is transforming the window,
-which can cause double-scaling, clipping, or jank without controlling the
-actual transition.
+## 0.18.8-dev: home motion and the gesture-navigation contract
+
+- AOSP Launcher3 also offers third-party homes a non-privileged contract: during
+  a swipe to HOME the intent carries `gesture_nav_contract_v1`, and the launcher
+  may reply with the closing app's icon position
+  ([source](https://android.googlesource.com/platform/packages/apps/Launcher3/+/master/src/com/android/launcher3/GestureNavContract.java)).
+  Astra now replies when a matching icon is visible. Whether MagicOS sends the
+  contract is unverified.
+- The home content recedes on pause and settles on resume. This replaces the
+  earlier rule against launcher-owned motion; it must be checked on device for
+  double scaling or jank. The scale never exceeds 1.
+- The overview cards and their motion remain system-owned.
+

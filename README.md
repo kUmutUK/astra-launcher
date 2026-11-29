@@ -7,6 +7,7 @@ Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
 - Fold each left/right panel by up to 28% mid-swipe and rejoin them at rest.
 - Remove the black seam lines and settle the pager when HOME is pressed.
+- Add home leave/return motion and the gesture-navigation icon-position reply.
 - Pending CI and device verification.
 
 ## 0.18.7-dev — Quickstep HOME transition diagnostics

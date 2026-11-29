@@ -1,5 +1,6 @@
 package dev.kumutuk.astra
 
+import android.animation.ValueAnimator
 import android.app.ActivityOptions
 import android.app.role.RoleManager
 import android.content.ComponentName
@@ -9,7 +10,9 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.graphics.Rect
+import android.graphics.RectF
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +23,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.metrics.performance.JankStats
 import androidx.metrics.performance.PerformanceMetricsState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.view.WindowCompat
 import java.util.concurrent.Executors
@@ -55,6 +60,9 @@ class MainActivity : ComponentActivity() {
     private val folderNames = mutableStateOf<List<String>>(emptyList())
     private val launcherMode = mutableStateOf(LauncherMode.STANDARD)
     private val homeLaunchSerial = mutableStateOf(0)
+    private val homePresence = mutableFloatStateOf(1f)
+    private var homeAnimator: ValueAnimator? = null
+    private val launchIcons = LaunchIconRegistry()
     private val loader = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val refreshRunnable = Runnable { loadApps() }
@@ -131,6 +139,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             AstraTheme {
+                CompositionLocalProvider(LocalLaunchIconRegistry provides launchIcons) {
                 AstraHomeScreen(
                     apps = apps.value,
                     favorites = favorites.value,
@@ -139,6 +148,7 @@ class MainActivity : ComponentActivity() {
                     folderNames = folderNames.value,
                     launcherMode = launcherMode.value,
                     homeLaunchSerial = homeLaunchSerial.value,
+                    homePresence = { homePresence.floatValue },
                     onLaunchApp = ::launchApp,
                     onToggleFavorite = ::toggleFavorite,
                     onTogglePinned = ::togglePinned,
@@ -147,6 +157,7 @@ class MainActivity : ComponentActivity() {
                     onRenameFolder = ::renameFolder,
                     onLauncherModeChange = ::setLauncherMode,
                 )
+                }
             }
         }
 
@@ -158,12 +169,14 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             homeLaunchSerial.value += 1
+            GestureNavContract.consume(intent)?.let(::answerGestureContract)
         }
         logHomeTaskState("onNewIntent")
     }
 
     override fun onResume() {
         super.onResume()
+        animateHomePresence(1f, HOME_RETURN_DURATION_MS)
         if (isHomeRoleHeld()) disableSetupEntry()
         logHomeTaskState("onResume")
         startJankTracking()
@@ -175,6 +188,8 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         logHomeTaskState("onPause")
         jankStats?.isTrackingEnabled = false
+        // An app or the system overview is about to cover HOME.
+        if (!isChangingConfigurations) animateHomePresence(0f, HOME_LEAVE_DURATION_MS)
         super.onPause()
     }
 
@@ -185,6 +200,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         logHomeTaskState("onDestroy")
+        homeAnimator?.cancel()
         jankStats?.isTrackingEnabled = false
         jankStats = null
         mainHandler.removeCallbacks(refreshRunnable)
@@ -194,6 +210,42 @@ class MainActivity : ComponentActivity() {
         }
         loader.shutdownNow()
         super.onDestroy()
+    }
+
+    private fun animateHomePresence(target: Float, durationMs: Long) {
+        homeAnimator?.cancel()
+        homeAnimator = ValueAnimator.ofFloat(homePresence.floatValue, target).apply {
+            duration = durationMs
+            interpolator = DecelerateInterpolator(1.5f)
+            addUpdateListener { homePresence.floatValue = it.animatedValue as Float }
+            start()
+        }
+    }
+
+    private fun answerGestureContract(contract: GestureNavContract) {
+        // The system animates the window itself, and the icon must be measured at rest.
+        homeAnimator?.cancel()
+        homePresence.floatValue = 1f
+        val decorView = window.decorView
+        // Two frames let a closing drawer give way to the desktop and apply the rest scale.
+        decorView.postOnAnimation {
+            decorView.postOnAnimation {
+                val bounds = launchIcons.visibleBounds(contract.component, contract.user)
+                    ?: return@postOnAnimation
+                val windowLocation = IntArray(2)
+                val screenLocation = IntArray(2)
+                decorView.getLocationInWindow(windowLocation)
+                decorView.getLocationOnScreen(screenLocation)
+                contract.sendIconPosition(
+                    RectF(bounds).apply {
+                        offset(
+                            (screenLocation[0] - windowLocation[0]).toFloat(),
+                            (screenLocation[1] - windowLocation[1]).toFloat(),
+                        )
+                    },
+                )
+            }
+        }
     }
 
     private fun startJankTracking() {

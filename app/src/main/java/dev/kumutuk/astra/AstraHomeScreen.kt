@@ -260,6 +260,7 @@ fun AstraHomeScreen(
     folderNames: List<String>,
     launcherMode: LauncherMode,
     homeLaunchSerial: Int,
+    homePresence: () -> Float,
     onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
     onToggleFavorite: (LauncherApp) -> Unit,
     onTogglePinned: (LauncherApp) -> Unit,
@@ -451,6 +452,12 @@ fun AstraHomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // Read in the layer phase; app and overview transitions do not recompose.
+                .graphicsLayer {
+                    val scale = homeContentScale(homePresence())
+                    scaleX = scale
+                    scaleY = scale
+                }
                 // Reserve bar space even while another app has hidden the bars.
                 .windowInsetsPadding(
                     WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout),
@@ -1314,6 +1321,11 @@ private fun AppTile(
     val interactionSource = remember { MutableInteractionSource() }
     val rollSplit = Modifier.verticalSplitRoll(pageOffset)
     var launchBounds by remember(app.componentName) { mutableStateOf<AndroidRect?>(null) }
+    val iconTracking = if (pageOffset != null) {
+        LocalLaunchIconRegistry.current?.track(app) ?: Modifier
+    } else {
+        Modifier
+    }
 
     Column(
         modifier = modifier
@@ -1335,6 +1347,7 @@ private fun AppTile(
                 contentDescription = app.label,
                 modifier = Modifier
                     .size(56.dp)
+                    .then(iconTracking)
                     .clip(IconShape)
                     .onGloballyPositioned { coordinates ->
                         launchBounds = coordinates.androidBoundsInWindow()
@@ -1574,6 +1587,7 @@ private fun LargeFolderIcon(
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
     var launchBounds by remember(app.componentName) { mutableStateOf<AndroidRect?>(null) }
     val interactionSource = remember { MutableInteractionSource() }
+    val iconTracking = LocalLaunchIconRegistry.current?.track(app) ?: Modifier
     Box {
         Image(
             bitmap = app.icon,
@@ -1582,6 +1596,7 @@ private fun LargeFolderIcon(
                 .fillMaxSize()
                 .padding(4.dp)
                 .aspectRatio(1f)
+                .then(iconTracking)
                 .clip(IconShape)
                 .onGloballyPositioned { coordinates ->
                     launchBounds = coordinates.androidBoundsInWindow()
@@ -1688,11 +1703,14 @@ private fun FavoriteDockItem(
                 label = "favorite-dock-slot-$index",
             ) { displayedApp ->
                 if (displayedApp != null) {
+                    val iconTracking =
+                        LocalLaunchIconRegistry.current?.track(displayedApp) ?: Modifier
                     Image(
                         bitmap = displayedApp.icon,
                         contentDescription = displayedApp.label,
                         modifier = Modifier
                             .size(52.dp)
+                            .then(iconTracking)
                             .clip(IconShape)
                             .onGloballyPositioned { coordinates ->
                                 launchBounds = coordinates.androidBoundsInWindow()

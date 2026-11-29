@@ -1,7 +1,9 @@
 package dev.kumutuk.astra
 
 import android.graphics.Rect as AndroidRect
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -12,6 +14,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -54,17 +57,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 private val HomeFolderSurface = Color(0xE61B202B)
@@ -233,98 +237,168 @@ private fun HomeFolderTile(
 internal fun HomeFolderDialog(
     folder: HomeFolder,
     apps: List<LauncherApp>,
+    sourceBounds: Rect?,
     onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
     onRemoveApp: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var visible by remember(folder.id) { mutableStateOf(false) }
-    var closing by remember(folder.id) { mutableStateOf(false) }
     val byKey = remember(apps) { apps.associateBy { it.componentKey } }
     val folderApps = remember(folder, byKey) { folder.appKeys.mapNotNull(byKey::get) }
 
-    LaunchedEffect(folder.id) {
-        visible = true
+    var targetBounds by remember(folder.id) { mutableStateOf<Rect?>(null) }
+    var animationReady by remember(folder.id) { mutableStateOf(false) }
+    var closing by remember(folder.id) { mutableStateOf(false) }
+    var startScaleX by remember(folder.id) { mutableStateOf(0.84f) }
+    var startScaleY by remember(folder.id) { mutableStateOf(0.84f) }
+    var startTranslationX by remember(folder.id) { mutableStateOf(0f) }
+    var startTranslationY by remember(folder.id) { mutableStateOf(0f) }
+
+    val scaleX = remember(folder.id) { Animatable(1f) }
+    val scaleY = remember(folder.id) { Animatable(1f) }
+    val translationX = remember(folder.id) { Animatable(0f) }
+    val translationY = remember(folder.id) { Animatable(0f) }
+    val scrimProgress = remember(folder.id) { Animatable(0f) }
+    val surfaceAlpha = remember(folder.id) { Animatable(0f) }
+
+    LaunchedEffect(targetBounds, sourceBounds) {
+        val destination = targetBounds ?: return@LaunchedEffect
+        if (animationReady) return@LaunchedEffect
+
+        val origin = sourceBounds
+            ?.takeIf { it.width > 0f && it.height > 0f }
+            ?.let { source ->
+                calculateHomeFolderMorphOrigin(
+                    sourceLeft = source.left,
+                    sourceTop = source.top,
+                    sourceWidth = source.width,
+                    sourceHeight = source.height,
+                    targetLeft = destination.left,
+                    targetTop = destination.top,
+                    targetWidth = destination.width,
+                    targetHeight = destination.height,
+                )
+            } ?: HomeFolderMorphOrigin(
+                scaleX = 0.84f,
+                scaleY = 0.84f,
+                translationX = 0f,
+                translationY = 0f,
+            )
+
+        startScaleX = origin.scaleX
+        startScaleY = origin.scaleY
+        startTranslationX = origin.translationX
+        startTranslationY = origin.translationY
+        scaleX.snapTo(origin.scaleX)
+        scaleY.snapTo(origin.scaleY)
+        translationX.snapTo(origin.translationX)
+        translationY.snapTo(origin.translationY)
+        surfaceAlpha.snapTo(0.94f)
+        animationReady = true
+
+        coroutineScope {
+            launch { scaleX.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 440f)) }
+            launch { scaleY.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 440f)) }
+            launch { translationX.animateTo(0f, spring(dampingRatio = 0.88f, stiffness = 440f)) }
+            launch { translationY.animateTo(0f, spring(dampingRatio = 0.88f, stiffness = 440f)) }
+            launch { scrimProgress.animateTo(0.56f, tween(190)) }
+            launch { surfaceAlpha.animateTo(1f, tween(120)) }
+        }
     }
 
     val close: () -> Unit = {
         if (!closing) {
             closing = true
             scope.launch {
-                visible = false
-                delay(190)
+                if (animationReady) {
+                    coroutineScope {
+                        launch { scaleX.animateTo(startScaleX, tween(190)) }
+                        launch { scaleY.animateTo(startScaleY, tween(190)) }
+                        launch { translationX.animateTo(startTranslationX, tween(190)) }
+                        launch { translationY.animateTo(startTranslationY, tween(190)) }
+                        launch { scrimProgress.animateTo(0f, tween(170)) }
+                        launch { surfaceAlpha.animateTo(0.88f, tween(150)) }
+                    }
+                }
                 onDismiss()
             }
         }
     }
 
-    Dialog(
-        onDismissRequest = close,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    BackHandler(enabled = true, onBack = close)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(20f),
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0x88000000)),
-            contentAlignment = Alignment.Center,
+                .background(Color.Black.copy(alpha = scrimProgress.value))
+                .clickable { close() },
+        )
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.9f)
+                .widthIn(max = 380.dp)
+                .heightIn(max = 560.dp)
+                .onGloballyPositioned { coordinates ->
+                    if (targetBounds == null) {
+                        targetBounds = coordinates.boundsInRoot()
+                    }
+                }
+                .graphicsLayer {
+                    transformOrigin = TransformOrigin.Center
+                    scaleX = scaleX.value
+                    scaleY = scaleY.value
+                    translationX = translationX.value
+                    translationY = translationY.value
+                    alpha = surfaceAlpha.value
+                    shadowElevation = if (animationReady) 18.dp.toPx() else 0f
+                    shape = HomeFolderShape
+                    clip = true
+                },
+            shape = HomeFolderShape,
+            color = HomeFolderSurface,
+            tonalElevation = 10.dp,
         ) {
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(160)) + scaleIn(
-                    animationSpec = spring(
-                        dampingRatio = 0.78f,
-                        stiffness = Spring.StiffnessLow,
-                    ),
-                    initialScale = 0.84f,
-                ),
-                exit = fadeOut(tween(140)) + scaleOut(tween(150), targetScale = 0.9f),
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth(0.9f)
-                        .widthIn(max = 380.dp)
-                        .heightIn(max = 560.dp),
-                    shape = HomeFolderShape,
-                    color = HomeFolderSurface,
-                    tonalElevation = 10.dp,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = folder.name,
-                                modifier = Modifier.weight(1f),
-                                color = HomeFolderText,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            IconButton(onClick = close) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Klasörü kapat",
-                                    tint = HomeFolderMuted,
-                                )
-                            }
-                        }
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 76.dp),
-                            contentPadding = PaddingValues(bottom = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            items(folderApps, key = { it.listKey }) { app ->
-                                HomeFolderAppItem(
-                                    app = app,
-                                    onClick = { bounds -> onLaunchApp(app, bounds) },
-                                    onRemove = { onRemoveApp(app.componentKey) },
-                                )
-                            }
-                        }
+                    Text(
+                        text = folder.name,
+                        modifier = Modifier.weight(1f),
+                        color = HomeFolderText,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    IconButton(onClick = close) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Klasörü kapat",
+                            tint = HomeFolderMuted,
+                        )
+                    }
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 76.dp),
+                    contentPadding = PaddingValues(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    items(folderApps, key = { it.listKey }) { app ->
+                        HomeFolderAppItem(
+                            app = app,
+                            onClick = { bounds -> onLaunchApp(app, bounds) },
+                            onRemove = { onRemoveApp(app.componentKey) },
+                        )
                     }
                 }
             }

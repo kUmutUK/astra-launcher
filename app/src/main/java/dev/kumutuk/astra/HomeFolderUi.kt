@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
@@ -242,10 +243,25 @@ internal fun HomeFolderDialog(
     onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
     onRemoveApp: (String) -> Unit,
     onDismiss: () -> Unit,
+    addableApps: List<LauncherApp> = apps,
+    onAddApp: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val byKey = remember(apps) { apps.associateBy { it.componentKey } }
     val folderApps = remember(folder, byKey) { folder.appKeys.mapNotNull(byKey::get) }
+    var addingApps by remember(folder.id) { mutableStateOf(false) }
+    var addQuery by remember(folder.id) { mutableStateOf("") }
+    val selectableApps = remember(addableApps, folder.appKeys, addQuery) {
+        val selected = folder.appKeys.toHashSet()
+        addableApps.asSequence()
+            .filterNot { it.componentKey in selected }
+            .filter {
+                addQuery.isBlank() ||
+                    it.label.contains(addQuery, ignoreCase = true) ||
+                    it.packageName.contains(addQuery, ignoreCase = true)
+            }
+            .toList()
+    }
 
     var targetBounds by remember(folder.id) { mutableStateOf<Rect?>(null) }
     var animationReady by remember(folder.id) { mutableStateOf(false) }
@@ -388,6 +404,14 @@ internal fun HomeFolderDialog(
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    if (onAddApp != null) {
+                        TextButton(
+                            enabled = folder.appKeys.size < MAX_FOLDER_APPS,
+                            onClick = { addingApps = !addingApps },
+                        ) {
+                            Text(if (addingApps) "Bitti" else "Uygulama ekle")
+                        }
+                    }
                     IconButton(onClick = close) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -396,18 +420,74 @@ internal fun HomeFolderDialog(
                         )
                     }
                 }
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 76.dp),
-                    contentPadding = PaddingValues(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    items(folderApps, key = { it.listKey }) { app ->
-                        HomeFolderAppItem(
-                            app = app,
-                            onClick = { bounds -> onLaunchApp(app, bounds) },
-                            onRemove = { onRemoveApp(app.componentKey) },
+                if (addingApps && onAddApp != null) {
+                    OutlinedTextField(
+                        value = addQuery,
+                        onValueChange = { addQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Uygulama ara") },
+                    )
+                    if (selectableApps.isEmpty()) {
+                        Text(
+                            text = if (folder.appKeys.size >= MAX_FOLDER_APPS) {
+                                "Büyük klasör dolu (18/18)"
+                            } else {
+                                "Eklenecek başka uygulama bulunamadı"
+                            },
+                            modifier = Modifier.padding(vertical = 18.dp),
+                            color = HomeFolderMuted,
                         )
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 76.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                            contentPadding = PaddingValues(bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(selectableApps, key = { it.listKey }) { app ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(HomeFolderShape)
+                                        .clickable { onAddApp(app.componentKey) }
+                                        .padding(vertical = 7.dp, horizontal = 3.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Image(
+                                        bitmap = app.icon,
+                                        contentDescription = app.label,
+                                        modifier = Modifier.size(48.dp).clip(HomeIconShape),
+                                    )
+                                    Text(
+                                        text = app.label,
+                                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                        color = HomeFolderText,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Text("Ekle", color = HomeFolderEdge, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 76.dp),
+                        contentPadding = PaddingValues(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        items(folderApps, key = { it.listKey }) { app ->
+                            HomeFolderAppItem(
+                                app = app,
+                                onClick = { bounds -> onLaunchApp(app, bounds) },
+                                onRemove = { onRemoveApp(app.componentKey) },
+                            )
+                        }
                     }
                 }
             }

@@ -480,8 +480,9 @@ internal fun AstraHomeScreen(
         }
     }
 
-    // The system wallpaper shows through; only a scrim is drawn on top of it.
-    Box(
+    Box(modifier = Modifier.fillMaxSize()) {
+        // The system wallpaper shows through; only a scrim is drawn on top of it.
+        Box(
         modifier = Modifier
             .fillMaxSize()
             // Read the animated value in the draw phase, not during composition.
@@ -915,6 +916,7 @@ internal fun AstraHomeScreen(
             },
             onDismiss = { showModeDialog = false },
         )
+    }
     }
 }
 

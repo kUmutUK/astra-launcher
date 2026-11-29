@@ -362,7 +362,7 @@ pinned_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/PinnedApps.kt").read
 for required in (
     "MAX_HOME_SHORTCUTS = 48",
     "HOME_PAGE_CAPACITY = 16",
-    "HOME_WIDGET_PAGE_CAPACITY = 12",
+    "HOME_WIDGET_PAGE_CAPACITY = 8",
     "HOME_WIDGET_FOLDER_PAGE_CAPACITY = 4",
     "HOME_WIDGET_USER_FOLDER_PAGE_CAPACITY = 1",
     "splitHomeShortcutKeys",

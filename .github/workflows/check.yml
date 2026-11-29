@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: astra-rust-check-\${{ github.ref }}
+  group: astra-rust-check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -82,10 +82,10 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: astra-rust-debug-\${{ github.sha }}
+          name: astra-rust-debug-${{ github.sha }}
           path: |
             app/build/outputs/apk/debug/app-debug.apk
-            \${{ runner.temp }}/app-debug.apk.sha256
+            ${{ runner.temp }}/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -108,9 +108,9 @@ jobs:
       - name: Upload preview APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: astra-rust-preview-\${{ github.sha }}
+          name: astra-rust-preview-${{ github.sha }}
           path: |
             app/build/outputs/apk/preview/app-preview.apk
-            \${{ runner.temp }}/app-preview.apk.sha256
+            ${{ runner.temp }}/app-preview.apk.sha256
           if-no-files-found: error
           retention-days: 14

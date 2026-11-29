@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: astra-rust-release-\${{ github.ref }}
+  group: astra-rust-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -38,7 +38,7 @@ jobs:
       - name: Require successful CI for this exact source commit
         shell: bash
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           ci_runs="$(gh run list --workflow check.yml --branch main --commit "$GITHUB_SHA" \
@@ -100,7 +100,7 @@ jobs:
       - name: Upload release candidate
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: astra-rust-\${{ github.ref_name }}
+          name: astra-rust-${{ github.ref_name }}
           path: |
             app/build/outputs/apk/release/app-release-unsigned.apk
             app-release-unsigned.apk.sha256

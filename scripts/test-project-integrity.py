@@ -104,7 +104,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.18.7-dev":
+if source_version != "0.18.8-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -236,8 +236,8 @@ for required in (
 if "homeReturnSerial" in main_activity or "awaitingHomeReturnAnimation" in main_activity:
     fail("HOME must not run a launcher-owned re-entry animation")
 
-if "versionCode = 37" not in app_build or 'versionName = "0.18.7-dev"' not in app_build:
-    fail("Quickstep transition diagnostics must increment the app version")
+if "versionCode = 38" not in app_build or 'versionName = "0.18.8-dev"' not in app_build:
+    fail("the split Roll update must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")

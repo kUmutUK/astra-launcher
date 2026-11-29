@@ -1,3 +1,12 @@
+## 0.18.8-dev
+
+- Make the left/right split visible: each panel now folds by up to 28% of its width, peaking halfway through a swipe and returning to zero at both resting positions.
+- Remove the two black seam lines drawn during the page turn.
+- Settle the pager on its current page when the HOME intent arrives, so a half-turned page is not carried over.
+- Add unit tests for the split curve.
+- Increment Android versionCode to 38.
+- Not yet verified on a device.
+
 ## 0.18.6-dev
 
 - Reserve MainActivity exclusively for Android's selected HOME role; first-run setup now uses a separate LauncherSetupActivity.

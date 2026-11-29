@@ -152,21 +152,23 @@ private const val LARGE_FOLDER_COLUMNS = 3
 
 /**
  * Draws a home surface as two independently clipped panels. Each panel folds
- * around its outside edge so the vertical center seam opens with pager progress.
- * Pager state is read in the draw phase, avoiding per-frame composition work.
+ * toward its outside edge, so a vertical center seam opens mid-swipe and closes
+ * again as the page settles. Pager state is read in the draw phase, avoiding
+ * per-frame composition work.
  */
 private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
     if (pageOffset == null) return this
 
     return drawWithContent {
         val amount = pageOffset.value.absoluteValue.coerceIn(0f, 1f)
-        if (amount < 0.001f || size.width <= 1f || size.height <= 1f) {
+        val fold = splitFold(amount)
+        if (fold == 0f || size.width <= 1f || size.height <= 1f) {
             drawContent()
             return@drawWithContent
         }
 
         val center = size.width * 0.5f
-        val panelScale = 1f - 0.12f * amount
+        val panelScale = 1f - fold
         val middleY = size.height * 0.5f
 
         // Transform each original source half first, then clip in transformed
@@ -202,23 +204,6 @@ private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
         }) {
             this@drawWithContent.drawContent()
         }
-
-        // The gap and inner-edge shade make the split visible without shadows.
-        val seamAlpha = 0.24f * amount
-        val leftSeamX = center * panelScale
-        val rightSeamX = size.width - center * panelScale
-        drawLine(
-            color = Color.Black.copy(alpha = seamAlpha),
-            start = Offset(leftSeamX, 0f),
-            end = Offset(leftSeamX, size.height),
-            strokeWidth = 1.5f,
-        )
-        drawLine(
-            color = Color.Black.copy(alpha = seamAlpha),
-            start = Offset(rightSeamX, 0f),
-            end = Offset(rightSeamX, size.height),
-            strokeWidth = 1.5f,
-        )
     }
 }
 
@@ -366,6 +351,9 @@ fun AstraHomeScreen(
             query = ""
             keyboardController?.hide()
             focusManager.clearFocus()
+            // Never carry a half-turned page into the next visit. This settles on
+            // the current page and resets the roll and split to their rest values.
+            pagerState.scrollToPage(pagerState.currentPage)
         }
     }
 

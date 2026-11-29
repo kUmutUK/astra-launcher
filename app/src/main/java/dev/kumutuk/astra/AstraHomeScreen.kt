@@ -31,6 +31,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -46,6 +47,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -69,6 +71,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -87,6 +90,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -101,6 +105,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -113,6 +118,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -125,6 +131,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.metrics.performance.PerformanceMetricsState
@@ -267,10 +274,21 @@ fun AstraHomeScreen(
     onToggleFolder: (LauncherApp) -> Unit,
     onMoveFavorite: (LauncherApp, Int) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
+    homeOrderKeys: List<String>,
+    homeFolders: List<HomeFolder>,
+    onHomeDrop: (String, String, Boolean, Boolean) -> Unit,
+    onRemoveAppFromFolder: (String, String) -> Unit,
+    onRenameHomeFolder: (String, String) -> Unit,
     onLauncherModeChange: (LauncherMode) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val homeItemBounds = remember { mutableStateMapOf<String, ComposeRect>() }
+    var draggingAppKey by remember { mutableStateOf<String?>(null) }
+    var dragPosition by remember { mutableStateOf<Offset?>(null) }
+    var dragTargetKey by remember { mutableStateOf<String?>(null) }
+    var dragTargetFolderId by remember { mutableStateOf<String?>(null) }
+    var openedHomeFolder by remember { mutableStateOf<HomeFolder?>(null) }
     // Both modes enter on the desktop. Drawer mode exposes all apps only
     // after the user opens the swipe-up drawer.
     var isDrawerOpen by remember(launcherMode) {
@@ -300,23 +318,34 @@ fun AstraHomeScreen(
     val folderComponents = remember(folderApps) {
         folderApps.mapTo(HashSet()) { it.componentName }
     }
+    val userFolderComponents = remember(homeFolders) {
+        homeFolders.flatMapTo(HashSet()) { it.appKeys }
+    }
+    val orderedHomeFolders = remember(homeFolders, homeOrderKeys) {
+        val positions = homeOrderKeys.withIndex().associate { it.value to it.index }
+        homeFolders.sortedBy { positions[homeFolderItemKey(it.id)] ?: Int.MAX_VALUE }
+    }
 
-    val desktopAppKeys = remember(apps, pinnedApps, folderApps, launcherMode) {
+    val desktopAppKeys = remember(apps, pinnedApps, folderApps, launcherMode, userFolderComponents) {
         selectDesktopAppKeys(
             mode = launcherMode,
             allAppKeys = apps.map { it.componentKey },
             pinnedKeys = pinnedApps.map { it.componentKey },
             folderKeys = folderApps.map { it.componentKey },
-        )
+        ).filterNot(userFolderComponents::contains)
     }
-    val desktopApps = remember(apps, desktopAppKeys) {
+    val orderedDesktopAppKeys = remember(desktopAppKeys, homeOrderKeys) {
+        val available = desktopAppKeys.toHashSet()
+        homeOrderKeys.filter { it in available } + desktopAppKeys.filterNot(available::contains)
+    }
+    val desktopApps = remember(apps, orderedDesktopAppKeys) {
         val appsByKey = apps.associateBy { it.componentKey }
-        desktopAppKeys.mapNotNull(appsByKey::get)
+        orderedDesktopAppKeys.mapNotNull(appsByKey::get)
     }
-    val firstPageCapacity = if (folderApps.isNotEmpty()) {
-        HOME_WIDGET_FOLDER_PAGE_CAPACITY
-    } else {
-        HOME_WIDGET_PAGE_CAPACITY
+    val firstPageCapacity = when {
+        homeFolders.isNotEmpty() -> HOME_WIDGET_USER_FOLDER_PAGE_CAPACITY
+        folderApps.isNotEmpty() -> HOME_WIDGET_FOLDER_PAGE_CAPACITY
+        else -> HOME_WIDGET_PAGE_CAPACITY
     }
     val homePages = remember(desktopApps, firstPageCapacity) {
         splitHomePages(items = desktopApps, firstPageSize = firstPageCapacity)
@@ -324,6 +353,49 @@ fun AstraHomeScreen(
     val homePageCount = homePages.size
     val largeFolders = remember(folderApps) { splitIntoLargeFolders(folderApps) }
     val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
+
+    val completeHomeDrag: (LauncherApp) -> Unit = { draggedApp ->
+        val position = dragPosition
+        if (position != null) {
+            val folderTarget = orderedHomeFolders.firstOrNull { folder ->
+                homeItemBounds[homeFolderItemKey(folder.id)]?.contains(position) == true
+            }
+            if (folderTarget != null) {
+                onHomeDrop(
+                    draggedApp.componentKey,
+                    homeFolderItemKey(folderTarget.id),
+                    false,
+                    false,
+                )
+            } else {
+                val targetApp = desktopApps.firstOrNull { candidate ->
+                    candidate.componentKey != draggedApp.componentKey &&
+                        homeItemBounds[candidate.componentKey]?.contains(position) == true
+                }
+                if (targetApp != null) {
+                    val targetBounds = homeItemBounds[targetApp.componentKey]
+                    if (targetBounds != null) {
+                        val nearCenter =
+                            (position.x - targetBounds.center.x).absoluteValue <= targetBounds.width * 0.23f &&
+                                (position.y - targetBounds.center.y).absoluteValue <= targetBounds.height * 0.23f
+                        val after = position.y > targetBounds.center.y ||
+                            ((position.y - targetBounds.center.y).absoluteValue <= targetBounds.height * 0.18f &&
+                                position.x > targetBounds.center.x)
+                        onHomeDrop(
+                            draggedApp.componentKey,
+                            targetApp.componentKey,
+                            nearCenter,
+                            after,
+                        )
+                    }
+                }
+            }
+        }
+        draggingAppKey = null
+        dragPosition = null
+        dragTargetKey = null
+        dragTargetFolderId = null
+    }
 
     // Attach interaction labels without reading animated progress every frame.
     val view = LocalView.current
@@ -334,6 +406,7 @@ fun AstraHomeScreen(
         snapshotFlow {
             when {
                 isDrawerOpen -> "drawer"
+                draggingAppKey != null -> "home_drag"
                 pagerState.isScrollInProgress -> "home_roll"
                 else -> "idle"
             }
@@ -580,6 +653,12 @@ fun AstraHomeScreen(
                                 showPinAction = launcherMode == LauncherMode.DRAWER,
                                 isFavorite = app.componentName in favoriteComponents,
                                 isInFolder = app.componentName in folderComponents,
+                                isInHomeFolder = app.componentKey in userFolderComponents,
+                                onRemoveHomeFolder = {
+                                    homeFolders.firstOrNull { app.componentKey in it.appKeys }?.let { folder ->
+                                        onRemoveAppFromFolder(app.componentKey, folder.id)
+                                    }
+                                },
                                 onClick = { sourceBounds ->
                                     launchedFromDrawer = true
                                     keyboardController?.hide()
@@ -648,6 +727,18 @@ fun AstraHomeScreen(
                                     }
                                 }
                             }
+                            if (page == 0 && orderedHomeFolders.isNotEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    HomeFolderRow(
+                                        folders = orderedHomeFolders,
+                                        apps = apps,
+                                        onOpenFolder = { openedHomeFolder = it },
+                                        onRenameFolder = onRenameHomeFolder,
+                                        onBoundsChanged = { key, bounds -> homeItemBounds[key] = bounds },
+                                        dropTargetFolderId = dragTargetFolderId,
+                                    )
+                                }
+                            }
                             if (page == 0 && folderApps.isNotEmpty()) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
                                     LargeFolderRow(
@@ -660,7 +751,9 @@ fun AstraHomeScreen(
                                         )
                                 }
                             }
-                            if (pageApps.isEmpty() && (page != 0 || folderApps.isEmpty())) {
+                            if (pageApps.isEmpty() &&
+                                (page != 0 || (folderApps.isEmpty() && homeFolders.isEmpty()))
+                            ) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
                                     EmptyHomeShortcuts(
                                         modifier = Modifier.fillMaxWidth(),
@@ -686,6 +779,41 @@ fun AstraHomeScreen(
                                     onTogglePinned = { onTogglePinned(app) },
                                     onToggleFavorite = { onToggleFavorite(app) },
                                     onToggleFolder = { onToggleFolder(app) },
+                                    dragEnabled = !isDrawerOpen,
+                                    showActionMenu = true,
+                                    isDragging = draggingAppKey == app.componentKey,
+                                    isDropTarget = dragTargetKey == app.componentKey,
+                                    onBoundsChanged = { key, bounds -> homeItemBounds[key] = bounds },
+                                    onDragStart = { dragged ->
+                                        draggingAppKey = dragged.componentKey
+                                        dragPosition = null
+                                        dragTargetKey = null
+                                        dragTargetFolderId = null
+                                    },
+                                    onDragMove = { _, position ->
+                                        dragPosition = position
+                                        val folderTarget = orderedHomeFolders.firstOrNull { folder ->
+                                            homeItemBounds[homeFolderItemKey(folder.id)]?.contains(position) == true
+                                        }
+                                        val appTarget = if (folderTarget == null) {
+                                            desktopApps.firstOrNull { candidate ->
+                                                candidate.componentKey != draggingAppKey &&
+                                                    homeItemBounds[candidate.componentKey]?.contains(position) == true
+                                            }
+                                        } else null
+                                        val nextFolderId = folderTarget?.id
+                                        val nextAppKey = appTarget?.componentKey
+                                        if (dragTargetFolderId != nextFolderId) dragTargetFolderId = nextFolderId
+                                        val nextTarget = nextAppKey ?: nextFolderId?.let(::homeFolderItemKey)
+                                        if (dragTargetKey != nextTarget) dragTargetKey = nextTarget
+                                    },
+                                    onDragEnd = completeHomeDrag,
+                                    onDragCancel = {
+                                        draggingAppKey = null
+                                        dragPosition = null
+                                        dragTargetKey = null
+                                        dragTargetFolderId = null
+                                    },
                                 )
                             }
                         }
@@ -723,6 +851,52 @@ fun AstraHomeScreen(
                 }
             }
         }
+        val draggedApp = draggingAppKey?.let { key ->
+            apps.firstOrNull { it.componentKey == key }
+        }
+        val density = LocalDensity.current
+        if (draggedApp != null) {
+            Image(
+                bitmap = draggedApp.icon,
+                contentDescription = draggedApp.label,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset {
+                        val position = dragPosition
+                        if (position == null) {
+                            IntOffset(-1000, -1000)
+                        } else {
+                            IntOffset(
+                                position.x.roundToInt() - with(density) { 32.dp.roundToPx() },
+                                position.y.roundToInt() - with(density) { 32.dp.roundToPx() },
+                            )
+                        }
+                    }
+                    .size(64.dp)
+                    .graphicsLayer {
+                        val active = dragPosition != null
+                        alpha = if (active) 0.96f else 0f
+                        scaleX = if (active) 1.06f else 0.92f
+                        scaleY = if (active) 1.06f else 0.92f
+                        shadowElevation = if (active) 22.dp.toPx() else 0f
+                        shape = IconShape
+                        clip = true
+                    },
+            )
+        }
+    }
+
+    val activeHomeFolder = openedHomeFolder?.let { opened ->
+        homeFolders.firstOrNull { it.id == opened.id }
+    }
+    activeHomeFolder?.let { folder ->
+        HomeFolderDialog(
+            folder = folder,
+            apps = apps,
+            onLaunchApp = onLaunchApp,
+            onRemoveApp = { appKey -> onRemoveAppFromFolder(appKey, folder.id) },
+            onDismiss = { openedHomeFolder = null },
+        )
     }
 
     if (showModeDialog) {
@@ -1318,15 +1492,35 @@ private fun AppTile(
     showPinAction: Boolean,
     isFavorite: Boolean,
     isInFolder: Boolean,
+    isInHomeFolder: Boolean = false,
+    onRemoveHomeFolder: () -> Unit = {},
     onClick: (AndroidRect?) -> Unit,
     onTogglePinned: () -> Unit,
     onToggleFavorite: () -> Unit,
     onToggleFolder: () -> Unit,
+    dragEnabled: Boolean = false,
+    showActionMenu: Boolean = false,
+    isDragging: Boolean = false,
+    isDropTarget: Boolean = false,
+    onBoundsChanged: ((String, ComposeRect) -> Unit)? = null,
+    onDragStart: (LauncherApp) -> Unit = {},
+    onDragMove: (LauncherApp, Offset) -> Unit = { _, _ -> },
+    onDragEnd: (LauncherApp) -> Unit = {},
+    onDragCancel: () -> Unit = {},
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     val rollSplit = Modifier.verticalSplitRoll(pageOffset)
     var launchBounds by remember(app.componentName) { mutableStateOf<AndroidRect?>(null) }
+    var tileCoordinates by remember(app.componentName) { mutableStateOf<LayoutCoordinates?>(null) }
+    val dragScale by animateFloatAsState(
+        targetValue = if (isDragging) 1.08f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "app-drag-scale",
+    )
     val iconTracking = if (pageOffset != null) {
         LocalLaunchIconRegistry.current?.track(app) ?: Modifier
     } else {
@@ -1338,12 +1532,44 @@ private fun AppTile(
             .then(rollSplit)
             .fillMaxWidth()
             .pressScale(interactionSource)
+            .graphicsLayer {
+                scaleX = dragScale
+                scaleY = dragScale
+                alpha = if (isDragging) 0.38f else 1f
+                shadowElevation = if (isDragging) 18.dp.toPx() else 0f
+            }
+            .border(
+                width = if (isDropTarget) 2.dp else 0.dp,
+                color = if (isDropTarget) AstraTeal else Color.Transparent,
+                shape = RoundedCornerShape(18.dp),
+            )
             .clip(RoundedCornerShape(18.dp))
             .combinedClickable(
                 interactionSource = interactionSource,
                 onClick = { onClick(launchBounds) },
-                onLongClick = { menuExpanded = true },
+                onLongClick = if (dragEnabled) null else ({ menuExpanded = true }),
             )
+            .pointerInput(app.componentKey, dragEnabled) {
+                if (dragEnabled) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = {
+                            menuExpanded = false
+                            onDragStart(app)
+                        },
+                        onDragEnd = { onDragEnd(app) },
+                        onDragCancel = onDragCancel,
+                    ) { change, _ ->
+                        change.consume()
+                        tileCoordinates?.localToRoot(change.position)?.let { position ->
+                            onDragMove(app, position)
+                        }
+                    }
+                }
+            }
+            .onGloballyPositioned { coordinates ->
+                tileCoordinates = coordinates
+                onBoundsChanged?.invoke(app.componentKey, coordinates.boundsInRoot())
+            }
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -1371,6 +1597,24 @@ private fun AppTile(
                         tint = AstraSurface,
                         modifier = Modifier.padding(3.dp),
                     )
+                }
+            }
+            if (showActionMenu) {
+                Surface(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .align(Alignment.BottomEnd),
+                    shape = CircleShape,
+                    color = Glass,
+                ) {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "${app.label} seçenekleri",
+                            tint = AstraText,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
         }
@@ -1407,13 +1651,23 @@ private fun AppTile(
                     onToggleFavorite()
                 },
             )
-            DropdownMenuItem(
-                text = { Text(if (isInFolder) "Klasörden çıkar" else "Büyük klasöre ekle") },
-                onClick = {
-                    menuExpanded = false
-                    onToggleFolder()
-                },
-            )
+            if (isInHomeFolder) {
+                DropdownMenuItem(
+                    text = { Text("Klasörden çıkar") },
+                    onClick = {
+                        menuExpanded = false
+                        onRemoveHomeFolder()
+                    },
+                )
+            } else {
+                DropdownMenuItem(
+                    text = { Text(if (isInFolder) "Klasörden çıkar" else "Büyük klasöre ekle") },
+                    onClick = {
+                        menuExpanded = false
+                        onToggleFolder()
+                    },
+                )
+            }
         }
     }
 }

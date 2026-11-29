@@ -6,7 +6,7 @@ This stage keeps the working Compose Roll transition and its left/right split un
 
 ## Capture on the HONOR 200
 
-Install the 0.18.0-dev **debug APK** for frame logs, then run:
+Install the 0.19.0-dev **debug APK** for frame logs, then run:
 
 ```bash
 adb logcat -c
@@ -19,9 +19,10 @@ While the log is open, perform the same repeatable sequence:
 2. Swipe between home pages slowly several times.
 3. Flick quickly, reverse direction mid-swipe, and repeat at both page edges.
 4. Open and close the app drawer a few times.
-5. Leave the launcher idle again.
+5. Long-press and drag a desktop icon, reorder two icons, create a folder, then open and close that folder repeatedly.
+6. Leave the launcher idle again.
 
-Stop the log capture with Ctrl+C and share the `AstraJank` lines. The log includes frame duration and the tagged interaction state (`home_roll`, `drawer`, or `idle`). JankStats is enabled only in debug builds, and healthy frames are not logged. Use the release-optimised, debug-signed **preview APK** for smoothness comparisons; it omits debug-only frame logging.
+Stop the log capture with Ctrl+C and share the `AstraJank` lines. The log includes frame duration and the tagged interaction state (`home_roll`, `home_drag`, `drawer`, or `idle`). JankStats is enabled only in debug builds, and healthy frames are not logged. Use the release-optimised, debug-signed **preview APK** for smoothness comparisons; it omits debug-only frame logging.
 
 For deeper diagnosis, record an Android Studio **System Trace** while repeating the same sequence. Inspect the Display/Janky frames track and compare the main thread, RenderThread, and GPU completion. This tells us whether missed frames are dominated by app CPU work or rendering/GPU work.
 

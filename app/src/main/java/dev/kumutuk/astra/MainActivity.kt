@@ -59,6 +59,8 @@ class MainActivity : ComponentActivity() {
     private val pinnedApps = mutableStateOf<List<LauncherApp>>(emptyList())
     private val folderApps = mutableStateOf<List<LauncherApp>>(emptyList())
     private val folderNames = mutableStateOf<List<String>>(emptyList())
+    private val homeOrderKeys = mutableStateOf<List<String>>(emptyList())
+    private val homeFolders = mutableStateOf<List<HomeFolder>>(emptyList())
     private val launcherMode = mutableStateOf(LauncherMode.STANDARD)
     private val homeLaunchSerial = mutableStateOf(0)
     private val homePresence = mutableFloatStateOf(1f)
@@ -75,6 +77,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var favoritesStore: FavoritesStore
     private lateinit var pinnedAppsStore: PinnedAppsStore
     private lateinit var largeFolderStore: LargeFolderStore
+    private lateinit var homeFoldersStore: HomeFoldersStore
     private lateinit var launcherModeStore: LauncherModeStore
     private var callbackRegistered = false
     private var jankStats: JankStats? = null
@@ -128,6 +131,7 @@ class MainActivity : ComponentActivity() {
         favoritesStore = FavoritesStore(this)
         pinnedAppsStore = PinnedAppsStore(this)
         largeFolderStore = LargeFolderStore(this)
+        homeFoldersStore = HomeFoldersStore(this)
         launcherModeStore = LauncherModeStore(this)
         folderNames.value = largeFolderStore.loadNames()
         launcherMode.value = launcherModeStore.load()
@@ -161,6 +165,11 @@ class MainActivity : ComponentActivity() {
                     onToggleFolder = ::toggleFolder,
                     onMoveFavorite = ::moveFavorite,
                     onRenameFolder = ::renameFolder,
+                    homeOrderKeys = homeOrderKeys.value,
+                    homeFolders = homeFolders.value,
+                    onHomeDrop = ::handleHomeDrop,
+                    onRemoveAppFromFolder = ::removeHomeFolderApp,
+                    onRenameHomeFolder = ::renameHomeFolder,
                     onLauncherModeChange = ::setLauncherMode,
                 )
                 }
@@ -381,6 +390,9 @@ class MainActivity : ComponentActivity() {
         val favoriteKeys = favoritesStore.prune(isLaunchableComponent)
         val pinnedKeys = pinnedAppsStore.prune(isLaunchableComponent)
         val folderKeys = largeFolderStore.prune(isLaunchableComponent)
+        val homeLayout = homeFoldersStore.reconcile(availableApps.map { it.componentKey })
+        homeFolders.value = homeLayout.folders
+        homeOrderKeys.value = homeLayout.orderKeys
         folderApps.value = resolveFolderApps(availableApps, folderKeys)
         favorites.value = resolveFavoriteApps(availableApps, favoriteKeys)
         pinnedApps.value = resolvePinnedApps(availableApps, pinnedKeys)
@@ -434,6 +446,34 @@ class MainActivity : ComponentActivity() {
 
     private fun renameFolder(index: Int, name: String) {
         folderNames.value = largeFolderStore.rename(index, name)
+    }
+
+    private fun handleHomeDrop(
+        sourceKey: String,
+        targetKey: String,
+        createFolder: Boolean,
+        after: Boolean,
+    ) {
+        val snapshot = when {
+            targetKey.startsWith(HOME_FOLDER_ITEM_PREFIX) ->
+                homeFoldersStore.addToFolder(sourceKey, targetKey.removePrefix(HOME_FOLDER_ITEM_PREFIX))
+            createFolder -> homeFoldersStore.createFolder(sourceKey, targetKey)
+            else -> homeFoldersStore.move(sourceKey, targetKey, after)
+        }
+        homeFolders.value = snapshot.folders
+        homeOrderKeys.value = snapshot.orderKeys
+    }
+
+    private fun removeHomeFolderApp(appKey: String, folderId: String) {
+        val snapshot = homeFoldersStore.removeFromFolder(appKey, folderId)
+        homeFolders.value = snapshot.folders
+        homeOrderKeys.value = snapshot.orderKeys
+    }
+
+    private fun renameHomeFolder(folderId: String, name: String) {
+        val snapshot = homeFoldersStore.renameFolder(folderId, name)
+        homeFolders.value = snapshot.folders
+        homeOrderKeys.value = snapshot.orderKeys
     }
 
     private fun setLauncherMode(mode: LauncherMode) {

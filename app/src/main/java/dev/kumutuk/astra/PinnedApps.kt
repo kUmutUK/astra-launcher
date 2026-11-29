@@ -6,6 +6,7 @@ internal const val HOME_PAGE_CAPACITY = 16
 // Keep the clock/date page static while leaving room for its cards and dock.
 internal const val HOME_WIDGET_PAGE_CAPACITY = 12
 internal const val HOME_WIDGET_FOLDER_PAGE_CAPACITY = 4
+internal const val HOME_WIDGET_USER_FOLDER_PAGE_CAPACITY = 1
 
 /** Gives the widget page a smaller fixed app budget; later pages use the normal capacity. */
 internal fun <T> splitHomePages(

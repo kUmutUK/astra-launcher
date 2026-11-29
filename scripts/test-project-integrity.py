@@ -233,8 +233,10 @@ for required in (
 ):
     if required not in main_activity:
         fail(f"icon-origin app launch transition is missing: {required}")
-if "homeReturnSerial" in main_activity or "awaitingHomeReturnAnimation" in main_activity:
-    fail("HOME must not run a launcher-owned re-entry animation")
+if "animateHomePresence(1f" not in main_activity or "animateHomePresence(0f" not in main_activity:
+    fail("HOME must recede when covered and settle back to rest on resume")
+if "GestureNavContract.consume(intent)" not in main_activity:
+    fail("gesture HOME intents must be offered the closing app's icon position")
 
 if "versionCode = 38" not in app_build or 'versionName = "0.18.8-dev"' not in app_build:
     fail("the split Roll update must increment the app version")

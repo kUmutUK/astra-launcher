@@ -1,7 +1,14 @@
 # Astra Launcher
 
-**Current source snapshot: 0.18.6-dev**  
+**Current source snapshot: 0.18.7-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
+
+## 0.18.7-dev — Quickstep HOME transition diagnostics
+
+- Declare the privileged remote-transition permission as an optional system-build hook.
+- Report whether the device actually grants that permission in debug HOME lifecycle logs.
+- Document the boundary between app-owned icon launches and the system-owned Recents-to-HOME transition.
+- Do not apply a fake Compose scale correction when the platform does not delegate the HOME transition.
 
 ## 0.18.6-dev — Native HOME task separation
 

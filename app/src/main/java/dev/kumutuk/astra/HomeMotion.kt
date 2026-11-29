@@ -1,11 +1,11 @@
 package dev.kumutuk.astra
 
 /** Home content motion while an app or the system overview covers it. */
-internal const val HOME_RECEDED_SCALE = 0.88f
-internal const val HOME_RECEDED_ALPHA = 0.72f
+internal const val HOME_RECEDED_SCALE = 0.86f
+internal const val HOME_RECEDED_ALPHA = 0.66f
 
 internal const val HOME_LEAVE_DURATION_MS = 180L
-internal const val HOME_RETURN_DURATION_MS = 320L
+internal const val HOME_RETURN_DURATION_MS = 280L
 internal const val HOME_RETURN_DELAY_MS = 0L
 internal const val HOME_WAVE_DURATION_MS = 360L
 

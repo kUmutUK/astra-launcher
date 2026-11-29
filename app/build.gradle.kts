@@ -60,7 +60,15 @@ tasks.named("preBuild").configure {
 }
 
 dependencies {
-    // Official AndroidX GameActivity provides only the Android keyboard/input bridge.
-    // All Astra-owned application logic and UI are implemented in Rust.
+    // GameActivity extends AppCompatActivity and relies on the AndroidX runtime.
+    // Keep the complete upstream AndroidX host stack in the APK; Astra's UI and
+    // application logic remain Rust/egui.
+    implementation("androidx.appcompat:appcompat:1.8.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel:2.12.0")
+    implementation("androidx.lifecycle:lifecycle-livedata:2.12.0")
+    implementation("androidx.lifecycle:lifecycle-runtime:2.12.0")
+    implementation("androidx.core:core:1.19.1")
+    implementation("androidx.constraintlayout:constraintlayout:2.2.2")
+    implementation("androidx.fragment:fragment:1.9.1")
     implementation("androidx.games:games-activity:4.4.2")
 }

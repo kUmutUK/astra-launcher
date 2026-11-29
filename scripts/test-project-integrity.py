@@ -508,6 +508,8 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/HomeFolderMorphTest.kt").exi
     fail("home-folder origin-to-expanded morph geometry tests are missing")
 if "calculateHomeFolderMorphOrigin(" not in home_folder_ui or "Animatable(" not in home_folder_ui:
     fail("home folders must morph from their measured desktop tile in the HOME window")
+if "homeContentAlpha(homePresence())" not in home_folder_ui or "heightIn(min = 240.dp" not in home_folder_ui:
+    fail("expanded home folders must share HOME return motion and keep a visible expanded size")
 if "BackHandler(enabled = true, onBack = close)" not in home_folder_ui:
     fail("expanded home folders must close through the system Back action")
 

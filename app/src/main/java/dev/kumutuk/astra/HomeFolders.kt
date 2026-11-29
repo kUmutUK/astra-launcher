@@ -256,7 +256,7 @@ internal fun reconcileHomeLayout(
             key in available && key !in folderedApps
         }
     }.distinct()
-    val missingFolders = folders.map(::homeFolderItemKey).filterNot(validOrder::contains)
+    val missingFolders = folders.map { homeFolderItemKey(it.id) }.filterNot(validOrder::contains)
     val missingApps = availableAppKeys
         .filter { it !in folderedApps && it !in validOrder }
     return HomeLayoutSnapshot(validOrder + missingFolders + missingApps, folders)

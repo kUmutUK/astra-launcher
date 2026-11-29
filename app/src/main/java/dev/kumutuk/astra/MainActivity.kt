@@ -223,6 +223,7 @@ class MainActivity : ComponentActivity() {
     private fun logHomeTaskState(event: String) {
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
         val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val remoteTransitionPermission = QuickstepTransitionCapability.permissionStatus(this).logValue
         val selectedHome = runCatching {
             packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
         }.getOrNull()?.activityInfo?.let { info ->
@@ -232,6 +233,7 @@ class MainActivity : ComponentActivity() {
             TAG,
             "HOME_TASK event=$event taskId=$taskId root=$isTaskRoot " +
                 "roleHeld=${isHomeRoleHeld()} selectedHome=$selectedHome " +
+                "remoteTransitionPermission=$remoteTransitionPermission " +
                 "finishing=$isFinishing changingConfig=$isChangingConfigurations",
         )
     }

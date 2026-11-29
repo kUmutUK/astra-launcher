@@ -13,6 +13,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -62,6 +63,8 @@ class MainActivity : ComponentActivity() {
     private val homeLaunchSerial = mutableStateOf(0)
     private val homePresence = mutableFloatStateOf(1f)
     private var homeAnimator: ValueAnimator? = null
+    private val homeWave = mutableFloatStateOf(1f)
+    private var waveAnimator: ValueAnimator? = null
     private val launchIcons = LaunchIconRegistry()
     private val loader = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -139,7 +142,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             AstraTheme {
-                CompositionLocalProvider(LocalLaunchIconRegistry provides launchIcons) {
+                CompositionLocalProvider(
+                    LocalLaunchIconRegistry provides launchIcons,
+                    LocalHomeWave provides { homeWave.floatValue },
+                ) {
                 AstraHomeScreen(
                     apps = apps.value,
                     favorites = favorites.value,
@@ -176,7 +182,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        animateHomePresence(1f, HOME_RETURN_DURATION_MS)
+        animateHomePresence(1f, HOME_RETURN_DURATION_MS, HOME_RETURN_DELAY_MS)
+        playHomeWave()
         if (isHomeRoleHeld()) disableSetupEntry()
         logHomeTaskState("onResume")
         startJankTracking()
@@ -195,12 +202,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         logHomeTaskState("onStop")
+        if (!isChangingConfigurations) {
+            // HOME is hidden, so the next return starts from the beginning of the wave.
+            homeAnimator?.cancel()
+            waveAnimator?.cancel()
+            homePresence.floatValue = 0f
+            homeWave.floatValue = 0f
+        }
         super.onStop()
     }
 
     override fun onDestroy() {
         logHomeTaskState("onDestroy")
         homeAnimator?.cancel()
+        waveAnimator?.cancel()
         jankStats?.isTrackingEnabled = false
         jankStats = null
         mainHandler.removeCallbacks(refreshRunnable)
@@ -212,10 +227,24 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun animateHomePresence(target: Float, durationMs: Long) {
+    private fun playHomeWave() {
+        waveAnimator?.cancel()
+        if (homeWave.floatValue >= 1f) return
+        waveAnimator = ValueAnimator.ofFloat(homeWave.floatValue, 1f).apply {
+            duration = HOME_WAVE_DURATION_MS
+            startDelay = HOME_RETURN_DELAY_MS
+            // Each surface applies its own easing.
+            interpolator = LinearInterpolator()
+            addUpdateListener { homeWave.floatValue = it.animatedValue as Float }
+            start()
+        }
+    }
+
+    private fun animateHomePresence(target: Float, durationMs: Long, delayMs: Long = 0L) {
         homeAnimator?.cancel()
         homeAnimator = ValueAnimator.ofFloat(homePresence.floatValue, target).apply {
             duration = durationMs
+            startDelay = delayMs
             interpolator = DecelerateInterpolator(1.5f)
             addUpdateListener { homePresence.floatValue = it.animatedValue as Float }
             start()
@@ -226,6 +255,8 @@ class MainActivity : ComponentActivity() {
         // The system animates the window itself, and the icon must be measured at rest.
         homeAnimator?.cancel()
         homePresence.floatValue = 1f
+        waveAnimator?.cancel()
+        homeWave.floatValue = 1f
         val decorView = window.decorView
         // Two frames let a closing drawer give way to the desktop and apply the rest scale.
         decorView.postOnAnimation {

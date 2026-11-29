@@ -1,6 +1,7 @@
 package dev.kumutuk.astra
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeMotionTest {
@@ -12,6 +13,20 @@ class HomeMotionTest {
     @Test
     fun coveredHomeRecedes() {
         assertEquals(HOME_RECEDED_SCALE, homeContentScale(0f), 0.0001f)
+    }
+
+    @Test
+    fun waveEndsWithEveryRowAtRest() {
+        for (order in 0..8) {
+            assertEquals(1f, waveItemProgress(1f, order), 0.0001f)
+            assertEquals(0f, waveItemProgress(0f, order), 0f)
+        }
+        assertEquals(1f, waveItemScale(1f), 0.0001f)
+    }
+
+    @Test
+    fun lowerRowsFollowUpperRows() {
+        assertTrue(waveItemProgress(0.4f, 0) > waveItemProgress(0.4f, 3))
     }
 
     @Test

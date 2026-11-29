@@ -643,7 +643,9 @@ fun AstraHomeScreen(
                             // Service cards live on the first page only.
                             if (page == 0) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
-                                    HomeServiceCards(pageOffset = pageOffset)
+                                    Box(modifier = Modifier.homeWave(order = 0)) {
+                                        HomeServiceCards(pageOffset = pageOffset)
+                                    }
                                 }
                             }
                             if (page == 0 && folderApps.isNotEmpty()) {
@@ -672,7 +674,9 @@ fun AstraHomeScreen(
                             ) { index, app ->
                                 AppTile(
                                     app = app,
-                                    modifier = Modifier.animateItem(),
+                                    modifier = Modifier
+                                        .animateItem()
+                                        .homeWave(order = 1 + index / 4),
                                     pageOffset = pageOffset,
                                     isPinned = app.componentName in pinnedComponents,
                                     showPinAction = launcherMode == LauncherMode.DRAWER,
@@ -711,7 +715,9 @@ fun AstraHomeScreen(
                         onToggleFavorite = onToggleFavorite,
                         onMoveFavorite = onMoveFavorite,
                         onOpenDrawer = { isDrawerOpen = true },
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                        modifier = Modifier
+                            .homeWave(order = 5)
+                            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                     )
                     }
                 }

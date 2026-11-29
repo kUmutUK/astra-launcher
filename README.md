@@ -3,12 +3,12 @@
 **Current source snapshot: 0.19.0-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 15+ (API 29+)
 
-Astra is a native Android HOME-role launcher whose application, domain logic,
-platform bridge and user interface are written in Rust. The graphical interface
-uses egui/eframe. AndroidX GameActivity is retained as the Android lifecycle,
-keyboard and text-input host; it is an upstream AAR dependency, not Astra-owned
-Kotlin application code. The Android manifest and Gradle build remain as the
-required Android packaging layer.
+Astra is a native Android HOME-role launcher whose user interface, domain
+logic and Android platform bridge are written in Rust using egui/eframe. A
+minimal Java Activity subclass is retained solely because AndroidX GameActivity
+requires a concrete startup Activity; it only extends GameActivity and loads
+the Rust shared library. It contains no launcher UI or application logic.
+AndroidX GameActivity remains the lifecycle, keyboard and text-input host.
 
 ## 0.19.0-dev — Rust application rewrite
 
@@ -18,8 +18,8 @@ required Android packaging layer.
 - Move HOME role requests, app discovery, icon rasterization, app launching,
   persisted settings and Android system-service calls behind a Rust JNI
   platform adapter.
-- Use AndroidX GameActivity for Android lifecycle and soft-keyboard/text-input
-  integration; no Astra-owned Kotlin or Java source is compiled.
+- Use one minimal Java GameActivity subclass as the required Android startup
+  bridge; all Astra UI, launcher behavior and platform logic stay in Rust.
 - Preserve the existing SharedPreferences keys for favorites, shortcuts,
   launcher mode, large-folder contents and folder names.
 - Keep all work on the separate `feat/rust-core-port` branch until CI and
@@ -77,8 +77,9 @@ not removed and can be selected again in Android settings.
 
 Astra uses public Android APIs through Rust JNI: LauncherApps,
 RoleManager, SharedPreferences, ActivityOptions and Android's current-user
-UserHandle. Android's declarative manifest and the upstream GameActivity AAR
-remain part of the APK because Android requires a platform Activity host.
+UserHandle. Android's declarative manifest, a minimal Java Activity subclass
+and the upstream GameActivity AAR remain as the required platform host. The
+Java class only extends GameActivity and loads the Rust library.
 That does not make the Astra launcher UI or business logic Kotlin-based.
 
 This is a third-party launcher, not a privileged system package. It cannot

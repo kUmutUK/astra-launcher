@@ -6,8 +6,11 @@
   Rust/egui launcher runtime.
 - Add the Rust Android platform adapter for LauncherApps, RoleManager,
   SharedPreferences, app launching and native icon rasterization.
-- Keep AndroidX GameActivity only as the upstream Android lifecycle and
+- Add a minimal Java Activity subclass required by GameActivity as Android's
+  concrete startup component; it only loads the Rust shared library.
+- Keep AndroidX GameActivity as the upstream Android lifecycle and
   soft-keyboard bridge.
+- Increment Android versionCode to 38.
 - Reuse Astra's previous preference keys so favorites, pinned shortcuts,
   desktop mode and large-folder configuration can survive an in-place update.
 - Build one Rust native library for arm64-v8a, armeabi-v7a, x86 and x86_64.

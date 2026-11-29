@@ -27,9 +27,10 @@ or dynamic dependency selectors.
 - native/src/ui.rs: egui application surfaces and interactions.
 - native/src/lib.rs: Android GameActivity entrypoint and eframe startup.
 
-Do not add Astra-owned Kotlin or Java code without documenting why Rust cannot
-use the required public Android API. Prefer the existing AndroidX GameActivity
-host for Activity lifecycle and IME/text input.
+Keep Astra-owned Java limited to the single Activity subclass required by
+AndroidX GameActivity. It may only extend GameActivity and load the Rust shared
+library; do not put launcher state, UI, or application behavior in Java/Kotlin.
+Prefer the Rust platform adapter for public Android APIs.
 
 ## Device validation
 

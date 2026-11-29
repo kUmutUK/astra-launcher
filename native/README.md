@@ -1,8 +1,10 @@
 # Astra Launcher — Rust application
 
 Astra's application UI and application/domain logic are implemented in Rust.
-The Android Activity/IME host is AndroidX GameActivity; Android's manifest and
-Gradle project remain the standard packaging layer.
+The Android Activity/IME host is AndroidX GameActivity. A minimal Java
+subclass at app/src/main/java/dev/kumutuk/astra/AstraGameActivity.java is
+required as the concrete startup Activity and only loads the Rust library;
+Android's manifest and Gradle project remain the standard packaging layer.
 
 - `src/domain.rs`: app models, filtering, ordering, favorites, pages, folder
   names, launcher modes and persistent settings data.

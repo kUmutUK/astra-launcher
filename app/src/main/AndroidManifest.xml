@@ -16,9 +16,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Astra">
 
-        <!-- GameActivity is the platform input host; the HOME surface itself is Rust/egui. -->
+        <!-- Minimal AstraGameActivity subclass is required by GameActivity; launcher behavior is Rust/egui. -->
         <activity
-            android:name="com.google.androidgamesdk.GameActivity"
+            android:name=".AstraGameActivity"
             android:clearTaskOnLaunch="true"
             android:configChanges="keyboard|keyboardHidden|mcc|mnc|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:exported="true"

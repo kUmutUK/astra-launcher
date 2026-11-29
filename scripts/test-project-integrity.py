@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Source-level invariants for the Rust-only Astra application architecture."""
+"""Source-level invariants for Rust launcher logic and the minimal Android Activity host."""
 from pathlib import Path
 import re
 import sys
@@ -50,8 +50,8 @@ for activity in activities:
 if len(home_activities) != 1:
     fail(f"expected one HOME activity, found {len(home_activities)}")
 home, categories = home_activities[0]
-if home.get(android_ns + "name") != "com.google.androidgamesdk.GameActivity":
-    fail("the Android manifest must use the upstream GameActivity platform host")
+if home.get(android_ns + "name") != ".AstraGameActivity":
+    fail("HOME must use AstraGameActivity, a concrete GameActivity subclass")
 if home.get(android_ns + "exported") != "true":
     fail("HOME activity must be exported")
 if home.get(android_ns + "launchMode") != "singleTask":
@@ -79,13 +79,22 @@ if "QUERY_ALL_PACKAGES" in manifest_text:
     fail("broad QUERY_ALL_PACKAGES permission is not allowed")
 
 java_root = ROOT / "app/src/main/java"
-owned_sources = (
-    [path for path in java_root.rglob("*.kt") if path.is_file()]
-    + [path for path in java_root.rglob("*.java") if path.is_file()]
-) if java_root.exists() else []
-if owned_sources:
-    fail("Astra-owned Kotlin/Java app sources remain: " +
-         ", ".join(str(path.relative_to(ROOT)) for path in owned_sources))
+kotlin_sources = [path for path in java_root.rglob("*.kt") if path.is_file()] if java_root.exists() else []
+java_sources = [path for path in java_root.rglob("*.java") if path.is_file()] if java_root.exists() else []
+expected_host = java_root / "dev/kumutuk/astra/AstraGameActivity.java"
+if kotlin_sources:
+    fail("Astra-owned Kotlin sources are not allowed: " +
+         ", ".join(str(path.relative_to(ROOT)) for path in kotlin_sources))
+if java_sources != [expected_host]:
+    fail("only the minimal GameActivity startup shim may be Java: " +
+         ", ".join(str(path.relative_to(ROOT)) for path in java_sources))
+host_source = require_contains(expected_host, (
+    "package dev.kumutuk.astra;",
+    "extends GameActivity",
+    'System.loadLibrary("astra_launcher")',
+))
+if "void " in host_source or "@Override" in host_source:
+    fail("the Java Activity shim must not contain launcher methods or application logic")
 
 cargo = tomllib.loads(require_contains(CARGO, (
     'name = "astra-launcher-native"',
@@ -150,7 +159,7 @@ require_contains(ROOT / "native/src/ui.rs", (
 
 app_build = require_contains(APP_BUILD, (
     'versionName = "0.19.0-dev"',
-    "versionCode = 37",
+    "versionCode = 38",
     'ndkVersion = "28.2.13676358"',
     'implementation("androidx.games:games-activity:4.4.2")',
     "buildRustAndroid",
@@ -208,4 +217,4 @@ wrapper = require_contains(wrapper_path, (
 if not re.search(r"(?m)^distributionSha256Sum=[0-9a-f]{64}$", wrapper):
     fail("Gradle wrapper must pin the distribution SHA-256")
 
-print("OK: Rust-only Astra sources, Android HOME host, JNI platform bridge, settings migration, NDK packaging and CI gates.")
+print("OK: Rust launcher logic, minimal GameActivity host, Android HOME manifest, JNI bridge, NDK packaging and CI gates.")

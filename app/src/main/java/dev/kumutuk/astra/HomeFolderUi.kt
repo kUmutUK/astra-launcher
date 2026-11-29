@@ -335,8 +335,8 @@ internal fun HomeFolderDialog(
             .graphicsLayer {
                 val presence = homePresence()
                 val scale = homeContentScale(presence)
-                folderScaleX = scale
-                folderScaleY = scale
+                scaleX = scale
+                scaleY = scale
                 alpha = homeContentAlpha(presence)
             },
         contentAlignment = Alignment.Center,
@@ -360,10 +360,10 @@ internal fun HomeFolderDialog(
                 }
                 .graphicsLayer {
                     transformOrigin = TransformOrigin.Center
-                    folderScaleX = folderScaleX.value
-                    folderScaleY = folderScaleY.value
-                    folderTranslationX = folderTranslationX.value
-                    folderTranslationY = folderTranslationY.value
+                    scaleX = folderScaleX.value
+                    scaleY = folderScaleY.value
+                    translationX = folderTranslationX.value
+                    translationY = folderTranslationY.value
                     alpha = folderSurfaceAlpha.value
                     shadowElevation = if (animationReady) 18.dp.toPx() else 0f
                     shape = HomeFolderShape

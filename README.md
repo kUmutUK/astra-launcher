@@ -1,7 +1,16 @@
 # Astra Launcher
 
-**Current source snapshot: 0.21.0-dev**  
+**Current source snapshot: 0.22.0-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
+
+## 0.22.0-dev — Premium motion pass
+
+- Drive the app drawer as a weighty sheet: one decelerating spring lifts it in, the desktop sinks away beneath an emphasized scrim, and both share one arrive/leave easing pair so the whole launcher moves as a single material.
+- Cascade drawer and folder icons in with a staggered spring entrance — leading icons lead by 14 ms steps (capped at 18) and the tail rises together — repeating cleanly on every drawer open and search filter.
+- Press any tile and it dives rigidly, then springs back through one gentle overshoot; reorders, folder drops and folder-content changes land on a low spring bounce, so neighbors spring aside instead of sliding.
+- Deepen the desktop page turn: the moving page dims slightly as it recedes while its split halves fold and rejoin; the dragged icon pops free with one spring and the drop-target ring grows in and out.
+- Settle the folder morph through one small overshoot while its shadow rises with the panel, and brighten the drawer search pill toward teal with a faint halo while focused.
+- CI and HONOR 200 runtime verification pending.
 
 ## 0.21.0-dev — Desktop-wide drawer gestures and sharper feedback
 

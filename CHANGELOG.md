@@ -1,3 +1,15 @@
+## 0.22.0-dev
+
+- Give the app drawer a spring-driven sheet motion: it rises on one decelerating spring while the desktop sinks away beneath a soft emphasized scrim, and it drops back into its slot the same way; both share one arrive/leave easing pair so every surface moves as one material.
+- Cascade drawer icons in with a staggered spring entrance: leading icons lead by one 14 ms step each (capped at 18 items so the tail never waits), and the cascade repeats on every drawer open and search filter change.
+- Make every press rigid on the way down and gently overshooting on the way up (asymmetric press springs) across desktop tiles, drawer tiles, user-folder tiles, folder content items and dock favorites.
+- Land reorders, folder drops and folder-content changes on a low spring bounce with explicit animateItem specs, so neighboring icons spring aside instead of sliding linearly.
+- Recede the turning desktop page into depth (it dims slightly while its halves fold), lift the dragged icon with one spring overshoot, and grow the drop-target ring in and out with a spring instead of a hard border toggle.
+- Settle the folder morph through one small overshoot while its shadow rises with the panel, and cascade the folder's apps in one step apart with the same spring language.
+- Brighten the drawer search pill toward teal with a faint outer halo while focused, drawn only in the draw phase.
+- Add staggered-entrance regression tests; increment Android versionCode to 42.
+- CI and HONOR 200 runtime verification pending.
+
 ## 0.21.0-dev
 
 - Open the app drawer by swiping up anywhere on the desktop; the pager, scrolling grids and icon long-press drags consume their own gestures first so nothing else changes.

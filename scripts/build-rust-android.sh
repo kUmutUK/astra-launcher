@@ -26,8 +26,7 @@ if ! cargo ndk --version >/dev/null 2>&1; then
     cargo install cargo-ndk --locked --version 4.1.2
 fi
 
-cd "$ROOT"
-cargo ndk -t arm64-v8a -t x86_64 -o app/src/main/jniLibs build \
-    --release --manifest-path "$ROOT/rust/Cargo.toml"
+cd "$ROOT/rust"
+cargo ndk -t arm64-v8a -t x86_64 -o "$ROOT/app/src/main/jniLibs" build --release
 
 "$ROOT/gradlew" --no-daemon :app:assembleDebug

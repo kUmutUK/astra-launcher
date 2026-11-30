@@ -150,10 +150,7 @@ mod tests {
 
     #[test]
     fn sorting_is_deterministic_for_equal_labels() {
-        let mut apps = vec![
-            app("Ayarlar", "z.settings"),
-            app("Ayarlar", "a.settings"),
-        ];
+        let mut apps = vec![app("Ayarlar", "z.settings"), app("Ayarlar", "a.settings")];
         sort_apps(&mut apps);
         assert_eq!(apps[0].package_name, "a.settings");
     }

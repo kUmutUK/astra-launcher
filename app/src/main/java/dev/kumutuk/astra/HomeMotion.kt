@@ -14,6 +14,24 @@ private const val WAVE_LAST_ORDER = 5
 private const val WAVE_ITEM_SPAN = 1f - WAVE_STEP * WAVE_LAST_ORDER
 private const val WAVE_START_SCALE = 0.94f
 
+/** Press feedback dives fast with no bounce, so the surface feels rigid. */
+internal const val PRESS_DIVE_STIFFNESS = 950f
+
+/** Releasing lets the surface spring back through one gentle overshoot. */
+internal const val PRESS_RELEASE_DAMPING = 0.72f
+internal const val PRESS_RELEASE_STIFFNESS = 520f
+
+/**
+ * Leading items of a staggered entrance each start one step after the last,
+ * so a grid flows in instead of popping in. Items past the cap all move
+ * together and never wait behind one item at a time.
+ */
+internal const val ENTRANCE_STAGGER_ITEMS = 18
+internal const val ENTRANCE_STAGGER_STEP_MS = 14L
+
+internal fun entranceDelayMillis(index: Int): Long =
+    index.coerceIn(0, ENTRANCE_STAGGER_ITEMS) * ENTRANCE_STAGGER_STEP_MS
+
 /**
  * Eased progress of one surface in the return wave. Higher orders (lower rows)
  * start later, and every order is exactly at rest when the wave completes.

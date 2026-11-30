@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.EnterTransition
@@ -56,7 +57,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
@@ -104,6 +104,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.graphics.Brush
@@ -114,6 +116,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -254,13 +257,51 @@ private fun Modifier.pressScale(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) pressedScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        // Diving into the press is rigid and immediate; releasing lets the
+        // surface spring back through one small overshoot, which reads as
+        // physical material rather than a plain size toggle.
+        animationSpec = if (isPressed) {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = PRESS_DIVE_STIFFNESS,
+            )
+        } else {
+            spring(
+                dampingRatio = PRESS_RELEASE_DAMPING,
+                stiffness = PRESS_RELEASE_STIFFNESS,
+            )
+        },
         label = "press-scale",
     )
     return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/**
+ * One item's entrance into a staggered cascade. Each icon rises, grows and
+ * fades in with a single spring, one cascade step after the item above it,
+ * so a grid flows into place instead of popping in as one block.
+ */
+@Composable
+private fun Modifier.drawerEntrance(delayMillis: Long): Modifier {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(delayMillis) {
+        delay(delayMillis)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.8f,
+                stiffness = 430f,
+            ),
+        )
+    }
+    return graphicsLayer {
+        val settled = progress.value
+        alpha = settled
+        translationY = (1f - settled) * 16.dp.toPx()
+        val scale = 0.92f + 0.08f * settled
         scaleX = scale
         scaleY = scale
     }
@@ -316,7 +357,7 @@ internal fun AstraHomeScreen(
         animationSpec = if (snapDrawerClose && !isDrawerOpen) {
             snap()
         } else {
-            tween(durationMillis = 260, easing = FastOutSlowInEasing)
+            tween(durationMillis = 340, easing = AstraArriveEasing)
         },
         label = "drawer-scrim-progress",
     )
@@ -561,22 +602,47 @@ internal fun AstraHomeScreen(
                 modifier = Modifier.weight(1f),
                 transitionSpec = {
                     val enter = if (targetState) {
-                        fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                            slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 12 } +
-                            scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = 0.985f)
+                        // The drawer sheet rises like a surface with weight:
+                        // one decelerating spring carries the slide while a
+                        // paired spring grows it just short of the edge.
+                        fadeIn(tween(190, easing = AstraArriveEasing)) +
+                            slideInVertically(
+                                spring(
+                                    dampingRatio = 0.86f,
+                                    stiffness = 370f,
+                                ),
+                            ) { it / 10 } +
+                            scaleIn(
+                                spring(
+                                    dampingRatio = 0.9f,
+                                    stiffness = 430f,
+                                ),
+                                initialScale = 0.965f,
+                            )
                     } else {
-                        fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                            slideInVertically(tween(260, easing = FastOutSlowInEasing)) { -it / 28 } +
-                            scaleIn(tween(240, easing = FastOutSlowInEasing), initialScale = 0.99f)
+                        // The desktop returns with the same emphasized arrival,
+                        // rising only a touch so the sheets clearly trade places.
+                        fadeIn(tween(220, easing = AstraArriveEasing)) +
+                            slideInVertically(tween(280, easing = AstraArriveEasing)) { -it / 26 } +
+                            scaleIn(tween(260, easing = AstraArriveEasing), initialScale = 0.99f)
                     }
                     val exit = if (targetState) {
-                        fadeOut(tween(130, easing = FastOutSlowInEasing)) +
-                            slideOutVertically(tween(160, easing = FastOutSlowInEasing)) { -it / 32 } +
-                            scaleOut(tween(150), targetScale = 0.985f)
+                        // The desktop sinks and dims beneath the arriving sheet,
+                        // clearing the stage without a hard cut.
+                        fadeOut(tween(160, easing = AstraLeaveEasing)) +
+                            slideOutVertically(tween(230, easing = AstraLeaveEasing)) { -it / 30 } +
+                            scaleOut(tween(210, easing = AstraLeaveEasing), targetScale = 0.982f)
                     } else {
-                        fadeOut(tween(130, easing = FastOutSlowInEasing)) +
-                            slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 12 } +
-                            scaleOut(tween(160), targetScale = 0.985f)
+                        // The drawer leaves downward, accelerating away like a
+                        // sheet dropped back into its slot.
+                        fadeOut(tween(150, easing = AstraLeaveEasing)) +
+                            slideOutVertically(
+                                spring(
+                                    dampingRatio = 1f,
+                                    stiffness = 450f,
+                                ),
+                            ) { it / 8 } +
+                            scaleOut(tween(200, easing = AstraLeaveEasing), targetScale = 0.97f)
                     }
                     if (!targetState && snapDrawerClose) {
                         EnterTransition.None togetherWith ExitTransition.None
@@ -697,13 +763,14 @@ internal fun AstraHomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(
+                        itemsIndexed(
                             visibleApps,
-                            key = { it.listKey },
-                        ) { app ->
+                            key = { _, app -> app.listKey },
+                        ) { index, app ->
                             AppTile(
                                 app = app,
                                 modifier = Modifier.animateItem(),
+                                entranceDelayMillis = entranceDelayMillis(index),
                                 isPinned = app.componentName in pinnedComponents,
                                 showPinAction = launcherMode == LauncherMode.DRAWER,
                                 isFavorite = app.componentName in favoriteComponents,
@@ -797,6 +864,10 @@ internal fun AstraHomeScreen(
                                     val offset = pageOffset.value.coerceIn(-1f, 1f)
                                     cameraDistance = 24f * density
                                     rotationY = offset * 72f
+                                    // The turning page also recedes into depth,
+                                    // which reads as layered pages rather than a
+                                    // flat 3D spin.
+                                    alpha = 1f - offset.absoluteValue * 0.3f
                                     transformOrigin = TransformOrigin(
                                         pivotFractionX = if (offset >= 0f) 1f else 0f,
                                         pivotFractionY = 0.5f,
@@ -864,7 +935,17 @@ internal fun AstraHomeScreen(
                                 AppTile(
                                     app = app,
                                     modifier = Modifier
-                                        .animateItem()
+                                        // Reordering and folder drops land with one
+                                        // low spring bounce instead of the flat
+                                        // default placement.
+                                        .animateItem(
+                                            fadeInSpec = tween(150, easing = AstraArriveEasing),
+                                            placementSpec = spring(
+                                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                                stiffness = Spring.StiffnessMediumLow,
+                                            ),
+                                            fadeOutSpec = tween(110),
+                                        )
                                         .homeWave(order = 1 + index / 4),
                                     pageOffset = pageOffset,
                                     isPinned = app.componentName in pinnedComponents,
@@ -956,6 +1037,16 @@ internal fun AstraHomeScreen(
         }
         val density = LocalDensity.current
         if (draggedApp != null) {
+            val ghostLift by animateFloatAsState(
+                targetValue = if (dragPosition != null) 1f else 0f,
+                // The lifted icon pops free of the grid with one spring
+                // overshoot, like a sticker peeled off the page.
+                animationSpec = spring(
+                    dampingRatio = 0.6f,
+                    stiffness = 440f,
+                ),
+                label = "drag-ghost-lift",
+            )
             Image(
                 bitmap = draggedApp.icon,
                 contentDescription = draggedApp.label,
@@ -974,11 +1065,11 @@ internal fun AstraHomeScreen(
                     }
                     .size(64.dp)
                     .graphicsLayer {
-                        val active = dragPosition != null
-                        alpha = if (active) 0.96f else 0f
-                        scaleX = if (active) 1.06f else 0.92f
-                        scaleY = if (active) 1.06f else 0.92f
-                        shadowElevation = if (active) 22.dp.toPx() else 0f
+                        alpha = ghostLift * 0.96f
+                        val lift = 0.92f + 0.14f * ghostLift
+                        scaleX = lift
+                        scaleY = lift
+                        shadowElevation = ghostLift * 24.dp.toPx()
                         shape = IconShape
                         clip = true
                     },
@@ -1518,6 +1609,17 @@ private fun SearchField(
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    var fieldFocused by remember { mutableStateOf(false) }
+    // Typing focus brightens the pill edge toward teal and adds a faint halo
+    // outside it, both drawn without recomposing on every animation frame.
+    val focusGlow by animateFloatAsState(
+        targetValue = if (fieldFocused) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = 600f,
+        ),
+        label = "search-focus-glow",
+    )
     LaunchedEffect(autoFocus) {
         if (autoFocus) {
             focusRequester.requestFocus()
@@ -1529,7 +1631,21 @@ private fun SearchField(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .border(1.dp, GlassEdge, RoundedCornerShape(50)),
+            .drawBehind {
+                val glow = focusGlow
+                drawRoundRect(
+                    color = lerp(GlassEdge, AstraTeal.copy(alpha = 0.8f), glow),
+                    cornerRadius = CornerRadius(size.height / 2f),
+                    style = Stroke(width = 1.dp.toPx() + 0.5.dp.toPx() * glow),
+                )
+                if (glow > 0.02f) {
+                    drawRoundRect(
+                        color = AstraTeal.copy(alpha = 0.14f * glow),
+                        cornerRadius = CornerRadius(size.height / 2f + 4.dp.toPx() * glow),
+                        style = Stroke(width = 3.dp.toPx() * glow),
+                    )
+                }
+            },
         shape = RoundedCornerShape(50),
         color = Glass,
     ) {
@@ -1549,7 +1665,8 @@ private fun SearchField(
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = 11.dp)
-                    .focusRequester(focusRequester),
+                    .focusRequester(focusRequester)
+                    .onFocusChanged { fieldFocused = it.isFocused },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                     color = AstraText,
@@ -1593,6 +1710,7 @@ private fun AppTile(
     app: LauncherApp,
     modifier: Modifier = Modifier,
     pageOffset: State<Float>? = null,
+    entranceDelayMillis: Long? = null,
     isPinned: Boolean,
     showPinAction: Boolean,
     isFavorite: Boolean,
@@ -1621,12 +1739,36 @@ private fun AppTile(
     var tileCoordinates by remember(app.componentName) { mutableStateOf<LayoutCoordinates?>(null) }
     val dragScale by animateFloatAsState(
         targetValue = if (isDragging) 1.08f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        // Lifting the icon is rigid; dropping it back lets the tile settle
+        // through one gentle bounce so the release feels physical.
+        animationSpec = if (isDragging) {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = 700f,
+            )
+        } else {
+            spring(
+                dampingRatio = 0.7f,
+                stiffness = 480f,
+            )
+        },
         label = "app-drag-scale",
     )
+    val dropTargetGlow by animateFloatAsState(
+        targetValue = if (isDropTarget) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = 550f,
+        ),
+        label = "drop-target-glow",
+    )
+    // Drawer tiles join the staggered cascade; desktop tiles ride the home
+    // wave instead and start with no entrance of their own.
+    val entrance = if (entranceDelayMillis != null) {
+        Modifier.drawerEntrance(entranceDelayMillis)
+    } else {
+        Modifier
+    }
     val iconTracking = if (pageOffset != null) {
         LocalLaunchIconRegistry.current?.track(app) ?: Modifier
     } else {
@@ -1635,6 +1777,7 @@ private fun AppTile(
 
     Column(
         modifier = modifier
+            .then(entrance)
             .then(rollSplit)
             .fillMaxWidth()
             .pressScale(interactionSource)
@@ -1644,11 +1787,18 @@ private fun AppTile(
                 alpha = if (isDragging) 0.38f else 1f
                 shadowElevation = if (isDragging) 18.dp.toPx() else 0f
             }
-            .border(
-                width = if (isDropTarget) 2.dp else 0.dp,
-                color = if (isDropTarget) AstraTeal else Color.Transparent,
-                shape = RoundedCornerShape(18.dp),
-            )
+            // The drop target ring grows in with one spring, read only in
+            // the draw phase so hovering targets do not recompose.
+            .drawBehind {
+                val glow = dropTargetGlow
+                if (glow > 0.02f) {
+                    drawRoundRect(
+                        color = AstraTeal.copy(alpha = 0.5f + 0.4f * glow),
+                        cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
+                        style = Stroke(width = 2.dp.toPx() * glow),
+                    )
+                }
+            }
             .clip(RoundedCornerShape(18.dp))
             .combinedClickable(
                 interactionSource = interactionSource,

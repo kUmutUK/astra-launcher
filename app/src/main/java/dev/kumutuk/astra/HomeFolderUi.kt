@@ -34,7 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -58,9 +58,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
@@ -72,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val HomeFolderSurface = Color(0xE61B202B)
@@ -83,7 +87,8 @@ private val HomeIconShape = androidx.compose.foundation.shape.RoundedCornerShape
 
 /**
  * Press feedback for user-created folder surfaces. Mirrors the desktop tile
- * press scale from AstraHomeScreen so both surfaces answer touches alike.
+ * press scale from AstraHomeScreen so both surfaces answer touches alike:
+ * a rigid dive on press, one gentle overshoot on release.
  */
 @Composable
 private fun Modifier.folderPressScale(
@@ -92,13 +97,48 @@ private fun Modifier.folderPressScale(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.93f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = if (isPressed) {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = PRESS_DIVE_STIFFNESS,
+            )
+        } else {
+            spring(
+                dampingRatio = PRESS_RELEASE_DAMPING,
+                stiffness = PRESS_RELEASE_STIFFNESS,
+            )
+        },
         label = "folder-press-scale",
     )
     return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/**
+ * One folder item's entrance into the opened folder's staggered cascade.
+ * Mirrors the drawer cascade from AstraHomeScreen: each icon rises, grows
+ * and fades in one spring, one step after the item above it.
+ */
+@Composable
+private fun Modifier.folderEntrance(delayMillis: Long): Modifier {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(delayMillis) {
+        delay(delayMillis)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.8f,
+                stiffness = 430f,
+            ),
+        )
+    }
+    return graphicsLayer {
+        val settled = progress.value
+        alpha = settled
+        translationY = (1f - settled) * 14.dp.toPx()
+        val scale = 0.92f + 0.08f * settled
         scaleX = scale
         scaleY = scale
     }
@@ -163,16 +203,31 @@ private fun HomeFolderTile(
     var renameDialogOpen by remember(folder.id) { mutableStateOf(false) }
     var editedName by remember(folder.id, folder.name) { mutableStateOf(folder.name) }
     val interactionSource = remember { MutableInteractionSource() }
+    // The drop target ring grows in with one spring, read only in the draw
+    // phase so hovering the folder during a drag does not recompose it.
+    val dropTargetGlow by animateFloatAsState(
+        targetValue = if (isDropTarget) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = 550f,
+        ),
+        label = "folder-drop-target-glow",
+    )
 
     Column(
         modifier = Modifier
             .width(84.dp)
             .folderPressScale(interactionSource)
-            .border(
-                width = if (isDropTarget) 2.dp else 0.dp,
-                color = if (isDropTarget) HomeFolderEdge else Color.Transparent,
-                shape = HomeFolderShape,
-            )
+            .drawBehind {
+                val glow = dropTargetGlow
+                if (glow > 0.02f) {
+                    drawRoundRect(
+                        color = HomeFolderEdge.copy(alpha = 0.5f + 0.4f * glow),
+                        cornerRadius = CornerRadius(24.dp.toPx(), 24.dp.toPx()),
+                        style = Stroke(width = 2.dp.toPx() * glow),
+                    )
+                }
+            }
             .clip(HomeFolderShape)
             .background(HomeFolderSurface)
             .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
@@ -290,6 +345,9 @@ internal fun HomeFolderDialog(
     val folderTranslationY = remember(folder.id) { Animatable(0f) }
     val folderScrimProgress = remember(folder.id) { Animatable(0f) }
     val folderSurfaceAlpha = remember(folder.id) { Animatable(0f) }
+    // The panel's shadow rises with the surface itself, so the folder lands
+    // as a lifted sheet rather than popping in at full depth.
+    val folderElevation = remember(folder.id) { Animatable(0f) }
 
     LaunchedEffect(targetBounds, sourceBounds) {
         val destination = targetBounds ?: return@LaunchedEffect
@@ -327,12 +385,15 @@ internal fun HomeFolderDialog(
         animationReady = true
 
         coroutineScope {
-            launch { folderScaleX.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 440f)) }
-            launch { folderScaleY.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 440f)) }
-            launch { folderTranslationX.animateTo(0f, spring(dampingRatio = 0.88f, stiffness = 440f)) }
-            launch { folderTranslationY.animateTo(0f, spring(dampingRatio = 0.88f, stiffness = 440f)) }
-            launch { folderScrimProgress.animateTo(0.56f, tween(190)) }
+            // One slightly under-damped spring carries the whole morph, so
+            // the folder settles through one small overshoot on arrival.
+            launch { folderScaleX.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 410f)) }
+            launch { folderScaleY.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 410f)) }
+            launch { folderTranslationX.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 410f)) }
+            launch { folderTranslationY.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 410f)) }
+            launch { folderScrimProgress.animateTo(0.56f, tween(210, easing = AstraArriveEasing)) }
             launch { folderSurfaceAlpha.animateTo(1f, tween(120)) }
+            launch { folderElevation.animateTo(26f, tween(260, easing = AstraArriveEasing)) }
         }
     }
 
@@ -342,12 +403,13 @@ internal fun HomeFolderDialog(
             scope.launch {
                 if (animationReady) {
                     coroutineScope {
-                        launch { folderScaleX.animateTo(startScaleX, tween(190)) }
-                        launch { folderScaleY.animateTo(startScaleY, tween(190)) }
-                        launch { folderTranslationX.animateTo(startTranslationX, tween(190)) }
-                        launch { folderTranslationY.animateTo(startTranslationY, tween(190)) }
-                        launch { folderScrimProgress.animateTo(0f, tween(170)) }
-                        launch { folderSurfaceAlpha.animateTo(0.88f, tween(150)) }
+                        launch { folderScaleX.animateTo(startScaleX, tween(200, easing = AstraLeaveEasing)) }
+                        launch { folderScaleY.animateTo(startScaleY, tween(200, easing = AstraLeaveEasing)) }
+                        launch { folderTranslationX.animateTo(startTranslationX, tween(200, easing = AstraLeaveEasing)) }
+                        launch { folderTranslationY.animateTo(startTranslationY, tween(200, easing = AstraLeaveEasing)) }
+                        launch { folderScrimProgress.animateTo(0f, tween(170, easing = AstraLeaveEasing)) }
+                        launch { folderSurfaceAlpha.animateTo(0.88f, tween(150, easing = AstraLeaveEasing)) }
+                        launch { folderElevation.animateTo(0f, tween(160, easing = AstraLeaveEasing)) }
                     }
                 }
                 onDismiss()
@@ -394,7 +456,7 @@ internal fun HomeFolderDialog(
                     translationX = folderTranslationX.value
                     translationY = folderTranslationY.value
                     alpha = folderSurfaceAlpha.value
-                    shadowElevation = if (animationReady) 18.dp.toPx() else 0f
+                    shadowElevation = folderElevation.value.dp.toPx()
                     shape = HomeFolderShape
                     clip = true
                 },
@@ -431,9 +493,23 @@ internal fun HomeFolderDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    items(folderApps, key = { it.listKey }) { app ->
+                    // Apps flow into the opened folder one cascade step apart,
+                    // and removals spring the remaining apps closed.
+                    itemsIndexed(
+                        folderApps,
+                        key = { _, app -> app.listKey },
+                    ) { index, app ->
                         HomeFolderAppItem(
                             app = app,
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(150, easing = AstraArriveEasing),
+                                placementSpec = spring(
+                                    dampingRatio = Spring.DampingRatioLowBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                                fadeOutSpec = tween(110),
+                            ),
+                            entranceDelayMillis = entranceDelayMillis(index),
                             onClick = { bounds -> onLaunchApp(app, bounds) },
                             onRemove = { onRemoveApp(app.componentKey) },
                         )
@@ -447,6 +523,8 @@ internal fun HomeFolderDialog(
 @Composable
 private fun HomeFolderAppItem(
     app: LauncherApp,
+    modifier: Modifier = Modifier,
+    entranceDelayMillis: Long?,
     onClick: (AndroidRect?) -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -454,8 +532,14 @@ private fun HomeFolderAppItem(
     var launchBounds by remember(app.componentKey) { mutableStateOf<AndroidRect?>(null) }
     val iconTracking = LocalLaunchIconRegistry.current?.track(app) ?: Modifier
     val interactionSource = remember { MutableInteractionSource() }
+    val entrance = if (entranceDelayMillis != null) {
+        Modifier.folderEntrance(entranceDelayMillis)
+    } else {
+        Modifier
+    }
     Column(
-        modifier = Modifier
+        modifier = modifier
+            .then(entrance)
             .folderPressScale(interactionSource)
             .clip(HomeFolderShape)
             .combinedClickable(

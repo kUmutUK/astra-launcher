@@ -41,4 +41,32 @@ class HomeMotionTest {
         assertEquals(1f, homeContentAlpha(1f), 0f)
         assertEquals(1f, homeContentAlpha(1.4f), 0f)
     }
+
+    @Test
+    fun staggeredEntranceFollowsOneStepPerLeadingItem() {
+        assertEquals(0L, entranceDelayMillis(0))
+        assertEquals(ENTRANCE_STAGGER_STEP_MS, entranceDelayMillis(1))
+        assertEquals(
+            ENTRANCE_STAGGER_STEP_MS * 2,
+            entranceDelayMillis(2),
+        )
+    }
+
+    @Test
+    fun staggeredEntranceNeverMakesTheTailWait() {
+        assertEquals(
+            entranceDelayMillis(ENTRANCE_STAGGER_ITEMS),
+            entranceDelayMillis(ENTRANCE_STAGGER_ITEMS + 1),
+        )
+        assertEquals(
+            entranceDelayMillis(ENTRANCE_STAGGER_ITEMS),
+            entranceDelayMillis(500),
+        )
+        assertTrue(entranceDelayMillis(ENTRANCE_STAGGER_ITEMS) <= 300L)
+    }
+
+    @Test
+    fun staggeredEntranceRejectsNegativeIndexes() {
+        assertEquals(0L, entranceDelayMillis(-3))
+    }
 }

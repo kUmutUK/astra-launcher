@@ -50,6 +50,7 @@ impl AppEntry {
 enum TileAction {
     Launch(String, Option<[f32; 4]>),
     ToggleFavorite(String),
+    MoveFavorite(String, i32),
     TogglePinned(String),
     ToggleLargeFolder(String),
     RemoveFromHomeFolder(String, String),
@@ -64,11 +65,11 @@ enum PendingDrop {
 }
 
 #[derive(Clone, Copy)]
-struct TileFlags {
+struct TileFlags<'a> {
     favorite: bool,
     pinned: bool,
     in_large_folder: bool,
-    home_folder_id: Option<&'static str>,
+    home_folder_id: Option<&'a str>,
     show_pin: bool,
     draggable: bool,
 }
@@ -94,6 +95,7 @@ pub struct AstraApp {
     focus_search: bool,
     dragging: Option<String>,
     drag_target: Option<String>,
+    drag_target_rect: Option<Rect>,
     drag_position: Option<Pos2>,
     drag_drop: Option<PendingDrop>,
     swipe_delta: Vec2,
@@ -154,6 +156,7 @@ impl AstraApp {
             focus_search: false,
             dragging: None,
             drag_target: None,
+            drag_target_rect: None,
             drag_position: None,
             drag_drop: None,
             swipe_delta: Vec2::ZERO,
@@ -195,7 +198,7 @@ impl AstraApp {
     }
 
     fn update_page_count(&mut self) {
-        let keys = self.settings.desktop_app_keys(&self.entries.iter().map(|entry| entry.app.clone()).collect::<Vec<_>>());
+        let keys = self.settings.desktop_keys_from_source(&self.entries.iter().map(AppEntry::key).collect::<Vec<_>>());
         let pages = split_home_pages(&keys, self.settings.first_page_capacity());
         self.page_count = pages.len().max(1);
         self.page = self.page.min(self.page_count.saturating_sub(1));
@@ -364,6 +367,11 @@ impl AstraApp {
                 }
                 self.persist_after_change();
             }
+            TileAction::MoveFavorite(key, offset) => {
+                self.settings.move_favorite(&key, offset);
+                self.status = "Favori dock sırası güncellendi".to_owned();
+                self.persist_after_change();
+            }
             TileAction::TogglePinned(key) => {
                 let label = self.app_by_key(&key).map(|entry| entry.app.label.clone()).unwrap_or_default();
                 match self.settings.toggle_pinned(&key) {
@@ -405,22 +413,18 @@ impl AstraApp {
             return;
         }
 
+        let target_rect = self.drag_target_rect.take();
         let next = if let Some(folder_id) = target.strip_prefix(HOME_FOLDER_ITEM_PREFIX) {
             PendingDrop::AddToFolder { source, folder_id: folder_id.to_owned() }
-        } else if let Some(position) = self.drag_position {
-            let target_rect = self.drag_drop_rect(target.as_str());
-            if let Some(rect) = target_rect {
-                let centered = (position.x - rect.center().x).abs() <= rect.width() * 0.23
-                    && (position.y - rect.center().y).abs() <= rect.height() * 0.23;
-                if centered {
-                    PendingDrop::CreateFolder { source, target }
-                } else {
-                    let after = position.y > rect.center().y
-                        || ((position.y - rect.center().y).abs() <= rect.height() * 0.18 && position.x > rect.center().x);
-                    PendingDrop::Reorder { source, target, after }
-                }
+        } else if let (Some(position), Some(rect)) = (self.drag_position, target_rect) {
+            let centered = (position.x - rect.center().x).abs() <= rect.width() * 0.23
+                && (position.y - rect.center().y).abs() <= rect.height() * 0.23;
+            if centered {
+                PendingDrop::CreateFolder { source, target }
             } else {
-                PendingDrop::Reorder { source, target, after: true }
+                let after = position.y > rect.center().y
+                    || ((position.y - rect.center().y).abs() <= rect.height() * 0.18 && position.x > rect.center().x);
+                PendingDrop::Reorder { source, target, after }
             }
         } else {
             PendingDrop::Reorder { source, target, after: true }
@@ -447,12 +451,8 @@ impl AstraApp {
             }
         }
         self.drag_position = None;
+        self.drag_target_rect = None;
         self.persist_after_change();
-    }
-
-    // The active UI reports this rect as a screen-space hit target while a drag is in progress.
-    fn drag_drop_rect(&self, _key: &str) -> Option<Rect> {
-        None
     }
 
     fn draw_wallpaper(&self, ui: &egui::Ui, rect: Rect) {
@@ -492,11 +492,11 @@ impl AstraApp {
             Color32::from_white_alpha(180),
         );
 
-        let entries = self.entries.iter().map(|entry| entry.app.clone()).collect::<Vec<_>>();
-        let desktop_keys = self.settings.desktop_app_keys(&entries);
+        let all_keys = self.entries.iter().map(AppEntry::key).collect::<Vec<_>>();
+        let desktop_keys = self.settings.desktop_keys_from_source(&all_keys);
         let pages = split_home_pages(&desktop_keys, self.settings.first_page_capacity());
         let page_items = pages.get(self.page).cloned().unwrap_or_default();
-        let filtered_apps = page_items.iter().filter_map(|key| self.app_by_key(key).map(|entry| entry.app.clone())).collect::<Vec<_>>();
+        let indices = page_items.iter().filter_map(|key| self.entries.iter().position(|entry| entry.key() == *key)).collect::<Vec<_>>();
         self.page_count = pages.len().max(1);
 
         ui.allocate_ui_at_rect(content_rect, |ui| {
@@ -511,7 +511,7 @@ impl AstraApp {
                 }
             }
 
-            if filtered_apps.is_empty() && self.page == 0
+            if indices.is_empty() && self.page == 0
                 && self.settings.home.folders.is_empty()
                 && self.settings.large_folder_apps.is_empty() {
                 ui.add_space(12.0);
@@ -524,7 +524,6 @@ impl AstraApp {
                     }
                 });
             } else {
-                let indices = filtered_apps.iter().filter_map(|app| self.entries.iter().position(|entry| entry.key() == app.component_key())).collect::<Vec<_>>();
                 if self.page == 0 {
                     self.draw_app_grid(ui, ctx, &indices, false, Some(self.page));
                 } else {
@@ -621,6 +620,7 @@ impl AstraApp {
                     });
                     if self.dragging.is_some() && response.hovered() {
                         self.drag_target = Some(home_folder_item_key(&folder.id));
+                        self.drag_target_rect = Some(rect);
                         self.drag_position = ui.ctx().input(|input| input.pointer.interact_pos());
                     }
                 }
@@ -721,6 +721,7 @@ impl AstraApp {
                             self.page_turn_direction,
                             &mut self.dragging,
                             &mut self.drag_target,
+                            &mut self.drag_target_rect,
                             &mut self.drag_position,
                         ) {
                             actions.push(action);
@@ -799,14 +800,17 @@ impl AstraApp {
                     } else {
                         ui.painter().text(rect.center(), Align2::CENTER_CENTER, entry.app.label.chars().next().unwrap_or('•').to_string(), FontId::proportional(19.0), TEXT);
                     }
-                    response.on_hover_text(&entry.app.label);
                     if response.clicked() {
                         actions.push(TileAction::Launch(entry.key(), Some([rect.left(), rect.top(), rect.right(), rect.bottom()])));
                     }
                     let app_key = entry.key();
                     response.context_menu(|ui| {
                         if index > 0 && ui.button("Sola taşı").clicked() {
-                            actions.push(TileAction::ToggleFavorite(app_key.clone()));
+                            actions.push(TileAction::MoveFavorite(app_key.clone(), -1));
+                            ui.close();
+                        }
+                        if index < favorites.len().saturating_sub(1) && ui.button("Sağa taşı").clicked() {
+                            actions.push(TileAction::MoveFavorite(app_key.clone(), 1));
                             ui.close();
                         }
                         if ui.button("Dock'tan kaldır").clicked() {
@@ -814,6 +818,7 @@ impl AstraApp {
                             ui.close();
                         }
                     });
+                    response.on_hover_text(&entry.app.label);
                 } else {
                     ui.painter().text(rect.center(), Align2::CENTER_CENTER, "+", FontId::proportional(28.0), TEXT);
                     if response.clicked() { self.open_drawer(false); }
@@ -902,21 +907,20 @@ impl AstraApp {
             .default_width(320.0)
             .show(ctx, |ui| {
                 ui.label(RichText::new("ANA EKRAN MODU").size(10.0).strong().color(MUTED));
+                let previous_mode = self.settings.launcher_mode;
                 ComboBox::from_id_salt("astra-launcher-mode")
                     .selected_text(match self.settings.launcher_mode {
                         LauncherMode::Standard => "Standart",
                         LauncherMode::Drawer => "Çekmece",
                     })
                     .show_ui(ui, |ui| {
-                        if ui.selectable_value(&mut self.settings.launcher_mode, LauncherMode::Standard, "Standart").clicked() {
-                            self.page = 0;
-                            self.persist_after_change();
-                        }
-                        if ui.selectable_value(&mut self.settings.launcher_mode, LauncherMode::Drawer, "Çekmece").clicked() {
-                            self.page = 0;
-                            self.persist_after_change();
-                        }
+                        ui.selectable_value(&mut self.settings.launcher_mode, LauncherMode::Standard, "Standart");
+                        ui.selectable_value(&mut self.settings.launcher_mode, LauncherMode::Drawer, "Çekmece");
                     });
+                if previous_mode != self.settings.launcher_mode {
+                    self.page = 0;
+                    self.persist_after_change();
+                }
                 ui.add_space(8.0);
                 ui.label(RichText::new("Standart mod tüm uygulamaları masaüstünde gösterir. Çekmece modunda yalnızca sabitlediklerin masaüstünde görünür.").size(11.0).color(MUTED));
                 ui.separator();
@@ -973,7 +977,7 @@ impl AstraApp {
                                 show_pin: false,
                                 draggable: false,
                             };
-                            if let Some(action) = draw_app_tile(ui, entry, width, &flags, 1.0, 1.0, 1.0, &mut None, &mut None, &mut None) {
+                            if let Some(action) = draw_app_tile(ui, entry, width, &flags, 1.0, 1.0, 1.0, &mut None, &mut None, &mut None, &mut None) {
                                 actions.push(action);
                             }
                         }
@@ -1136,6 +1140,7 @@ fn draw_app_tile(
     _page_direction: f32,
     dragging: &mut Option<String>,
     drag_target: &mut Option<String>,
+    drag_target_rect: &mut Option<Rect>,
     drag_position: &mut Option<Pos2>,
 ) -> Option<TileAction> {
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, TILE_HEIGHT), Sense::click_and_drag());
@@ -1148,6 +1153,7 @@ fn draw_app_tile(
     }
     if flags.draggable && dragging.is_some() && !is_dragged && response.hovered() {
         *drag_target = Some(key.clone());
+        *drag_target_rect = Some(rect);
         *drag_position = ui.ctx().input(|input| input.pointer.interact_pos());
     }
     if is_dragged {

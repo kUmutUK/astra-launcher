@@ -91,6 +91,9 @@ impl LauncherSettings {
     /// Remove stale package references and repair the top-level home order.
     pub fn reconcile(&mut self, apps: &[LauncherApp]) {
         let available = apps.iter().map(LauncherApp::component_key).collect::<HashSet<_>>();
+        if self.home.order_keys.is_empty() {
+            self.home.order_keys = apps.iter().map(LauncherApp::component_key).collect();
+        }
         self.favorites = retain_available(&self.favorites, &available, MAX_FAVORITES);
         self.pinned_apps = retain_available(&self.pinned_apps, &available, MAX_HOME_SHORTCUTS);
         self.large_folder_apps = retain_available(&self.large_folder_apps, &available, MAX_FOLDER_APPS);
@@ -126,8 +129,13 @@ impl LauncherSettings {
     }
 
     pub fn desktop_app_keys(&self, apps: &[LauncherApp]) -> Vec<String> {
+        let all_keys = apps.iter().map(LauncherApp::component_key).collect::<Vec<_>>();
+        self.desktop_keys_from_source(&all_keys)
+    }
+
+    pub fn desktop_keys_from_source(&self, all_keys: &[String]) -> Vec<String> {
         let source = match self.launcher_mode {
-            LauncherMode::Standard => apps.iter().map(LauncherApp::component_key).collect(),
+            LauncherMode::Standard => all_keys.to_vec(),
             LauncherMode::Drawer => self.pinned_apps.clone(),
         };
         let excluded = self.large_folder_apps.iter()
@@ -142,7 +150,6 @@ impl LauncherSettings {
                 ordered.push(key);
             }
         }
-        ordered.truncate(MAX_HOME_SHORTCUTS.max(ordered.len()));
         ordered
     }
 
@@ -372,8 +379,7 @@ pub fn create_home_folder_from_drop(
     folder_id: &str,
 ) -> HomeLayoutSnapshot {
     if source_app_key.is_empty() || target_app_key.is_empty()
-        || source_app_key == target_app_key || folder_id.is_empty()
-        || current.folders.len() >= MAX_HOME_FOLDERS {
+        || source_app_key == target_app_key || folder_id.is_empty() {
         return current.clone();
     }
 
@@ -388,6 +394,10 @@ pub fn create_home_folder_from_drop(
         next.folders[index].app_keys.push(source_app_key.to_owned());
         next.order_keys.retain(|key| key != source_app_key);
         return next;
+    }
+
+    if current.folders.len() >= MAX_HOME_FOLDERS {
+        return current.clone();
     }
 
     let original_order = &current.order_keys;

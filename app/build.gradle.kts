@@ -7,7 +7,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.kumutuk.astra"
+        applicationId = "dev.kumutuk.astra.rust"
         minSdk = 29
         targetSdk = 36
         versionCode = 43

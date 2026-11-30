@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AstraLauncher"
-include(":app")
+rootProject.name = 'AstraLauncher'
+include ':app'

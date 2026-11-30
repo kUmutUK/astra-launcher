@@ -3,7 +3,8 @@
 ## Boundary
 
 The `rust-native` branch is an independent rewrite based on the unchanged `main` commit
-`3572557c166da58fe637015e929eb80b64f7fbeb`.
+`3572557c166da58fe637015e929eb80b64f7fbeb`. Its package ID is
+`dev.kumutuk.astra.rust`, allowing the test build to coexist with the Compose app.
 
 There are no project-owned Kotlin or Java source files in the Android application module.
 Android provides `NativeActivity`; the Rust shared library is loaded through

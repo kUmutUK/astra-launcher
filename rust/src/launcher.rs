@@ -1,13 +1,9 @@
 //! First native Rust launcher surface.
 
-use eframe::egui::{
-    self, Align, Button, Color32, Grid, Layout, RichText, ScrollArea, TextEdit,
-};
+use eframe::egui::{self, Align, Button, Color32, Grid, Layout, RichText, ScrollArea, TextEdit};
 
 use crate::android;
-use crate::catalog::{
-    DESKTOP_PAGE_SIZE, LauncherApp, matching_indices, page_bounds,
-};
+use crate::catalog::{DESKTOP_PAGE_SIZE, LauncherApp, matching_indices, page_bounds};
 
 pub struct AstraApp {
     apps: Vec<LauncherApp>,
@@ -58,7 +54,8 @@ impl Default for AstraApp {
 
 impl eframe::App for AstraApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        ui.ctx().request_repaint_after(std::time::Duration::from_secs(30));
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_secs(30));
 
         let surface = egui::Frame::new()
             .fill(Color32::from_rgb(11, 16, 24))

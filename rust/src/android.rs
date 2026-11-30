@@ -1,12 +1,12 @@
 //! Android PackageManager bridge. App logic remains in Rust.
 
 use jni::{
+    JavaVM,
     objects::{JObject, JString, JValue},
     sys::jobject,
-    JavaVM,
 };
 
-use crate::catalog::{sort_apps, LauncherApp};
+use crate::catalog::{LauncherApp, sort_apps};
 
 const MAIN_ACTION: &str = "android.intent.action.MAIN";
 const LAUNCHER_CATEGORY: &str = "android.intent.category.LAUNCHER";

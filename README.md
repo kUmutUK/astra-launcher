@@ -5,6 +5,8 @@
 **Target:** HONOR 200 · Android 16 / API 36 · ARM64
 
 This branch is an isolated native-Rust rewrite track. It does not change `main`.
+Its application ID is `dev.kumutuk.astra.rust`, so it can be installed alongside the
+Compose application built from `main`.
 
 ## Architecture
 

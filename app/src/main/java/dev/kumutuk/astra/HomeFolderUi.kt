@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -17,6 +18,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,6 +81,29 @@ private val HomeFolderMuted = Color(0xFFA0A9BA)
 private val HomeFolderShape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
 private val HomeIconShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
 
+/**
+ * Press feedback for user-created folder surfaces. Mirrors the desktop tile
+ * press scale from AstraHomeScreen so both surfaces answer touches alike.
+ */
+@Composable
+private fun Modifier.folderPressScale(
+    interactionSource: MutableInteractionSource,
+): Modifier {
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.93f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "folder-press-scale",
+    )
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
 @Composable
 internal fun HomeFolderRow(
     folders: List<HomeFolder>,
@@ -136,10 +162,12 @@ private fun HomeFolderTile(
     var menuExpanded by remember(folder.id) { mutableStateOf(false) }
     var renameDialogOpen by remember(folder.id) { mutableStateOf(false) }
     var editedName by remember(folder.id, folder.name) { mutableStateOf(folder.name) }
+    val interactionSource = remember { MutableInteractionSource() }
 
     Column(
         modifier = Modifier
             .width(84.dp)
+            .folderPressScale(interactionSource)
             .border(
                 width = if (isDropTarget) 2.dp else 0.dp,
                 color = if (isDropTarget) HomeFolderEdge else Color.Transparent,
@@ -149,6 +177,7 @@ private fun HomeFolderTile(
             .background(HomeFolderSurface)
             .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
             .combinedClickable(
+                interactionSource = interactionSource,
                 onClick = onClick,
                 onLongClick = { menuExpanded = true },
             )
@@ -424,10 +453,13 @@ private fun HomeFolderAppItem(
     var menuExpanded by remember(app.componentKey) { mutableStateOf(false) }
     var launchBounds by remember(app.componentKey) { mutableStateOf<AndroidRect?>(null) }
     val iconTracking = LocalLaunchIconRegistry.current?.track(app) ?: Modifier
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
+            .folderPressScale(interactionSource)
             .clip(HomeFolderShape)
             .combinedClickable(
+                interactionSource = interactionSource,
                 onClick = { onClick(launchBounds) },
                 onLongClick = { menuExpanded = true },
             )

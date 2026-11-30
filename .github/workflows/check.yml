@@ -2,9 +2,9 @@ name: Android Launcher Check
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, rust-native]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, rust-native]
 
 permissions:
   contents: read
@@ -16,16 +16,18 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Set up Python
+      - name: Set up Python for the Compose branch
+        if: hashFiles('rust/Cargo.toml') == ''
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.13'
 
-      - name: Source integrity checks
+      - name: Legacy source integrity checks
+        if: hashFiles('rust/Cargo.toml') == ''
         run: python scripts/test-project-integrity.py
 
       - name: Set up JDK 17
@@ -44,6 +46,43 @@ jobs:
 
       - name: Install Android 16 SDK
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+
+      - name: Install Android NDK for the Rust branch
+        if: hashFiles('rust/Cargo.toml') != ''
+        run: sdkmanager 'ndk;27.2.12479018'
+
+      - name: Set up Rust and run platform-independent checks
+        if: hashFiles('rust/Cargo.toml') != ''
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup component add rustfmt
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo fmt --manifest-path rust/Cargo.toml -- --check
+          cargo test --manifest-path rust/Cargo.toml
+
+      - name: Install cargo-ndk
+        if: hashFiles('rust/Cargo.toml') != ''
+        run: cargo install cargo-ndk --locked --version 4.1.2
+
+      - name: Build Rust Android libraries
+        if: hashFiles('rust/Cargo.toml') != ''
+        shell: bash
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          cargo ndk -t arm64-v8a -t x86_64 -o app/src/main/jniLibs build \
+            --release --manifest-path rust/Cargo.toml
+
+      - name: Preserve the resolved Rust dependency lockfile
+        if: hashFiles('rust/Cargo.toml') != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: astra-rust-cargo-lock-${{ github.sha }}
+          path: rust/Cargo.lock
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Android Lint
         run: gradle --no-daemon :app:lintDebug

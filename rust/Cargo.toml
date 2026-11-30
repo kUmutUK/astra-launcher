@@ -1,0 +1,24 @@
+[package]
+name = "astra-rust"
+version = "0.23.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "astra"
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.15.1"
+eframe = { version = "0.37.0", default-features = false, features = ["default_fonts", "glow", "android-native-activity"] }
+jni = "0.21.1"
+log = "0.4"
+ndk-context = "0.1.1"
+winit = { version = "0.30.13", default-features = false, features = ["android-native-activity"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

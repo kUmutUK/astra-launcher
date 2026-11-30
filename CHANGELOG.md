@@ -1,3 +1,12 @@
+## 0.21.0-dev
+
+- Open the app drawer by swiping up anywhere on the desktop; the pager, scrolling grids and icon long-press drags consume their own gestures first so nothing else changes.
+- Close the app drawer by pulling it down from the header, search field or empty state; the drawer grid keeps its scroll until it is back at the top.
+- Add one haptic tick to icon pickup, folder creation, folder adds and both drawer swipe gestures, and bounded press-down feedback on user-folder tiles and folder content items.
+- Reject gesture-navigation icon replies for icons outside the window, so a neighbouring composed pager page can no longer answer with an off-screen position; add unit tests for the visibility predicate.
+- Make the lazy-list key collision-proof with a '#' separator and skip unchanged bounds writes on every layout pass; increment Android versionCode to 41.
+- CI and HONOR 200 runtime verification pending.
+
 ## 0.20.0-dev
 
 - Replace the unreliable OEM-dependent Clip Reveal app launch with explicit window enter/exit scale and fade animations; keep a fade fallback for launches without an icon origin.

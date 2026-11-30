@@ -1,7 +1,16 @@
 # Astra Launcher
 
-**Current source snapshot: 0.20.0-dev**  
+**Current source snapshot: 0.21.0-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
+
+## 0.21.0-dev — Desktop-wide drawer gestures and sharper feedback
+
+- Open the app drawer by swiping up anywhere on the desktop, not only from the search pill; page swipes and icon long-press drags keep their own gestures.
+- Close the drawer by swiping down from its header, search field or empty state; the app grid consumes the gesture while it can still scroll, so pulling down at the top closes it.
+- Confirm icon pickup, folder creation, folder adds and both drawer swipes with one haptic tick, and give user-folder tiles and folder content the same bounded press-down feedback as desktop tiles.
+- Filter gesture-navigation icon replies to icons actually inside the window, so neighbouring composed pager pages can no longer receive an off-screen animation target.
+- Use a collision-proof lazy-list key and skip redundant per-layout bounds writes during page swipes.
+- CI and HONOR 200 runtime verification pending.
 
 ## 0.20.0-dev — Morphing folders and explicit app transitions
 

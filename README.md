@@ -14,7 +14,7 @@ This is an independent native-Rust rewrite track. It does not change `main`. Its
 - Android entry point: OS-provided `android.app.NativeActivity`, connected with Winit/android-activity.
 - Android system integration: JNI from Rust for PackageManager, adaptive icons, wallpaper, HOME role and app launch.
 - APK packaging: Gradle packages the Rust `libastra.so` native library.
-- Project-owned Kotlin/Java application sources: none. Android's manifest, resources and Gradle build files remain because those are packaging/platform declarations, not launcher logic.
+- No project-owned Kotlin, Java or Kotlin-DSL files remain. Android's manifest/resources and Groovy Gradle files are packaging/platform declarations; launcher behavior is implemented in Rust.
 
 ## Ported features
 
@@ -29,7 +29,7 @@ This is an independent native-Rust rewrite track. It does not change `main`. Its
 - Clock/date cards with Turkish greeting and local date/time.
 - Current Android wallpaper as the desktop backdrop.
 - Swipe-up drawer open and swipe-down close, searchable app grid and first-result launch.
-- Desktop page capacity rules, page indicator, split Roll panel fold, staggered entrances and press feedback.
+- Desktop page-capacity rules and page indicator, an icon split-fold page-turn effect, drawer spring motion, staggered drawer entrances and press feedback.
 - App launch transitions anchored to the clicked icon bounds.
 - Android HOME-role consent prompt.
 
@@ -50,7 +50,7 @@ export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
 Core checks:
 
 ```sh
-cargo fmt --manifest-path rust/Cargo.toml -- --check
+cargo fmt --manifest-path rust/Cargo.toml
 cargo test --manifest-path rust/Cargo.toml
 ```
 
@@ -64,4 +64,4 @@ The CI build validates host-side Rust tests, Android ARM64/x86_64 native library
 
 ## Known migration boundaries
 
-Quickstep's privileged gesture-navigation callback is not yet ported; ordinary app-launch icon-origin scale-up is implemented. Android package changes are refreshed on a periodic foreground rescan rather than a Kotlin BroadcastReceiver. The exact OEM animation timing and touch behavior still need HONOR 200 validation.
+Quickstep's privileged gesture-navigation callback is not yet ported; ordinary app-launch icon-origin scale-up is implemented. Android package changes are refreshed on a periodic foreground rescan rather than a Kotlin BroadcastReceiver. The current page-turn effect splits icon artwork; it is not yet a pixel-identical reproduction of the Compose 72-degree 3D page Roll, and the home-folder panel does not yet reproduce the original tile-to-panel morph. Touch bounds, wallpaper behavior and OEM animation timing still need HONOR 200 validation.

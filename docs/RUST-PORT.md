@@ -19,7 +19,7 @@ wallpaper access, Android's HOME role and starting app activities.
 - Reordering, drop-to-folder, drop-to-create, rename, remove and folder-dissolve rules.
 - Five-slot dock, searchable drawer and empty states.
 - Turkish clock/date/greeting cards and Android wallpaper.
-- Swipe drawer controls, page indicator, split Roll fold and spring-like UI transitions.
+- Swipe drawer controls, page indicator, icon split-fold transition, drawer spring motion and press/entrance feedback.
 - App launch with ActivityOptions scale-up anchored to icon bounds.
 - HOME-role consent through Android RoleManager.
 
@@ -33,8 +33,15 @@ Android lint and APK assembly. Only a real HONOR 200 smoke test can verify touch
 folder interactions, home-role selection, wallpaper behavior, icon correctness, launch/return
 motion and long-duration process stability.
 
-## Explicit platform-specific omission
+## Remaining parity and platform boundaries
 
-AOSP Quickstep's privileged gesture-navigation remote callback is not included. That API is
-system/OEM-sensitive and not generally available to a third-party app. Ordinary launches still
-use icon-origin ActivityOptions scale-up.
+- AOSP Quickstep's privileged gesture-navigation remote callback is not included. That API is
+  system/OEM-sensitive and not generally available to a third-party app. Ordinary launches still
+  use icon-origin ActivityOptions scale-up.
+- Package-change callbacks are replaced with a foreground periodic rescan; no Java/Kotlin
+  BroadcastReceiver or LauncherApps.Callback subclass is used.
+- The current page turn splits icon artwork but does not yet reproduce the original full-page
+  72-degree 3D Roll. The user-folder panel also does not yet reproduce the original tile-to-panel
+  morph.
+- Gesture thresholds, touch hit areas, HOME task behavior and OEM animation timing need a real
+  HONOR 200 smoke test before feature parity can be claimed.

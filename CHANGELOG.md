@@ -5,7 +5,7 @@
 - Port the home ordering, folder creation, folder add/remove/dissolve, rename, cleanup and app-search rules with Rust unit tests.
 - Add the clock/date/greeting service cards, wallpaper background, searchable drawer, home page budget, page indicator and five-slot dock.
 - Add desktop app reordering and drop-to-create/drop-to-add folder gestures, contextual actions, app launch scale-up bounds and Android HOME role consent.
-- Port the Roll split panels, spring-like drawer motion, press scale and staggered drawer/folder entrances into the Rust UI.
+- Add an icon split-fold page-turn effect, spring-like drawer motion, press scale and staggered drawer entrances in Rust; the original full-page 3D Roll and folder morph remain device-tuning work.
 - Persist settings as versioned JSON in Android's private app files directory.
 - CI and HONOR 200 runtime verification pending.
 

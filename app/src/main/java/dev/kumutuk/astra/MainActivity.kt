@@ -270,8 +270,12 @@ class MainActivity : ComponentActivity() {
         // Two frames let a closing drawer give way to the desktop and apply the rest scale.
         decorView.postOnAnimation {
             decorView.postOnAnimation {
-                val bounds = launchIcons.visibleBounds(contract.component, contract.user)
-                    ?: return@postOnAnimation
+                val bounds = launchIcons.visibleBounds(
+                    component = contract.component,
+                    user = contract.user,
+                    windowWidthPx = decorView.width.toFloat(),
+                    windowHeightPx = decorView.height.toFloat(),
+                ) ?: return@postOnAnimation
                 val windowLocation = IntArray(2)
                 val screenLocation = IntArray(2)
                 decorView.getLocationInWindow(windowLocation)

@@ -24,8 +24,12 @@ data class LauncherApp(
     /** Stable persisted launcher key, calculated once when the app is loaded. */
     val componentKey: String = componentName.flattenToString()
 
-    /** Stable lazy-list key, including the Android user profile. */
-    val listKey: String = componentKey + user.hashCode()
+    /**
+     * Stable lazy-list key, including the Android user profile. The '#'
+     * separator cannot appear inside a flattened component name, so two
+     * different profiles can never collide into one key by concatenation.
+     */
+    val listKey: String = "$componentKey#${user.hashCode()}"
 }
 
 internal fun LauncherActivityInfo.toLauncherApp(icon: ImageBitmap): LauncherApp = LauncherApp(

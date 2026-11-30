@@ -20,8 +20,18 @@ internal class LaunchIconRegistry {
 
     private val entries = LinkedHashSet<Any>()
 
-    /** Window bounds of a fully visible icon for the app, or null if none is on screen. */
-    fun visibleBounds(component: ComponentName, user: UserHandle): RectF? =
+    /**
+     * Window bounds of a fully visible icon for the app, or null if none is on
+     * screen. Icons on neighbouring pager pages stay composed but sit fully
+     * outside the window; they are rejected so a gesture reply always targets
+     * an icon the user can actually see.
+     */
+    fun visibleBounds(
+        component: ComponentName,
+        user: UserHandle,
+        windowWidthPx: Float,
+        windowHeightPx: Float,
+    ): RectF? =
         entries.asSequence()
             .filterIsInstance<Entry>()
             .filter { it.app.componentName == component && it.app.user == user }
@@ -31,6 +41,17 @@ internal class LaunchIconRegistry {
                 val bounds = coordinates.boundsInWindow()
                 // Neighbouring pager pages are composed but clipped off screen.
                 if (bounds.width < coordinates.size.width * 0.9f || bounds.width <= 1f) {
+                    null
+                } else if (
+                    !isIconVisibleInWindow(
+                        left = bounds.left,
+                        top = bounds.top,
+                        right = bounds.right,
+                        bottom = bounds.bottom,
+                        windowWidthPx = windowWidthPx,
+                        windowHeightPx = windowHeightPx,
+                    )
+                ) {
                     null
                 } else {
                     RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)

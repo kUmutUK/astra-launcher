@@ -8,7 +8,7 @@ use std::{
 
 use chrono::{Datelike, Local, Timelike};
 use eframe::egui::{
-    self, Align, Align2, Button, Color32, ComboBox, FontId, Grid, Id, Image, Layout,
+    self, Align, Align2, Button, Color32, ComboBox, FontId, Grid, Id, Layout,
     Order, Pos2, Rect, RichText, ScrollArea, Sense, Stroke, TextEdit, TextureHandle,
     TextureOptions, Vec2,
 };
@@ -16,9 +16,8 @@ use eframe::egui::{
 use crate::android;
 use crate::catalog::{
     HOME_FOLDER_ITEM_PREFIX, LauncherApp, LauncherMode, LauncherSettings, ToggleResult,
-    default_large_folder_name, entrance_delay_ms, greeting_for_hour, home_folder_item_key,
-    matching_indices, normalize_large_folder_name, page_bounds, split_fold,
-    split_home_pages, split_into_large_folders,
+    entrance_delay_ms, greeting_for_hour, home_folder_item_key, matching_indices,
+    split_fold, split_home_pages, split_into_large_folders,
 };
 
 const BG: Color32 = Color32::from_rgb(17, 23, 33);
@@ -29,8 +28,13 @@ const MUTED: Color32 = Color32::from_rgb(160, 169, 186);
 const TEAL: Color32 = Color32::from_rgb(118, 196, 215);
 const ROSE: Color32 = Color32::from_rgb(234, 178, 194);
 const GOLD: Color32 = Color32::from_rgb(226, 184, 107);
-const GLASS: Color32 = Color32::from_rgba_unmultiplied(27, 32, 43, 222);
-const GLASS_EDGE: Color32 = Color32::from_rgba_unmultiplied(118, 196, 215, 80);
+fn glass() -> Color32 {
+    Color32::from_rgba_unmultiplied(27, 32, 43, 222)
+}
+
+fn glass_edge() -> Color32 {
+    Color32::from_rgba_unmultiplied(118, 196, 215, 80)
+}
 const TILE_HEIGHT: f32 = 82.0;
 const TILE_ICON: f32 = 52.0;
 const FAVORITE_LIMIT: usize = 5;
@@ -347,9 +351,12 @@ impl AstraApp {
         match action {
             TileAction::Launch(key, bounds) => {
                 if let Some(entry) = self.app_by_key(&key) {
-                    self.status = format!("Açılıyor: {}", entry.app.label);
-                    if let Err(error) = android::launch_app(&entry.app.package_name, &entry.app.activity_name, bounds) {
-                        self.status = format!("{} açılamadı: {error}", entry.app.label);
+                    let label = entry.app.label.clone();
+                    let package_name = entry.app.package_name.clone();
+                    let activity_name = entry.app.activity_name.clone();
+                    self.status = format!("Açılıyor: {label}");
+                    if let Err(error) = android::launch_app(&package_name, &activity_name, bounds) {
+                        self.status = format!("{label} açılamadı: {error}");
                     } else {
                         self.drawer_open = false;
                         self.query.clear();
@@ -499,7 +506,7 @@ impl AstraApp {
         let indices = page_items.iter().filter_map(|key| self.entries.iter().position(|entry| entry.key() == *key)).collect::<Vec<_>>();
         self.page_count = pages.len().max(1);
 
-        ui.allocate_ui_at_rect(content_rect, |ui| {
+        ui.scope_builder(egui::UiBuilder::new().max_rect(content_rect), |ui| {
             ui.set_clip_rect(content_rect);
             if self.page == 0 {
                 self.draw_service_cards(ui);
@@ -534,7 +541,7 @@ impl AstraApp {
             }
         });
 
-        ui.allocate_ui_at_rect(footer_rect, |ui| {
+        ui.scope_builder(egui::UiBuilder::new().max_rect(footer_rect), |ui| {
             self.draw_footer(ui, ctx);
         });
 
@@ -596,7 +603,7 @@ impl AstraApp {
             ui.horizontal(|ui| {
                 for folder in &folders {
                     let (rect, response) = ui.allocate_exact_size(Vec2::new(82.0, 82.0), Sense::click());
-                    ui.painter().rect_filled(rect.shrink(2.0), egui::CornerRadius::same(18), GLASS);
+                    ui.painter().rect_filled(rect.shrink(2.0), egui::CornerRadius::same(18), glass());
                     let preview = folder.app_keys.iter().take(4).collect::<Vec<_>>();
                     for (index, key) in preview.iter().enumerate() {
                         let x = rect.left() + 9.0 + (index % 2) as f32 * 32.0;
@@ -792,7 +799,7 @@ impl AstraApp {
                 let key = favorites.get(index);
                 let entry = key.and_then(|key| self.app_by_key(key));
                 let (rect, response) = ui.allocate_exact_size(Vec2::new(58.0, 58.0), Sense::click());
-                ui.painter().rect_filled(rect, egui::CornerRadius::same(17), GLASS);
+                ui.painter().rect_filled(rect, egui::CornerRadius::same(17), glass());
                 if let Some(entry) = entry {
                     if let Some(texture) = &entry.icon {
                         let image_rect = Rect::from_center_size(rect.center(), Vec2::splat(48.0));
@@ -1103,7 +1110,7 @@ impl AstraApp {
 fn draw_card(ui: &mut egui::Ui, size: Vec2, add_contents: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::new()
         .fill(Color32::from_rgba_unmultiplied(27, 32, 43, 235))
-        .stroke(Stroke::new(1.0, GLASS_EDGE))
+        .stroke(Stroke::new(1.0, glass_edge()))
         .corner_radius(egui::CornerRadius::same(22))
         .inner_margin(egui::Margin::same(12))
         .show(ui, |ui| {

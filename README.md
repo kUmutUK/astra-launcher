@@ -4,51 +4,40 @@
 **Base commit:** `3572557c166da58fe637015e929eb80b64f7fbeb`  
 **Target:** HONOR 200 · Android 16 / API 36 · ARM64
 
-This branch is an isolated native-Rust rewrite track. It does not change `main`.
-Its application ID is `dev.kumutuk.astra.rust`, so it can be installed alongside the
-Compose application built from `main`.
+This is an independent native-Rust rewrite track. It does not change `main`. Its package ID is
+`dev.kumutuk.astra.rust`, so the Rust build can be installed next to the existing Compose app.
 
 ## Architecture
 
-- **Application logic:** Rust.
-- **UI and rendering:** Rust with egui/eframe and the Glow renderer.
-- **Android entry point:** the OS-provided `android.app.NativeActivity`, connected to Rust with Winit and android-activity.
-- **Android system calls:** JNI from Rust for listing launchable apps and starting the selected activity.
-- **APK packaging:** Gradle packages the Rust `libastra.so` native library.
-- **Project-owned Kotlin/Java source:** none in the Android app module.
+- Application logic, layout, animation state, search, folders and persistence: Rust.
+- UI and rendering: Rust with egui/eframe and the Glow renderer.
+- Android entry point: OS-provided `android.app.NativeActivity`, connected with Winit/android-activity.
+- Android system integration: JNI from Rust for PackageManager, adaptive icons, wallpaper, HOME role and app launch.
+- APK packaging: Gradle packages the Rust `libastra.so` native library.
+- Project-owned Kotlin/Java application sources: none. Android's manifest, resources and Gradle build files remain because those are packaging/platform declarations, not launcher logic.
 
-egui/eframe is MIT OR Apache-2.0 licensed, so this choice is compatible with the repository's existing MIT license.
+## Ported features
 
-## First migration milestone
+- Standard and Drawer home modes.
+- Android MAIN/LAUNCHER activity discovery and native adaptive app icons.
+- Turkish-insensitive search across app labels and package names.
+- Persistent five-slot favorites dock with slot ordering/removal.
+- Persistent Drawer-mode desktop pinning (48 shortcut limit).
+- Two large folders with nine app slots each and editable names.
+- User-created folders, app-to-folder drops, folder-to-folder membership updates, dissolve-on-small-folder behavior, rename and removal.
+- Desktop drag reorder and drop-to-create folder.
+- Clock/date cards with Turkish greeting and local date/time.
+- Current Android wallpaper as the desktop backdrop.
+- Swipe-up drawer open and swipe-down close, searchable app grid and first-result launch.
+- Desktop page capacity rules, page indicator, split Roll panel fold, staggered entrances and press feedback.
+- App launch transitions anchored to the clicked icon bounds.
+- Android HOME-role consent prompt.
 
-Implemented in this branch:
-
-- Android HOME and DEFAULT intent filters, plus a regular launcher entry for initial setup.
-- NativeActivity bootstrap without a project-owned Java/Kotlin Activity.
-- Android PackageManager enumeration of MAIN/LAUNCHER activities through JNI.
-- App launch through Android's normal Intent API.
-- Turkish-insensitive app search.
-- A responsive, paged four-column app grid.
-- Rust unit tests for search normalization, deterministic ordering, page bounds and favorite-cap logic.
-
-Not yet migrated from the Kotlin/Compose line:
-
-- Adaptive app-icon rasterization and caching.
-- Persistent favorites, pinned shortcuts and desktop ordering.
-- Large folders, user folders and drag-and-drop.
-- Standard/Drawer mode switching and drawer gestures.
-- Clock/date cards and wallpaper integration.
-- Split-Roll page motion, folder morphs and staggered spring animations.
-- Package-change callbacks, launch-origin transitions and Quickstep integration.
-- Full HONOR 200 / MagicOS runtime verification.
-
-This is a native Rust foundation, not a feature-parity release. The original implementation remains available on `main`.
+Settings are JSON in Android's private app files directory. No network access, account, root or firmware modification is required.
 
 ## Build
 
-Requirements: JDK 17, Android SDK 36, Android NDK 27.2.12479018, Rust stable (1.95 or newer) and cargo-ndk 4.1.2.
-
-Install the Android Rust targets and build:
+Requirements: JDK 17, Android SDK 36, Android NDK 27.2.12479018, Rust stable and cargo-ndk 4.1.2.
 
 ```sh
 rustup target add aarch64-linux-android x86_64-linux-android
@@ -67,8 +56,12 @@ cargo test --manifest-path rust/Cargo.toml
 
 Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-After installation, select **Astra Launcher** in Android Settings → Apps → Default apps → Home app. It is also exposed as a regular app entry for initial testing.
+Install it alongside the Compose version and choose Astra from Android Settings → Apps → Default apps → Home app, or use the in-app HOME-role prompt.
 
 ## Validation boundary
 
-A successful CI build proves Rust compilation and APK packaging only. It does not prove smooth animation, icon correctness, OEM HOME-role behavior or runtime stability on the HONOR 200. Those require device testing and are not marked complete here.
+The CI build validates host-side Rust tests, Android ARM64/x86_64 native library compilation, Android Lint and APK packaging. It does not prove smooth runtime behavior, correct touch bounds, OEM wallpaper access or HOME task lifecycle on the HONOR 200. Those require a fresh device smoke test and must remain marked pending until it is actually performed.
+
+## Known migration boundaries
+
+Quickstep's privileged gesture-navigation callback is not yet ported; ordinary app-launch icon-origin scale-up is implemented. Android package changes are refreshed on a periodic foreground rescan rather than a Kotlin BroadcastReceiver. The exact OEM animation timing and touch behavior still need HONOR 200 validation.

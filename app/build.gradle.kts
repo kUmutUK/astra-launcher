@@ -10,8 +10,8 @@ android {
         applicationId = "dev.kumutuk.astra.rust"
         minSdk = 29
         targetSdk = 36
-        versionCode = 43
-        versionName = "0.23.0-rust"
+        versionCode = 44
+        versionName = "0.24.0-rust"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")

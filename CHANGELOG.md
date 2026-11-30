@@ -1,3 +1,14 @@
+## 0.24.0-rust — Feature migration
+
+- Replace the placeholder monogram grid with Android PackageManager app icons, rendered from AdaptiveIconDrawable to PNG by Android Canvas through JNI.
+- Port persistent Rust state for Standard/Drawer modes, five ordered dock favorites, 48 pinned shortcuts, two large folders and user-created home folders.
+- Port the home ordering, folder creation, folder add/remove/dissolve, rename, cleanup and app-search rules with Rust unit tests.
+- Add the clock/date/greeting service cards, wallpaper background, searchable drawer, home page budget, page indicator and five-slot dock.
+- Add desktop app reordering and drop-to-create/drop-to-add folder gestures, contextual actions, app launch scale-up bounds and Android HOME role consent.
+- Port the Roll split panels, spring-like drawer motion, press scale and staggered drawer/folder entrances into the Rust UI.
+- Persist settings as versioned JSON in Android's private app files directory.
+- CI and HONOR 200 runtime verification pending.
+
 ## 0.23.0-rust
 
 - Start an isolated Rust-native launcher rewrite on the rust-native branch, based on main commit 3572557c166da58fe637015e929eb80b64f7fbeb.

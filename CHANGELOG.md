@@ -1,3 +1,12 @@
+## 0.23.0-rust
+
+- Start an isolated Rust-native launcher rewrite on the rust-native branch, based on main commit 3572557c166da58fe637015e929eb80b64f7fbeb.
+- Replace the app's Kotlin/Jetpack Compose runtime with Rust, egui/eframe and the Android NativeActivity entry point.
+- Add Rust/JNI integration for Android MAIN/LAUNCHER activity discovery and explicit app launch.
+- Add Turkish-insensitive search, deterministic app ordering, paged app-grid state and Rust unit tests.
+- Keep the original Kotlin/Compose implementation unchanged on main; this branch is a first migration milestone, not feature parity.
+- CI and HONOR 200 runtime verification pending.
+
 ## 0.22.0-dev
 
 - Give the app drawer a spring-driven sheet motion: it rises on one decelerating spring while the desktop sinks away beneath a soft emphasized scrim, and it drops back into its slot the same way; both share one arrive/leave easing pair so every surface moves as one material.

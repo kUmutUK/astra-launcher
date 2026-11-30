@@ -115,6 +115,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
@@ -123,6 +124,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -156,6 +158,13 @@ private val IconShape = RoundedCornerShape(percent = 28)
 private val CardShape = RoundedCornerShape(26.dp)
 private val CardHeight = 168.dp
 private const val LARGE_FOLDER_COLUMNS = 3
+
+/**
+ * Vertical distance a finger must travel before a swipe opens or closes the
+ * app drawer. Small enough to feel immediate, large enough that an accidental
+ * touch while scrolling a page never opens the drawer.
+ */
+private val DrawerSwipeThreshold = 48.dp
 
 /**
  * Draws a home surface as two independently clipped panels. Each panel folds
@@ -283,6 +292,8 @@ internal fun AstraHomeScreen(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val hapticFeedback = LocalHapticFeedback.current
+    val swipeThresholdPx = with(LocalDensity.current) { DrawerSwipeThreshold.toPx() }
     val homeItemBounds = remember { mutableStateMapOf<String, ComposeRect>() }
     var draggingAppKey by remember { mutableStateOf<String?>(null) }
     var dragPosition by remember { mutableStateOf<Offset?>(null) }
@@ -361,6 +372,7 @@ internal fun AstraHomeScreen(
                 homeItemBounds[homeFolderItemKey(folder.id)]?.contains(position) == true
             }
             if (folderTarget != null) {
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                 onHomeDrop(
                     draggedApp.componentKey,
                     homeFolderItemKey(folderTarget.id),
@@ -381,6 +393,10 @@ internal fun AstraHomeScreen(
                         val after = position.y > targetBounds.center.y ||
                             ((position.y - targetBounds.center.y).absoluteValue <= targetBounds.height * 0.18f &&
                                 position.x > targetBounds.center.x)
+                        if (nearCenter) {
+                            // The drop creates a new folder rather than a move.
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
                         onHomeDrop(
                             draggedApp.componentKey,
                             targetApp.componentKey,
@@ -574,6 +590,42 @@ internal fun AstraHomeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            // Swipe down anywhere to put the drawer away. The
+                            // app grid consumes the gesture while it can still
+                            // scroll, so this only triggers once its list is
+                            // back at the top, exactly like pulling it closed.
+                            .pointerInput(swipeThresholdPx) {
+                                var totalDrag = 0f
+                                var closeRequested = false
+                                detectVerticalDragGestures(
+                                    onDragStart = {
+                                        totalDrag = 0f
+                                        closeRequested = false
+                                    },
+                                    onDragEnd = {
+                                        totalDrag = 0f
+                                        closeRequested = false
+                                    },
+                                    onDragCancel = {
+                                        totalDrag = 0f
+                                        closeRequested = false
+                                    },
+                                    onVerticalDrag = { change, dragAmount ->
+                                        totalDrag += dragAmount
+                                        if (!closeRequested && totalDrag >= swipeThresholdPx) {
+                                            closeRequested = true
+                                            change.consume()
+                                            hapticFeedback.performHapticFeedback(
+                                                HapticFeedbackType.LongPress,
+                                            )
+                                            snapDrawerClose = false
+                                            isDrawerOpen = false
+                                            keyboardController?.hide()
+                                            focusManager.clearFocus()
+                                        }
+                                    },
+                                )
+                            }
                             .padding(horizontal = 16.dp),
                     ) {
                     AppDrawerHeader(
@@ -677,7 +729,44 @@ internal fun AstraHomeScreen(
                 }
                     }
                 } else {
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            // Swipe up anywhere on the desktop to open the
+                            // drawer, not only from the search pill. The pager
+                            // and any scrolling grid consume their own axes
+                            // first, and icon long-press drags consume their
+                            // moves, so none of those gestures leak here.
+                            .pointerInput(swipeThresholdPx) {
+                                var totalDrag = 0f
+                                var openRequested = false
+                                detectVerticalDragGestures(
+                                    onDragStart = {
+                                        totalDrag = 0f
+                                        openRequested = false
+                                    },
+                                    onDragEnd = {
+                                        totalDrag = 0f
+                                        openRequested = false
+                                    },
+                                    onDragCancel = {
+                                        totalDrag = 0f
+                                        openRequested = false
+                                    },
+                                    onVerticalDrag = { change, dragAmount ->
+                                        totalDrag += dragAmount
+                                        if (!openRequested && totalDrag <= -swipeThresholdPx) {
+                                            openRequested = true
+                                            change.consume()
+                                            hapticFeedback.performHapticFeedback(
+                                                HapticFeedbackType.LongPress,
+                                            )
+                                            isDrawerOpen = true
+                                        }
+                                    },
+                                )
+                            },
+                    ) {
                     HorizontalPager(
                         state = pagerState,
                         flingBehavior = PagerDefaults.flingBehavior(
@@ -737,7 +826,11 @@ internal fun AstraHomeScreen(
                                         apps = apps,
                                         onOpenFolder = { openedHomeFolder = it },
                                         onRenameFolder = onRenameHomeFolder,
-                                        onBoundsChanged = { key, bounds -> homeItemBounds[key] = bounds },
+                                        onBoundsChanged = { key, bounds ->
+                                            if (homeItemBounds[key] != bounds) {
+                                                homeItemBounds[key] = bounds
+                                            }
+                                        },
                                         dropTargetFolderId = dragTargetFolderId,
                                     )
                                 }
@@ -766,7 +859,7 @@ internal fun AstraHomeScreen(
                             }
                             itemsIndexed(
                                 pageApps,
-                                key = { _, app -> app.componentKey + app.user.hashCode() },
+                                key = { _, app -> app.listKey },
                             ) { index, app ->
                                 AppTile(
                                     app = app,
@@ -786,7 +879,11 @@ internal fun AstraHomeScreen(
                                     showActionMenu = true,
                                     isDragging = draggingAppKey == app.componentKey,
                                     isDropTarget = dragTargetKey == app.componentKey,
-                                    onBoundsChanged = { key, bounds -> homeItemBounds[key] = bounds },
+                                    onBoundsChanged = { key, bounds ->
+                                        if (homeItemBounds[key] != bounds) {
+                                            homeItemBounds[key] = bounds
+                                        }
+                                    },
                                     onDragStart = { dragged ->
                                         draggingAppKey = dragged.componentKey
                                         dragPosition = null
@@ -1026,7 +1123,8 @@ private fun AppDrawerHandle(
     onOpenSettings: () -> Unit,
 ) {
     val latestOnOpenDrawer by rememberUpdatedState(onOpenDrawer)
-    val swipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+    val hapticFeedback = LocalHapticFeedback.current
+    val swipeThresholdPx = with(LocalDensity.current) { DrawerSwipeThreshold.toPx() }
     val searchInteractionSource = remember { MutableInteractionSource() }
 
     // Search pill: tap it to type right away, swipe it upwards to browse apps.
@@ -1061,6 +1159,7 @@ private fun AppDrawerHandle(
                             if (!drawerRequested && totalDrag <= -swipeThresholdPx) {
                                 drawerRequested = true
                                 change.consume()
+                                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                 latestOnOpenDrawer()
                             }
                         },
@@ -1516,6 +1615,7 @@ private fun AppTile(
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
+    val hapticFeedback = LocalHapticFeedback.current
     val rollSplit = Modifier.verticalSplitRoll(pageOffset)
     var launchBounds by remember(app.componentName) { mutableStateOf<AndroidRect?>(null) }
     var tileCoordinates by remember(app.componentName) { mutableStateOf<LayoutCoordinates?>(null) }
@@ -1560,6 +1660,8 @@ private fun AppTile(
                     detectDragGesturesAfterLongPress(
                         onDragStart = {
                             menuExpanded = false
+                            // Confirm the pickup the moment the icon lifts.
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                             onDragStart(app)
                         },
                         onDragEnd = { onDragEnd(app) },

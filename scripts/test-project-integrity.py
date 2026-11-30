@@ -104,7 +104,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.20.0-dev":
+if source_version != "0.21.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -250,8 +250,8 @@ for animation_path in (
 if "GestureNavContract.consume(intent)" not in main_activity:
     fail("gesture HOME intents must be offered the closing app's icon position")
 
-if "versionCode = 40" not in app_build or 'versionName = "0.20.0-dev"' not in app_build:
-    fail("the split Roll update must increment the app version")
+if "versionCode = 41" not in app_build or 'versionName = "0.21.0-dev"' not in app_build:
+    fail("the gesture and drawer update must increment the app version")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -461,9 +461,9 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.20.0-dev" not in validation_doc:
+if "Required checks for 0.21.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
-if "Required checks for 0.12.0-dev" in validation_doc:
+if "Required checks for 0.20.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")
 
 readme = (ROOT / "README.md").read_text(encoding="utf-8")

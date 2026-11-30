@@ -10,7 +10,7 @@ use crate::catalog::{LauncherApp, sort_apps};
 
 const MAIN_ACTION: &str = "android.intent.action.MAIN";
 const LAUNCHER_CATEGORY: &str = "android.intent.category.LAUNCHER";
-const OWN_PACKAGE: &str = "dev.kumutuk.astra";
+const OWN_PACKAGE: &str = "dev.kumutuk.astra.rust";
 const FLAG_ACTIVITY_NEW_TASK: i32 = 0x1000_0000;
 
 fn jni_message(context: &str, error: impl std::fmt::Debug) -> String {

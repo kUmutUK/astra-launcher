@@ -271,6 +271,8 @@ for forbidden in (
     "homeReturnSerial",
     "PagerDefaults.flingBehavior(",
     "pageOffset",
+    "scaleIn(",
+    "scaleOut(",
 ):
     if forbidden in home_screen:
         fail(f"the standard HOME path must not use custom page transforms: {forbidden}")

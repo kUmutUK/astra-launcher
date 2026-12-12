@@ -3,11 +3,11 @@ package dev.kumutuk.astra
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-internal enum class RootAccessStatus {
+enum class RootAccessStatus {
     NOT_CHECKED, CHECKING, GRANTED, DENIED, UNAVAILABLE, TIMED_OUT, ERROR,
 }
 
-internal data class RootAccessResult(
+data class RootAccessResult(
     val status: RootAccessStatus,
     val message: String,
 ) {

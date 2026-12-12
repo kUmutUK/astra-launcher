@@ -1,3 +1,12 @@
+## 0.20.0-dev
+
+- Replace the 72° edge-pivoted page Roll with a standard flat horizontal pager using Compose's default fling behavior.
+- Remove the vertical left/right split painter and per-surface drawing layers from icons, service cards and folders.
+- Remove ActivityOptions icon-origin Scale-Up; Android/MagicOS now owns application window open/close transitions.
+- Remove synthetic HOME re-entry fade/scale/translation so returning from Recents does not replay a launcher-wide animation.
+- Keep short, restrained press feedback and simple fade/slide transitions for drawer and content updates.
+- Increment Android versionCode to 34.
+
 ## 0.19.0-dev
 
 - Add an optional, user-initiated root access check to Astra settings.

@@ -1,6 +1,5 @@
 package dev.kumutuk.astra
 
-import android.graphics.Rect as AndroidRect
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -9,11 +8,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -52,7 +49,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -79,7 +75,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,12 +82,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -100,14 +93,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -126,8 +113,6 @@ import androidx.metrics.performance.PerformanceMetricsState
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.absoluteValue
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 private val TurkishLocale = Locale("tr", "TR")
@@ -145,78 +130,6 @@ private val CardShape = RoundedCornerShape(26.dp)
 private val CardHeight = 168.dp
 private const val LARGE_FOLDER_COLUMNS = 3
 
-/**
- * Draws a home surface as two independently clipped panels. Each panel folds
- * around its outside edge so the vertical center seam opens with pager progress.
- * Pager state is read in the draw phase, avoiding per-frame composition work.
- */
-private fun Modifier.verticalSplitRoll(pageOffset: State<Float>?): Modifier {
-    if (pageOffset == null) return this
-
-    return drawWithContent {
-        val amount = pageOffset.value.absoluteValue.coerceIn(0f, 1f)
-        if (amount < 0.001f || size.width <= 1f || size.height <= 1f) {
-            drawContent()
-            return@drawWithContent
-        }
-
-        val center = size.width * 0.5f
-        val panelScale = 1f - 0.12f * amount
-        val middleY = size.height * 0.5f
-
-        // Transform each original source half first, then clip in transformed
-        // coordinates. Inner graphics layers keep child draw commands reusable.
-        withTransform({
-            scale(
-                scaleX = panelScale,
-                scaleY = 1f,
-                pivot = Offset(0f, middleY),
-            )
-            clipRect(
-                left = 0f,
-                top = 0f,
-                right = center,
-                bottom = size.height,
-            )
-        }) {
-            this@drawWithContent.drawContent()
-        }
-
-        withTransform({
-            scale(
-                scaleX = panelScale,
-                scaleY = 1f,
-                pivot = Offset(size.width, middleY),
-            )
-            clipRect(
-                left = center,
-                top = 0f,
-                right = size.width,
-                bottom = size.height,
-            )
-        }) {
-            this@drawWithContent.drawContent()
-        }
-
-        // The gap and inner-edge shade make the split visible without shadows.
-        val seamAlpha = 0.24f * amount
-        val leftSeamX = center * panelScale
-        val rightSeamX = size.width - center * panelScale
-        drawLine(
-            color = Color.Black.copy(alpha = seamAlpha),
-            start = Offset(leftSeamX, 0f),
-            end = Offset(leftSeamX, size.height),
-            strokeWidth = 1.5f,
-        )
-        drawLine(
-            color = Color.Black.copy(alpha = seamAlpha),
-            start = Offset(rightSeamX, 0f),
-            end = Offset(rightSeamX, size.height),
-            strokeWidth = 1.5f,
-        )
-    }
-}
-
 /** Pre-normalized fields keep per-keystroke search work small. */
 private data class SearchableApp(
     val app: LauncherApp,
@@ -229,29 +142,15 @@ private val OnWallpaperShadow = TextStyle(
     shadow = Shadow(color = Color(0x80000000), offset = Offset(0f, 1f), blurRadius = 6f),
 )
 
-private fun LayoutCoordinates.androidBoundsInWindow(): AndroidRect? {
-    val bounds = boundsInWindow()
-    if (bounds.width <= 1f || bounds.height <= 1f) return null
-    return AndroidRect(
-        bounds.left.roundToInt(),
-        bounds.top.roundToInt(),
-        bounds.right.roundToInt(),
-        bounds.bottom.roundToInt(),
-    )
-}
-
 @Composable
 private fun Modifier.pressScale(
     interactionSource: MutableInteractionSource,
-    pressedScale: Float = 0.96f,
+    pressedScale: Float = 0.98f,
 ): Modifier {
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) pressedScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = tween(durationMillis = 90, easing = FastOutSlowInEasing),
         label = "press-scale",
     )
     return graphicsLayer {
@@ -272,8 +171,7 @@ fun AstraHomeScreen(
     rootAccessResult: RootAccessResult,
     onCheckRootAccess: () -> Unit,
     homeLaunchSerial: Int,
-    homeReturnSerial: Int,
-    onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
+    onLaunchApp: (LauncherApp) -> Unit,
     onToggleFavorite: (LauncherApp) -> Unit,
     onTogglePinned: (LauncherApp) -> Unit,
     onToggleFolder: (LauncherApp) -> Unit,
@@ -282,19 +180,6 @@ fun AstraHomeScreen(
     onLauncherModeChange: (LauncherMode) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
-    val homeReturnProgress = remember { Animatable(1f) }
-    LaunchedEffect(homeReturnSerial) {
-        if (homeReturnSerial > 0) {
-            homeReturnProgress.snapTo(0.94f)
-            homeReturnProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            )
-        }
-    }
     val keyboardController = LocalSoftwareKeyboardController.current
     // Both modes enter on the desktop. Drawer mode exposes all apps only
     // after the user opens the swipe-up drawer.
@@ -352,7 +237,7 @@ fun AstraHomeScreen(
         snapshotFlow {
             when {
                 isDrawerOpen -> "drawer"
-                pagerState.isScrollInProgress -> "home_roll"
+                pagerState.isScrollInProgress -> "home_swipe"
                 else -> "idle"
             }
         }.collect { interaction ->
@@ -466,37 +351,20 @@ fun AstraHomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .imePadding()
-                .graphicsLayer {
-                    val progress = homeReturnProgress.value
-                    alpha = 0.88f + 0.12f * progress
-                    scaleX = 0.975f + 0.025f * progress
-                    scaleY = 0.975f + 0.025f * progress
-                    translationY = (1f - progress) * 20.dp.toPx()
-                },
+                .imePadding(),
         ) {
             AnimatedContent(
                 targetState = isDrawerOpen,
                 modifier = Modifier.weight(1f),
                 transitionSpec = {
-                    val enter = if (targetState) {
-                        fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                            slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 12 } +
-                            scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = 0.985f)
-                    } else {
-                        fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                            slideInVertically(tween(260, easing = FastOutSlowInEasing)) { -it / 28 } +
-                            scaleIn(tween(240, easing = FastOutSlowInEasing), initialScale = 0.99f)
-                    }
-                    val exit = if (targetState) {
-                        fadeOut(tween(130, easing = FastOutSlowInEasing)) +
-                            slideOutVertically(tween(160, easing = FastOutSlowInEasing)) { -it / 32 } +
-                            scaleOut(tween(150), targetScale = 0.985f)
-                    } else {
-                        fadeOut(tween(130, easing = FastOutSlowInEasing)) +
-                            slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 12 } +
-                            scaleOut(tween(160), targetScale = 0.985f)
-                    }
+                    val enter = fadeIn(tween(160)) +
+                        slideInVertically(tween(180, easing = FastOutSlowInEasing)) {
+                            if (targetState) it / 18 else -it / 24
+                        }
+                    val exit = fadeOut(tween(120)) +
+                        slideOutVertically(tween(140, easing = FastOutSlowInEasing)) {
+                            if (targetState) -it / 28 else it / 18
+                        }
                     enter togetherWith exit
                 },
                 label = "home-drawer-transition",
@@ -526,7 +394,7 @@ fun AstraHomeScreen(
                                 query = ""
                                 keyboardController?.hide()
                                 focusManager.clearFocus()
-                                onLaunchApp(first, null)
+                                onLaunchApp(first)
                             }
                         },
                         autoFocus = focusSearch,
@@ -587,12 +455,12 @@ fun AstraHomeScreen(
                                 showPinAction = launcherMode == LauncherMode.DRAWER,
                                 isFavorite = app.componentName in favoriteComponents,
                                 isInFolder = app.componentName in folderComponents,
-                                onClick = { sourceBounds ->
+                                onClick = {
                                     isDrawerOpen = false
                                     query = ""
                                     keyboardController?.hide()
                                     focusManager.clearFocus()
-                                    onLaunchApp(app, sourceBounds)
+                                    onLaunchApp(app)
                                 },
                                 onTogglePinned = { onTogglePinned(app) },
                                 onToggleFavorite = { onToggleFavorite(app) },
@@ -606,39 +474,15 @@ fun AstraHomeScreen(
                     Column(modifier = Modifier.fillMaxSize()) {
                     HorizontalPager(
                         state = pagerState,
-                        flingBehavior = PagerDefaults.flingBehavior(
-                            state = pagerState,
-                            snapAnimationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMedium,
-                            ),
-                            snapPositionalThreshold = 0.4f,
-                        ),
                         beyondViewportPageCount = 1,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         key = { page -> page },
                     ) { page ->
                         val pageApps = homePages.getOrNull(page).orEmpty()
-                        // Read pager progress in graphics layers so swipes avoid full-page recomposition.
-                        val pageOffset = remember(pagerState, page) {
-                            derivedStateOf {
-                                (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                            }
-                        }
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 76.dp),
                             userScrollEnabled = page != 0,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    val offset = pageOffset.value.coerceIn(-1f, 1f)
-                                    cameraDistance = 24f * density
-                                    rotationY = offset * 72f
-                                    transformOrigin = TransformOrigin(
-                                        pivotFractionX = if (offset >= 0f) 1f else 0f,
-                                        pivotFractionY = 0.5f,
-                                    )
-                                },
+                            modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 top = 16.dp,
@@ -651,7 +495,7 @@ fun AstraHomeScreen(
                             // Service cards live on the first page only.
                             if (page == 0) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
-                                    HomeServiceCards(pageOffset = pageOffset)
+                                    HomeServiceCards()
                                 }
                             }
                             if (page == 0 && folderApps.isNotEmpty()) {
@@ -662,8 +506,7 @@ fun AstraHomeScreen(
                                         onLaunchApp = onLaunchApp,
                                         onRemove = onToggleFolder,
                                         onRenameFolder = onRenameFolder,
-                                        pageOffset = pageOffset,
-                                        )
+                                                                                )
                                 }
                             }
                             if (pageApps.isEmpty() && (page != 0 || folderApps.isEmpty())) {
@@ -681,12 +524,11 @@ fun AstraHomeScreen(
                                 AppTile(
                                     app = app,
                                     modifier = Modifier.animateItem(),
-                                    pageOffset = pageOffset,
-                                    isPinned = app.componentName in pinnedComponents,
+                                                                        isPinned = app.componentName in pinnedComponents,
                                     showPinAction = launcherMode == LauncherMode.DRAWER,
                                     isFavorite = app.componentName in favoriteComponents,
                                     isInFolder = app.componentName in folderComponents,
-                                    onClick = { sourceBounds -> onLaunchApp(app, sourceBounds) },
+                                    onClick = { onLaunchApp(app) },
                                     onTogglePinned = { onTogglePinned(app) },
                                     onToggleFavorite = { onToggleFavorite(app) },
                                     onToggleFolder = { onToggleFolder(app) },
@@ -965,7 +807,7 @@ private fun AppDrawerHandle(
  * The original page-linked left/right split remains attached to both cards.
  */
 @Composable
-private fun HomeServiceCards(pageOffset: State<Float>?) {
+private fun HomeServiceCards() {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -1009,15 +851,13 @@ private fun HomeServiceCards(pageOffset: State<Float>?) {
             date = dateLabel,
             greeting = greetingForHour(now.hour),
             modifier = Modifier.weight(1f),
-            pageOffset = pageOffset,
-        )
+                    )
         QuickInfoCard(
             modifier = Modifier.weight(1f),
             label = weekdayLabel,
             value = now.dayOfMonth.toString(),
             detail = monthLabel,
-            pageOffset = pageOffset,
-        )
+                    )
     }
 }
 
@@ -1027,13 +867,10 @@ private fun HomeHeroCard(
     date: String,
     greeting: String,
     modifier: Modifier = Modifier,
-    pageOffset: State<Float>? = null,
 ) {
-    val rollSplit = Modifier.verticalSplitRoll(pageOffset)
     Box(
         modifier = modifier
-            .then(rollSplit)
-            .graphicsLayer()
+            
             .height(CardHeight)
             .clip(CardShape)
             .background(
@@ -1086,10 +923,7 @@ private fun HomeHeroCard(
             AnimatedContent(
                 targetState = time,
                 transitionSpec = {
-                    (slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 } +
-                        fadeIn(tween(150))) togetherWith
-                        (slideOutVertically(tween(150, easing = FastOutSlowInEasing)) { -it / 2 } +
-                            fadeOut(tween(110)))
+                    fadeIn(tween(120)) togetherWith fadeOut(tween(120))
                 },
                 label = "clock-minute-transition",
             ) { displayedTime ->
@@ -1120,13 +954,10 @@ private fun QuickInfoCard(
     label: String,
     value: String,
     detail: String,
-    pageOffset: State<Float>? = null,
 ) {
-    val rollSplit = Modifier.verticalSplitRoll(pageOffset)
     Box(
         modifier = modifier
-            .then(rollSplit)
-            .graphicsLayer()
+            
             .height(CardHeight)
             .clip(CardShape)
             .background(
@@ -1328,7 +1159,7 @@ private fun SearchField(
             AnimatedVisibility(
                 visible = value.isNotEmpty(),
                 enter = fadeIn(tween(120)) + scaleIn(tween(160), initialScale = 0.82f),
-                exit = fadeOut(tween(100)) + scaleOut(tween(100), targetScale = 0.82f),
+                exit = fadeOut(tween(100)),
             ) {
                 IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(32.dp)) {
                     Icon(
@@ -1347,30 +1178,26 @@ private fun SearchField(
 private fun AppTile(
     app: LauncherApp,
     modifier: Modifier = Modifier,
-    pageOffset: State<Float>? = null,
     isPinned: Boolean,
     showPinAction: Boolean,
     isFavorite: Boolean,
     isInFolder: Boolean,
-    onClick: (AndroidRect?) -> Unit,
+    onClick: () -> Unit,
     onTogglePinned: () -> Unit,
     onToggleFavorite: () -> Unit,
     onToggleFolder: () -> Unit,
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
-    val rollSplit = Modifier.verticalSplitRoll(pageOffset)
-    var launchBounds by remember(app.componentName) { mutableStateOf<AndroidRect?>(null) }
 
     Column(
         modifier = modifier
-            .then(rollSplit)
             .fillMaxWidth()
             .pressScale(interactionSource)
             .clip(RoundedCornerShape(18.dp))
             .combinedClickable(
                 interactionSource = interactionSource,
-                onClick = { onClick(launchBounds) },
+                onClick = onClick,
                 onLongClick = { menuExpanded = true },
             )
             .padding(vertical = 6.dp),
@@ -1382,10 +1209,7 @@ private fun AppTile(
                 contentDescription = app.label,
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(IconShape)
-                    .onGloballyPositioned { coordinates ->
-                        launchBounds = coordinates.androidBoundsInWindow()
-                    },
+                    .clip(IconShape),
             )
             if (isFavorite) {
                 Surface(
@@ -1451,10 +1275,9 @@ private fun AppTile(
 private fun LargeFolderRow(
     folders: List<List<LauncherApp>>,
     folderNames: List<String>,
-    onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
+    onLaunchApp: (LauncherApp) -> Unit,
     onRemove: (LauncherApp) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
-    pageOffset: State<Float>? = null,
 ) {
     Row(
         modifier = Modifier
@@ -1477,8 +1300,7 @@ private fun LargeFolderRow(
                     onRemove = onRemove,
                     onRenameFolder = onRenameFolder,
                     modifier = Modifier.weight(1f),
-                    pageOffset = pageOffset,
-                )
+                                    )
             }
         }
     }
@@ -1489,18 +1311,16 @@ private fun LargeFolder(
     apps: List<LauncherApp>,
     folderIndex: Int,
     folderName: String,
-    onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
+    onLaunchApp: (LauncherApp) -> Unit,
     onRemove: (LauncherApp) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
     modifier: Modifier = Modifier,
-    pageOffset: State<Float>? = null,
 ) {
     var renameDialogOpen by remember(folderIndex) { mutableStateOf(false) }
     var editedName by remember(folderIndex, folderName) { mutableStateOf(folderName) }
-    val rollSplit = Modifier.verticalSplitRoll(pageOffset)
 
     Column(
-        modifier = modifier.then(rollSplit).graphicsLayer(),
+        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
@@ -1529,16 +1349,14 @@ private fun LargeFolder(
                             AnimatedContent(
                                 targetState = app,
                                 transitionSpec = {
-                                    (fadeIn(tween(150)) +
-                                        scaleIn(tween(210, easing = FastOutSlowInEasing), initialScale = 0.9f)) togetherWith
-                                        (fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.9f))
+                                    fadeIn(tween(120)) togetherWith fadeOut(tween(100))
                                 },
                                 label = "large-folder-cell-$row-$column",
                             ) { displayedApp ->
                                 if (displayedApp != null) {
                                     LargeFolderIcon(
                                         app = displayedApp,
-                                        onClick = { sourceBounds -> onLaunchApp(displayedApp, sourceBounds) },
+                                        onClick = { onLaunchApp(displayedApp) },
                                         onRemove = { onRemove(displayedApp) },
                                     )
                                 }
@@ -1615,11 +1433,10 @@ private fun LargeFolder(
 @Composable
 private fun LargeFolderIcon(
     app: LauncherApp,
-    onClick: (AndroidRect?) -> Unit,
+    onClick: () -> Unit,
     onRemove: () -> Unit,
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
-    var launchBounds by remember(app.componentName) { mutableStateOf<AndroidRect?>(null) }
     val interactionSource = remember { MutableInteractionSource() }
     Box {
         Image(
@@ -1630,13 +1447,10 @@ private fun LargeFolderIcon(
                 .padding(4.dp)
                 .aspectRatio(1f)
                 .clip(IconShape)
-                .onGloballyPositioned { coordinates ->
-                    launchBounds = coordinates.androidBoundsInWindow()
-                }
                 .pressScale(interactionSource)
                 .combinedClickable(
                     interactionSource = interactionSource,
-                    onClick = { onClick(launchBounds) },
+                    onClick = onClick,
                     onLongClick = { menuExpanded = true },
                 ),
         )
@@ -1658,7 +1472,7 @@ private fun LargeFolderIcon(
 @Composable
 private fun FavoriteDock(
     favorites: List<LauncherApp>,
-    onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
+    onLaunchApp: (LauncherApp) -> Unit,
     onToggleFavorite: (LauncherApp) -> Unit,
     onMoveFavorite: (LauncherApp, Int) -> Unit,
     onOpenDrawer: () -> Unit,
@@ -1685,8 +1499,8 @@ private fun FavoriteDock(
                     index = index,
                     favoriteCount = favorites.size,
                     modifier = Modifier.weight(1f),
-                    onClick = { sourceBounds ->
-                        if (app == null) onOpenDrawer() else onLaunchApp(app, sourceBounds)
+                    onClick = {
+                        if (app == null) onOpenDrawer() else onLaunchApp(app)
                     },
                     onMove = { offset -> app?.let { onMoveFavorite(it, offset) } },
                     onRemove = { app?.let(onToggleFavorite) },
@@ -1702,13 +1516,12 @@ private fun FavoriteDockItem(
     index: Int,
     favoriteCount: Int,
     modifier: Modifier = Modifier,
-    onClick: (AndroidRect?) -> Unit,
+    onClick: () -> Unit,
     onMove: (Int) -> Unit,
     onRemove: () -> Unit,
 ) {
     var menuExpanded by remember(app?.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
-    var launchBounds by remember(app?.componentName) { mutableStateOf<AndroidRect?>(null) }
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier
@@ -1717,7 +1530,7 @@ private fun FavoriteDockItem(
                 .clip(RoundedCornerShape(16.dp))
                 .combinedClickable(
                     interactionSource = interactionSource,
-                    onClick = { onClick(launchBounds) },
+                    onClick = onClick,
                     onLongClick = if (app == null) null else {
                         { menuExpanded = true }
                     },
@@ -1728,9 +1541,7 @@ private fun FavoriteDockItem(
             AnimatedContent(
                 targetState = app,
                 transitionSpec = {
-                    (fadeIn(tween(160)) +
-                        scaleIn(tween(220, easing = FastOutSlowInEasing), initialScale = 0.88f)) togetherWith
-                        (fadeOut(tween(110)) + scaleOut(tween(140), targetScale = 0.9f))
+                    fadeIn(tween(120)) togetherWith fadeOut(tween(100))
                 },
                 label = "favorite-dock-slot-$index",
             ) { displayedApp ->
@@ -1740,10 +1551,7 @@ private fun FavoriteDockItem(
                         contentDescription = displayedApp.label,
                         modifier = Modifier
                             .size(52.dp)
-                            .clip(IconShape)
-                            .onGloballyPositioned { coordinates ->
-                                launchBounds = coordinates.androidBoundsInWindow()
-                            },
+                            .clip(IconShape),
                     )
                 } else {
                     Box(

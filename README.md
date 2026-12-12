@@ -1,5 +1,13 @@
 # Astra Launcher
 
+## 0.20.0-dev — Standard launcher motion
+
+- Replace the 72° edge-pivoted page Roll with the standard flat horizontal pager and Compose's default fling behavior.
+- Remove vertical split rendering from app icons, cards and folder previews.
+- Let Android/MagicOS own app-window open/close transitions; remove icon-origin Scale-Up and the synthetic HOME return transform.
+- Keep restrained press feedback and simple fade/slide transitions for drawer and content updates.
+- Increment Android versionCode to 34.
+
 ## 0.19.0-dev — Explicit root access check
 
 - Add an optional Root access section to Astra settings.
@@ -8,7 +16,7 @@
 - Keep root access out of the launcher’s normal app-launch and home-screen paths.
 
 
-**Current source snapshot: 0.19.0-dev**  
+**Current source snapshot: 0.20.0-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
 ## 0.18.2-dev — App launch and return motion

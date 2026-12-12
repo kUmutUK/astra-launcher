@@ -269,6 +269,8 @@ fun AstraHomeScreen(
     folderApps: List<LauncherApp>,
     folderNames: List<String>,
     launcherMode: LauncherMode,
+    rootAccessResult: RootAccessResult,
+    onCheckRootAccess: () -> Unit,
     homeLaunchSerial: Int,
     homeReturnSerial: Int,
     onLaunchApp: (LauncherApp, AndroidRect?) -> Unit,
@@ -728,6 +730,8 @@ fun AstraHomeScreen(
     if (showModeDialog) {
         LauncherModeDialog(
             selectedMode = launcherMode,
+            rootAccessResult = rootAccessResult,
+            onCheckRootAccess = onCheckRootAccess,
             onSelect = { selected ->
                 query = ""
                 focusSearch = false
@@ -744,12 +748,14 @@ fun AstraHomeScreen(
 @Composable
 private fun LauncherModeDialog(
     selectedMode: LauncherMode,
+    rootAccessResult: RootAccessResult,
+    onCheckRootAccess: () -> Unit,
     onSelect: (LauncherMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Ana ekran modu") },
+        title = { Text("Astra ayarları") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 LauncherModeOption(
@@ -764,6 +770,34 @@ private fun LauncherModeDialog(
                     selected = selectedMode == LauncherMode.DRAWER,
                     onClick = { onSelect(LauncherMode.DRAWER) },
                 )
+                Text(
+                    text = "Root erişimi",
+                    color = AstraText,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Text(
+                    text = rootAccessResult.message,
+                    color = AstraMuted,
+                    fontSize = 11.sp,
+                )
+                Text(
+                    text = "Kontrol salt okunurdur; yalnızca su erişimini ve UID 0 sonucunu doğrular. Astra açılışta root istemi göstermez.",
+                    color = AstraMuted.copy(alpha = 0.8f),
+                    fontSize = 10.sp,
+                )
+                TextButton(
+                    onClick = onCheckRootAccess,
+                    enabled = rootAccessResult.status != RootAccessStatus.CHECKING,
+                ) {
+                    Text(
+                        if (rootAccessResult.status == RootAccessStatus.CHECKING) {
+                            "Kontrol ediliyor…"
+                        } else {
+                            "Root erişimini denetle"
+                        },
+                    )
+                }
             }
         },
         confirmButton = {

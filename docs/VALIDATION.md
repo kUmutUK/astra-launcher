@@ -2,7 +2,7 @@
 
 ## Current source snapshot
 
-- Version: 0.18.2-dev (versionCode 32)
+- Version: 0.19.0-dev (versionCode 33)
 - Target device: HONOR 200
 - Target platform: MagicOS / Android 16 (API 36)
 - Minimum supported API: 29
@@ -43,3 +43,11 @@ The owner reported after installing 0.17.2-dev on HONOR 200 that the transition 
 
 
 The 0.18.0-dev snapshot does not change the working Roll geometry. It adds debug-only JankStats collection so slow frames are logged with their current interaction state. Use the capture steps in PERFORMANCE.md before selecting a Rust/JNI or GPU-renderer implementation; a native call on every Compose frame is not assumed to improve frame pacing.
+
+## Optional root-access verification
+
+- Opening Astra or returning HOME must not invoke `su` or display a root-manager prompt.
+- In Astra settings, tap **Root erişimini denetle** and verify the root manager is asked only at that moment.
+- Verify the granted state requires exit code 0 and the exact `id -u` output `0`; a non-root UID or failed command must not be shown as granted.
+- Verify denied, missing-`su`, timeout and activity-destroyed states do not crash the launcher or block the main thread.
+- Confirm this first root integration performs no system mutations and accepts no user-provided shell command.

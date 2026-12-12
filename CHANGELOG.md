@@ -1,3 +1,11 @@
+## 0.19.0-dev
+
+- Add an optional, user-initiated root access check to Astra settings.
+- Restrict the probe to the fixed, read-only `id -u` command; do not accept shell text from the UI or request root during startup.
+- Run the check off the main thread with a 25-second timeout and handle granted, denied, unavailable, timed-out and interrupted states.
+- Add unit coverage for accepting only a successful UID 0 response.
+- Increment Android versionCode to 33.
+
 ## 0.18.2-dev
 
 - Add native Android scale-up launch transitions anchored to the tapped app icon across desktop, drawer, large folders and favorites dock.

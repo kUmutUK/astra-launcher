@@ -34,6 +34,8 @@ class MainActivity : ComponentActivity() {
     private val homeLaunchSerial = mutableStateOf(0)
     private val homeReturnSerial = mutableStateOf(0)
     private val loader = Executors.newSingleThreadExecutor()
+    private val rootProbeExecutor = Executors.newSingleThreadExecutor()
+    private val rootAccessResult = mutableStateOf(RootAccessResult.notChecked())
     private val mainHandler = Handler(Looper.getMainLooper())
     private val refreshRunnable = Runnable { loadApps() }
 
@@ -123,6 +125,8 @@ class MainActivity : ComponentActivity() {
                     folderApps = folderApps.value,
                     folderNames = folderNames.value,
                     launcherMode = launcherMode.value,
+                    rootAccessResult = rootAccessResult.value,
+                    onCheckRootAccess = ::checkRootAccess,
                     homeLaunchSerial = homeLaunchSerial.value,
                     homeReturnSerial = homeReturnSerial.value,
                     onLaunchApp = ::launchApp,
@@ -189,7 +193,27 @@ class MainActivity : ComponentActivity() {
         jankStats = null
         mainHandler.removeCallbacks(refreshRunnable)
         loader.shutdownNow()
+        rootProbeExecutor.shutdownNow()
         super.onDestroy()
+    }
+
+    private fun checkRootAccess() {
+        if (
+            rootAccessResult.value.status == RootAccessStatus.CHECKING ||
+            rootProbeExecutor.isShutdown
+        ) {
+            return
+        }
+
+        rootAccessResult.value = RootAccessResult.checking()
+        rootProbeExecutor.execute {
+            val result = RootAccessProbe.check()
+            mainHandler.post {
+                if (!isFinishing && !isDestroyed) {
+                    rootAccessResult.value = result
+                }
+            }
+        }
     }
 
     private fun startJankTracking() {

@@ -1,6 +1,13 @@
+## 0.19.0-dev — Explicit root access check
+
+- Add an optional Root access section to Astra settings.
+- Request root only after the user taps the check button; never invoke `su` during launcher startup.
+- Run only the fixed, read-only `id -u` probe, with a bounded timeout and explicit handling for granted, denied, unavailable and interrupted access.
+- Keep root access out of the launcher’s normal app-launch and home-screen paths.
+
 # Astra Launcher
 
-**Current source snapshot: 0.18.2-dev**  
+**Current source snapshot: 0.19.0-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 
 ## 0.18.2-dev — App launch and return motion
@@ -23,7 +30,7 @@ Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
 - Use the release-optimised `preview` APK for smoothness testing; debug builds retain frame diagnostics.
 
 
-Astra is a native Android HOME-role launcher with two selectable layouts. Standard mode is the default and places all launchable apps directly on the desktop across swipeable pages; apps grouped into large folders are represented inside their folder rather than duplicated as loose tiles. Drawer mode keeps a shortcut desktop and opens the full app list with an upward swipe. Both modes retain the clock/date cards, folders and favorites dock, and the selected mode is saved across restarts. Astra does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
+Astra is a native Android HOME-role launcher with two selectable layouts. Root access is optional: the launcher only checks it after an explicit tap in settings, and the check runs a fixed read-only identity command. The normal launcher experience does not require root. Standard mode is the default and places all launchable apps directly on the desktop across swipeable pages; apps grouped into large folders are represented inside their folder rather than duplicated as loose tiles. Drawer mode keeps a shortcut desktop and opens the full app list with an upward swipe. Both modes retain the clock/date cards, folders and favorites dock, and the selected mode is saved across restarts. Astra does not modify firmware or require root; the stock HONOR launcher remains installed and can be selected again in Android settings.
 
 ## 0.17.3-dev — Direct-drawn vertical split and smoother Roll
 

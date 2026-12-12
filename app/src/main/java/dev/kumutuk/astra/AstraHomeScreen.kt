@@ -786,7 +786,6 @@ private fun SystemAnimationScaleSlider(
 }
 
 @Composable
-private fun LauncherModeOption@Composable
 private fun LauncherModeOption(
     title: String,
     description: String,

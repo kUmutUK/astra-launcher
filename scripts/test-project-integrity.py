@@ -89,7 +89,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.18.2-dev":
+if source_version != "0.19.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -206,8 +206,8 @@ for required in (
     if required not in main_activity:
         fail(f"native app launch/return animation is missing: {required}")
 
-if "versionCode = 32" not in app_build or 'versionName = "0.18.2-dev"' not in app_build:
-    fail("reference-matched vertical split Roll must increment the app version")
+if "versionCode = 33" not in app_build or 'versionName = "0.19.0-dev"' not in app_build:
+    fail("current source version must match app versionCode 33")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -399,7 +399,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.18.2-dev" not in validation_doc:
+if "Required checks for 0.19.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")

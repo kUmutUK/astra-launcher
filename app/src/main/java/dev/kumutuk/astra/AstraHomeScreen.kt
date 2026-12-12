@@ -7,7 +7,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -1158,7 +1157,7 @@ private fun SearchField(
             )
             AnimatedVisibility(
                 visible = value.isNotEmpty(),
-                enter = fadeIn(tween(120)) + scaleIn(tween(160), initialScale = 0.82f),
+                enter = fadeIn(tween(120)),
                 exit = fadeOut(tween(100)),
             ) {
                 IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(32.dp)) {

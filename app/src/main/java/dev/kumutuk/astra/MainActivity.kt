@@ -1,6 +1,5 @@
 package dev.kumutuk.astra
 
-import android.app.ActivityOptions
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Intent
@@ -8,7 +7,6 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
-import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -32,10 +30,10 @@ class MainActivity : ComponentActivity() {
     private val folderNames = mutableStateOf<List<String>>(emptyList())
     private val launcherMode = mutableStateOf(LauncherMode.STANDARD)
     private val homeLaunchSerial = mutableStateOf(0)
-    private val homeReturnSerial = mutableStateOf(0)
     private val loader = Executors.newSingleThreadExecutor()
     private val rootProbeExecutor = Executors.newSingleThreadExecutor()
     private val rootAccessResult = mutableStateOf(RootAccessResult.notChecked())
+    private val rootAnimationResult = mutableStateOf(RootAnimationResult.notLoaded())
     private val mainHandler = Handler(Looper.getMainLooper())
     private val refreshRunnable = Runnable { loadApps() }
 
@@ -47,7 +45,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var launcherModeStore: LauncherModeStore
     private var callbackRegistered = false
     private var homeRoleRequestInFlight = false
-    private var awaitingHomeReturnAnimation = false
     private var jankStats: JankStats? = null
 
     // Debug-only frame reporting. Healthy frames do not allocate log messages.
@@ -127,8 +124,10 @@ class MainActivity : ComponentActivity() {
                     launcherMode = launcherMode.value,
                     rootAccessResult = rootAccessResult.value,
                     onCheckRootAccess = ::checkRootAccess,
+                    rootAnimationResult = rootAnimationResult.value,
+                    onReadSystemAnimationScales = ::readSystemAnimationScales,
+                    onApplySystemAnimationScales = ::applySystemAnimationScales,
                     homeLaunchSerial = homeLaunchSerial.value,
-                    homeReturnSerial = homeReturnSerial.value,
                     onLaunchApp = ::launchApp,
                     onToggleFavorite = ::toggleFavorite,
                     onTogglePinned = ::togglePinned,
@@ -166,10 +165,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (awaitingHomeReturnAnimation) {
-            awaitingHomeReturnAnimation = false
-            homeReturnSerial.value += 1
-        }
         if (isHomeRoleHeld()) disableSetupEntry()
         startJankTracking()
         refreshApps()
@@ -211,6 +206,58 @@ class MainActivity : ComponentActivity() {
             mainHandler.post {
                 if (!isFinishing && !isDestroyed) {
                     rootAccessResult.value = result
+                }
+            }
+        }
+    }
+
+    private fun readSystemAnimationScales() {
+        if (rootAccessResult.value.status != RootAccessStatus.GRANTED) {
+            rootAnimationResult.value = RootAnimationResult.error(
+                "Önce Astra ayarlarından root erişimini doğrula.",
+            )
+            return
+        }
+        if (
+            rootAnimationResult.value.status == RootAnimationStatus.LOADING ||
+            rootAnimationResult.value.status == RootAnimationStatus.APPLYING ||
+            rootProbeExecutor.isShutdown
+        ) {
+            return
+        }
+
+        rootAnimationResult.value = RootAnimationResult.loading()
+        rootProbeExecutor.execute {
+            val result = RootAnimationController.read()
+            mainHandler.post {
+                if (!isFinishing && !isDestroyed) {
+                    rootAnimationResult.value = result
+                }
+            }
+        }
+    }
+
+    private fun applySystemAnimationScales(scales: SystemAnimationScales) {
+        if (rootAccessResult.value.status != RootAccessStatus.GRANTED) {
+            rootAnimationResult.value = RootAnimationResult.error(
+                "Root erişimi doğrulanmadığı için sistem ayarları değiştirilemedi.",
+            )
+            return
+        }
+        if (
+            rootAnimationResult.value.status == RootAnimationStatus.LOADING ||
+            rootAnimationResult.value.status == RootAnimationStatus.APPLYING ||
+            rootProbeExecutor.isShutdown
+        ) {
+            return
+        }
+
+        rootAnimationResult.value = RootAnimationResult.applying()
+        rootProbeExecutor.execute {
+            val result = RootAnimationController.apply(scales)
+            mainHandler.post {
+                if (!isFinishing && !isDestroyed) {
+                    rootAnimationResult.value = result
                 }
             }
         }
@@ -381,20 +428,10 @@ class MainActivity : ComponentActivity() {
         launcherMode.value = launcherModeStore.save(mode)
     }
 
-    private fun launchApp(app: LauncherApp, sourceBounds: Rect?) {
+    private fun launchApp(app: LauncherApp) {
         runCatching {
-            val validBounds = sourceBounds?.takeIf { it.width() > 0 && it.height() > 0 }
-            val options = validBounds?.let { bounds ->
-                ActivityOptions.makeScaleUpAnimation(
-                    window.decorView,
-                    bounds.left,
-                    bounds.top,
-                    bounds.width(),
-                    bounds.height(),
-                ).toBundle()
-            }
-            launcherApps.startMainActivity(app.componentName, app.user, validBounds, options)
-            awaitingHomeReturnAnimation = true
+            // Let Android/MagicOS provide the normal application-window transition.
+            launcherApps.startMainActivity(app.componentName, app.user, null, null)
         }.onFailure { error ->
             Toast.makeText(
                 this,

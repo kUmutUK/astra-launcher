@@ -1,3 +1,5 @@
+# Astra Launcher
+
 ## 0.19.0-dev — Explicit root access check
 
 - Add an optional Root access section to Astra settings.
@@ -5,7 +7,6 @@
 - Run only the fixed, read-only `id -u` probe, with a bounded timeout and explicit handling for granted, denied, unavailable and interrupted access.
 - Keep root access out of the launcher’s normal app-launch and home-screen paths.
 
-# Astra Launcher
 
 **Current source snapshot: 0.19.0-dev**  
 Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)

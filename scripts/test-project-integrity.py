@@ -206,8 +206,8 @@ for required in (
     if required not in main_activity:
         fail(f"native app launch/return animation is missing: {required}")
 
-if "versionCode = 32" not in app_build or 'versionName = "0.18.2-dev"' not in app_build:
-    fail("reference-matched vertical split Roll must increment the app version")
+if "versionCode = 33" not in app_build or 'versionName = "0.19.0-dev"' not in app_build:
+    fail("current source version must match app versionCode 33")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")

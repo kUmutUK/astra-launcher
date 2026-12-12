@@ -1,5 +1,13 @@
 # Astra Launcher
 
+## 0.21.0-dev — Root-controlled system animations
+
+- Add a dedicated panel for reading and changing Android's three global animation scales.
+- Use root only after the user verifies access and opens the panel; accept no free-form shell commands.
+- Read back and verify all values after applying; offer 1x defaults and an all-off preset.
+- Keep the standard flat pager and Android/ColorOS-owned app-window transitions.
+- Target Xiaomi Mi 11 Lite running ColorOS-based Android 13 (API 33); versionCode 35.
+
 ## 0.20.0-dev — Standard launcher motion
 
 - Replace the 72° edge-pivoted page Roll with the standard flat horizontal pager and Compose's default fling behavior.
@@ -16,8 +24,8 @@
 - Keep root access out of the launcher’s normal app-launch and home-screen paths.
 
 
-**Current source snapshot: 0.20.0-dev**  
-Target device: HONOR 200 · Target platform: MagicOS / Android 16 (API 36)
+**Current source snapshot: 0.21.0-dev**  
+Target device: Xiaomi Mi 11 Lite · Target ROM: ColorOS-based Android 13 (API 33) · Root: user-authorized su
 
 ## 0.18.2-dev — App launch and return motion
 

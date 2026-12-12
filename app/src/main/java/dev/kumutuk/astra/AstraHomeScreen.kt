@@ -1,5 +1,9 @@
 package dev.kumutuk.astra
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -169,6 +173,9 @@ fun AstraHomeScreen(
     launcherMode: LauncherMode,
     rootAccessResult: RootAccessResult,
     onCheckRootAccess: () -> Unit,
+    rootAnimationResult: RootAnimationResult,
+    onReadSystemAnimationScales: () -> Unit,
+    onApplySystemAnimationScales: (SystemAnimationScales) -> Unit,
     homeLaunchSerial: Int,
     onLaunchApp: (LauncherApp) -> Unit,
     onToggleFavorite: (LauncherApp) -> Unit,
@@ -188,6 +195,7 @@ fun AstraHomeScreen(
     var query by remember { mutableStateOf("") }
     var focusSearch by remember { mutableStateOf(false) }
     var showModeDialog by remember { mutableStateOf(false) }
+    var showSystemAnimationDialog by remember { mutableStateOf(false) }
     val drawerScrimProgress = animateFloatAsState(
         targetValue = if (isDrawerOpen) 1f else 0f,
         animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
@@ -573,6 +581,11 @@ fun AstraHomeScreen(
             selectedMode = launcherMode,
             rootAccessResult = rootAccessResult,
             onCheckRootAccess = onCheckRootAccess,
+            onOpenSystemAnimations = {
+                showModeDialog = false
+                showSystemAnimationDialog = true
+                onReadSystemAnimationScales()
+            },
             onSelect = { selected ->
                 query = ""
                 focusSearch = false
@@ -584,6 +597,14 @@ fun AstraHomeScreen(
             onDismiss = { showModeDialog = false },
         )
     }
+    if (showSystemAnimationDialog) {
+        SystemAnimationDialog(
+            result = rootAnimationResult,
+            onRead = onReadSystemAnimationScales,
+            onApply = onApplySystemAnimationScales,
+            onDismiss = { showSystemAnimationDialog = false },
+        )
+    }
 }
 
 @Composable
@@ -591,6 +612,7 @@ private fun LauncherModeDialog(
     selectedMode: LauncherMode,
     rootAccessResult: RootAccessResult,
     onCheckRootAccess: () -> Unit,
+    onOpenSystemAnimations: () -> Unit,
     onSelect: (LauncherMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -623,7 +645,7 @@ private fun LauncherModeDialog(
                     fontSize = 11.sp,
                 )
                 Text(
-                    text = "Kontrol salt okunurdur; yalnızca su erişimini ve UID 0 sonucunu doğrular. Astra açılışta root istemi göstermez.",
+                    text = "Root yalnızca dokunduğunda istenir. Astra, serbest shell komutu çalıştırmaz; sistem animasyonları için yalnızca üç sabit Android ayarını yönetir.",
                     color = AstraMuted.copy(alpha = 0.8f),
                     fontSize = 10.sp,
                 )
@@ -639,6 +661,11 @@ private fun LauncherModeDialog(
                         },
                     )
                 }
+                if (rootAccessResult.status == RootAccessStatus.GRANTED) {
+                    TextButton(onClick = onOpenSystemAnimations) {
+                        Text("Sistem animasyonlarını yönet")
+                    }
+                }
             }
         },
         confirmButton = {
@@ -650,6 +677,116 @@ private fun LauncherModeDialog(
 }
 
 @Composable
+private fun SystemAnimationDialog(
+    result: RootAnimationResult,
+    onRead: () -> Unit,
+    onApply: (SystemAnimationScales) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var values by remember { mutableStateOf(SystemAnimationScales.defaults()) }
+    LaunchedEffect(result.scales) {
+        result.scales?.let { values = it }
+    }
+    val busy = result.status == RootAnimationStatus.LOADING ||
+        result.status == RootAnimationStatus.APPLYING
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sistem animasyonları") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 480.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = result.message,
+                    color = AstraMuted,
+                    fontSize = 11.sp,
+                )
+                SystemAnimationScaleSlider(
+                    title = "Pencere animasyonu",
+                    value = values.window,
+                    onValueChange = { values = values.copy(window = it) },
+                )
+                SystemAnimationScaleSlider(
+                    title = "Uygulama geçişi",
+                    value = values.transition,
+                    onValueChange = { values = values.copy(transition = it) },
+                )
+                SystemAnimationScaleSlider(
+                    title = "Animator süresi",
+                    value = values.animator,
+                    onValueChange = { values = values.copy(animator = it) },
+                )
+                Text(
+                    text = "0x animasyonu kapatır · 1x varsayılan · 10x çok yavaş",
+                    color = AstraMuted,
+                    fontSize = 10.sp,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    TextButton(
+                        onClick = { values = SystemAnimationScales.defaults() },
+                        enabled = !busy,
+                    ) {
+                        Text("Hepsini 1x yap")
+                    }
+                    TextButton(
+                        onClick = { values = SystemAnimationScales.disabled() },
+                        enabled = !busy,
+                    ) {
+                        Text("Hepsini kapat")
+                    }
+                }
+                TextButton(onClick = onRead, enabled = !busy) {
+                    Text("Değerleri yeniden oku")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onApply(values) },
+                enabled = !busy,
+            ) {
+                Text(if (result.status == RootAnimationStatus.APPLYING) "Uygulanıyor…" else "Uygula")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Kapat")
+            }
+        },
+    )
+}
+
+@Composable
+private fun SystemAnimationScaleSlider(
+    title: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = "$title · ${String.format(Locale.US, "%.1f", value)}x",
+            color = AstraText,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = 0f..10f,
+            steps = 19,
+        )
+    }
+}
+
+@Composable
+private fun LauncherModeOption@Composable
 private fun LauncherModeOption(
     title: String,
     description: String,

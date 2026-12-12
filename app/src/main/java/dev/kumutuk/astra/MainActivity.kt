@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private val loader = Executors.newSingleThreadExecutor()
     private val rootProbeExecutor = Executors.newSingleThreadExecutor()
     private val rootAccessResult = mutableStateOf(RootAccessResult.notChecked())
+    private val rootAnimationResult = mutableStateOf(RootAnimationResult.notLoaded())
     private val mainHandler = Handler(Looper.getMainLooper())
     private val refreshRunnable = Runnable { loadApps() }
 
@@ -123,6 +124,9 @@ class MainActivity : ComponentActivity() {
                     launcherMode = launcherMode.value,
                     rootAccessResult = rootAccessResult.value,
                     onCheckRootAccess = ::checkRootAccess,
+                    rootAnimationResult = rootAnimationResult.value,
+                    onReadSystemAnimationScales = ::readSystemAnimationScales,
+                    onApplySystemAnimationScales = ::applySystemAnimationScales,
                     homeLaunchSerial = homeLaunchSerial.value,
                     onLaunchApp = ::launchApp,
                     onToggleFavorite = ::toggleFavorite,
@@ -202,6 +206,58 @@ class MainActivity : ComponentActivity() {
             mainHandler.post {
                 if (!isFinishing && !isDestroyed) {
                     rootAccessResult.value = result
+                }
+            }
+        }
+    }
+
+    private fun readSystemAnimationScales() {
+        if (rootAccessResult.value.status != RootAccessStatus.GRANTED) {
+            rootAnimationResult.value = RootAnimationResult.error(
+                "Önce Astra ayarlarından root erişimini doğrula.",
+            )
+            return
+        }
+        if (
+            rootAnimationResult.value.status == RootAnimationStatus.LOADING ||
+            rootAnimationResult.value.status == RootAnimationStatus.APPLYING ||
+            rootProbeExecutor.isShutdown
+        ) {
+            return
+        }
+
+        rootAnimationResult.value = RootAnimationResult.loading()
+        rootProbeExecutor.execute {
+            val result = RootAnimationController.read()
+            mainHandler.post {
+                if (!isFinishing && !isDestroyed) {
+                    rootAnimationResult.value = result
+                }
+            }
+        }
+    }
+
+    private fun applySystemAnimationScales(scales: SystemAnimationScales) {
+        if (rootAccessResult.value.status != RootAccessStatus.GRANTED) {
+            rootAnimationResult.value = RootAnimationResult.error(
+                "Root erişimi doğrulanmadığı için sistem ayarları değiştirilemedi.",
+            )
+            return
+        }
+        if (
+            rootAnimationResult.value.status == RootAnimationStatus.LOADING ||
+            rootAnimationResult.value.status == RootAnimationStatus.APPLYING ||
+            rootProbeExecutor.isShutdown
+        ) {
+            return
+        }
+
+        rootAnimationResult.value = RootAnimationResult.applying()
+        rootProbeExecutor.execute {
+            val result = RootAnimationController.apply(scales)
+            mainHandler.post {
+                if (!isFinishing && !isDestroyed) {
+                    rootAnimationResult.value = result
                 }
             }
         }

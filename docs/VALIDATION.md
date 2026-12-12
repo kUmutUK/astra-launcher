@@ -2,11 +2,11 @@
 
 ## Current source snapshot
 
-- Version: 0.20.0-dev (versionCode 34)
-- Target device: HONOR 200
-- Target platform: MagicOS / Android 16 (API 36)
+- Version: 0.21.0-dev (versionCode 35)
+- Target device: Xiaomi Mi 11 Lite
+- Target platform: ColorOS-based Android 13 (API 33)
 - Minimum supported API: 29
-- Architecture: separate system HOME activity, temporary first-run launcher alias, selectable persistent Standard and Drawer modes, searchable adaptive app grid, flat horizontal pager with platform-default settling, Android/MagicOS-owned application window transitions, stationary HOME re-entry, restrained press feedback, stable favorites dock and vertically locked widget page, forty-eight pinned shortcut slots in Drawer mode, two persistent named 3×3 large folders and an independent five-item reorderable favorites dock
+- Architecture: separate system HOME activity, temporary first-run launcher alias, selectable persistent Standard and Drawer modes, searchable adaptive app grid, flat horizontal pager with platform-default settling, Android/ColorOS-owned application window transitions, root-gated controls for three Android global animation scales, stationary HOME re-entry, restrained press feedback, stable favorites dock and vertically locked widget page, forty-eight pinned shortcut slots in Drawer mode, two persistent named 3×3 large folders and an independent five-item reorderable favorites dock
 - Source-integrity checks for this revision: pending CI
 - Android Lint for this revision: pending CI
 - JVM unit tests for this revision: pending CI
@@ -20,7 +20,7 @@ The owner reported a successful 0.2.0-dev build. The 0.1.0-dev APK was owner-rep
 
 The previous 0.3.1-dev source record explicitly marked its exact APK build and HONOR 200 dock/card checks as pending.
 
-## Required checks for 0.20.0-dev
+## Required checks for 0.21.0-dev
 
 1. Run python3 scripts/test-project-integrity.py.
 2. Run :app:lintDebug and :app:testDebugUnitTest, including HomePagesTest, PinnedAppsTest, FavoritesTest, AppSearchTest (including composed/decomposed Unicode), LargeFoldersTest, ShortcutCleanupTest and LauncherModeTest.
@@ -50,12 +50,14 @@ The 0.18.0-dev snapshot does not change the working Roll geometry. It adds debug
 - In Astra settings, tap **Root erişimini denetle** and verify the root manager is asked only at that moment.
 - Verify the granted state requires exit code 0 and the exact `id -u` output `0`; a non-root UID or failed command must not be shown as granted.
 - Verify denied, missing-`su`, timeout and activity-destroyed states do not crash the launcher or block the main thread.
-- Confirm this first root integration performs no system mutations and accepts no user-provided shell command.
+- Confirm root checks run only after a user action. Verify the animation panel reads and writes only window_animation_scale, transition_animation_scale and animator_duration_scale; invalid values, non-finite values and arbitrary shell input are rejected. After apply, confirm the displayed values match settings get output. The 1x and all-off presets must update all three values together.
 
 
-## Standard-motion regression boundary
 
-- The HOME page transition must not contain the historical 72° rotation, perspective camera transform, vertical icon/card/folder split, or per-page Y-axis transform.
-- App launches must use LauncherApps without a custom ActivityOptions scale-up; Android/MagicOS owns the application window transition.
-- HOME resume must not trigger a synthetic full-surface fade, scale or translation. Opening/closing Recents must leave the launcher grid stationary.
-- A short press response and restrained fade/slide for drawer/content changes are allowed; they must not affect page geometry or persist after the interaction.
+## Standard-motion and root-animation boundary
+
+- The HOME pager remains flat; no 72° rotation, split painter, icon-origin Scale-Up or synthetic HOME re-entry transform may return.
+- The app-window transition remains Android/ColorOS-owned. Root animation controls affect the OS-wide scale values, not only Astra.
+- Root access must never run during startup or ordinary app launching. Read/write operations are user-initiated and limited to the three whitelisted Settings.Global animation keys.
+- Values must be validated to finite 0x–10x, and every write must be followed by a read-back verification.
+- Runtime verification is required on the Xiaomi Mi 11 Lite with the exact installed ColorOS ROM build. Older HONOR 200/MagicOS notes are historical evidence only.

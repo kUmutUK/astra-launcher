@@ -89,7 +89,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.20.0-dev":
+if source_version != "0.21.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -203,8 +203,29 @@ for forbidden in ("ActivityOptions", "makeScaleUpAnimation", "awaitingHomeReturn
     if forbidden in main_activity:
         fail(f"synthetic app/HOME window motion must remain disabled: {forbidden}")
 
-if "versionCode = 34" not in app_build or 'versionName = "0.20.0-dev"' not in app_build:
+if "versionCode = 35" not in app_build or 'versionName = "0.21.0-dev"' not in app_build:
     fail("current source version must match app versionCode 34")
+
+root_access = (ROOT / "app/src/main/java/dev/kumutuk/astra/RootAccess.kt").read_text(encoding="utf-8")
+for required in (
+    'ProcessBuilder("su", "-c", command)',
+    "settings put global window_animation_scale",
+    "settings put global transition_animation_scale",
+    "settings put global animator_duration_scale",
+    "internal fun buildApplyCommand(",
+    "internal fun isValidScale(",
+):
+    if required not in root_access:
+        fail(f"root animation controller is missing its fixed setting contract: {required}")
+for required in (
+    "rootAnimationResult = rootAnimationResult.value",
+    "onReadSystemAnimationScales = ::readSystemAnimationScales",
+    "onApplySystemAnimationScales = ::applySystemAnimationScales",
+):
+    if required not in main_activity:
+        fail(f"root animation state is not connected to the launcher UI: {required}")
+if "SystemAnimationDialog(" not in home_screen or "Sistem animasyonlarını yönet" not in home_screen:
+    fail("root-gated system animation controls are missing from Astra settings")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -384,7 +405,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.20.0-dev" not in validation_doc:
+if "Required checks for 0.21.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")

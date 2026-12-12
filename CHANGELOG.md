@@ -1,3 +1,12 @@
+## 0.21.0-dev
+
+- Add a root-gated System animations panel for Android's window, activity-transition and animator-duration scale values.
+- Read and write only the fixed Settings.Global keys; validate values to 0x–10x and reject arbitrary shell input.
+- Verify the values after applying and show the actual values returned by the ROM.
+- Keep all root commands behind explicit user actions; never request root during launcher startup.
+- Update the current validation target to Xiaomi Mi 11 Lite, ColorOS-based Android 13 (API 33).
+- Increment Android versionCode to 35.
+
 ## 0.20.0-dev
 
 - Replace the 72° edge-pivoted page Roll with a standard flat horizontal pager using Compose's default fling behavior.

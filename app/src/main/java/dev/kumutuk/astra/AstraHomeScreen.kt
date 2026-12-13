@@ -272,6 +272,16 @@ fun AstraHomeScreen(
         }
     }
     val gestureTargetBounds = gestureTarget?.let { iconBounds[it.listKey] }
+    val gestureTargetPage = gestureTarget?.let { target ->
+        homePages.indexOfFirst { page -> page.any { it.listKey == target.listKey } }
+    } ?: -1
+    val homeRestorePage = if (
+        gestureNavEnabled && gestureNavRequest != null && gestureTargetPage >= 0
+    ) {
+        gestureTargetPage
+    } else {
+        0
+    }
     val hiddenGestureIconKey = if (
         gestureNavEnabled && gestureNavRequest != null && gestureTargetBounds != null
     ) {
@@ -318,7 +328,7 @@ fun AstraHomeScreen(
             query = ""
             keyboardController?.hide()
             focusManager.clearFocus()
-            pagerState.scrollToPage(0)
+            pagerState.scrollToPage(homeRestorePage)
         }
     }
 

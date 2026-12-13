@@ -28,7 +28,7 @@ import android.view.SurfaceView
  * Android's gesture-navigation handoff used by Launcher3/Lawnchair when the
  * selected launcher is not acting as the Quickstep/Recents provider.
  */
-internal data class GestureNavRequest(
+data class GestureNavRequest(
     val componentName: ComponentName,
     val user: UserHandle,
     val callback: Message,

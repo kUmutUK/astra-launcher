@@ -14,7 +14,7 @@
 - Use root only after the user verifies access and opens the panel; accept no free-form shell commands.
 - Read back and verify all values after applying; offer 1x defaults and an all-off preset.
 - Keep the standard flat pager and Android/ColorOS-owned app-window transitions.
-- Target Xiaomi Mi 11 Lite running ColorOS-based Android 13 (API 33); versionCode 36.
+- Target Xiaomi Mi 11 Lite running ColorOS-based Android 13 (API 33); versionCode 35.
 
 ## 0.20.0-dev — Standard launcher motion
 

@@ -120,7 +120,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withFrameNanos
+import androidx.compose.runtime.withFrameNanos
 
 private val TurkishLocale = Locale("tr", "TR")
 private val AstraText = Color(0xFFF0F2F7)

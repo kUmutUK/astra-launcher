@@ -203,20 +203,19 @@ internal class GestureNavReturnSurfaceView(
             what = 0
             replyTo = finishMessenger
         }
-        if (
-            GestureNavContract.sendEndPosition(
-                request = currentRequest,
-                position = iconPosition,
-                surfaceControl = surfaceControl,
-                finishCallback = finishCallback,
-            )
-        ) {
-            lastSentRequest = currentRequest
-            lastSentPosition = RectF(iconPosition)
-            timeoutRunnable?.let(timeoutHandler::removeCallbacks)
-            timeoutRunnable = Runnable { finishHandoff() }.also {
-                timeoutHandler.postDelayed(it, HANDOFF_TIMEOUT_MS)
-            }
+        GestureNavContract.sendEndPosition(
+            request = currentRequest,
+            position = iconPosition,
+            surfaceControl = surfaceControl,
+            finishCallback = finishCallback,
+        )
+        // Some OEM implementations never call the optional finish callback.
+        // Always release the temporary surface after a bounded handoff window.
+        lastSentRequest = currentRequest
+        lastSentPosition = RectF(iconPosition)
+        timeoutRunnable?.let(timeoutHandler::removeCallbacks)
+        timeoutRunnable = Runnable { finishHandoff() }.also {
+            timeoutHandler.postDelayed(it, HANDOFF_TIMEOUT_MS)
         }
     }
 

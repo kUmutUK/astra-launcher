@@ -362,8 +362,10 @@ if "RuntimeShader" in home_screen or "RenderEffect" in home_screen:
     fail("the standard home path must not use custom shader transition effects")
 if "graphicsLayer" in home_screen and "return graphicsLayer" not in home_screen:
     fail("per-page and per-card graphics layers must not remain after removing Roll")
-if "onGloballyPositioned" in home_screen or "androidBoundsInWindow" in home_screen:
-    fail("icon-coordinate tracking must be removed when ActivityOptions transitions are disabled")
+if "ActivityOptions" in home_screen or "makeScaleUpAnimation" in home_screen:
+    fail("system window transitions must not use app-icon ActivityOptions")
+if "onGloballyPositioned" not in home_screen or "boundsInWindow()" not in home_screen:
+    fail("GestureNavContract must track icon positions for the system return handoff")
 if "scaleIn(tween(210" in home_screen or "scaleIn(tween(220" in home_screen:
     fail("folder and dock content updates should use simple fades, not scale-pop transitions")
 for required in ("private fun HomeServiceCards(", ".drawBehind {", "currentPage = { pagerState.currentPage }", "val largeFolders = remember(folderApps)"):

@@ -89,7 +89,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.22.0-dev":
+if source_version != "0.23.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -144,8 +144,8 @@ if not greeting_test.exists():
 home_screen = (ROOT / "app/src/main/java/dev/kumutuk/astra/AstraHomeScreen.kt").read_text(encoding="utf-8")
 if "PerformanceMetricsState.getHolderForHierarchy(view)" not in home_screen or "snapshotFlow {" not in home_screen or '"home_swipe"' not in home_screen:
     fail("frame diagnostics must distinguish flat home swipes and drawer interactions without per-frame recomposition")
-if "pagerState.animateScrollToPage(0)" in home_screen or "pagerState.scrollToPage(0)" not in home_screen:
-    fail("HOME restoration must snap the pager without a second Compose page animation")
+if "pagerState.animateScrollToPage(" in home_screen or "pagerState.scrollToPage(homeRestorePage)" not in home_screen:
+    fail("HOME restoration must snap directly to the target icon page without a second Compose page animation")
 if "launchFromDrawer(first)" not in home_screen or "onClick = { launchFromDrawer(app) }" not in home_screen:
     fail("drawer app launches must hand off without a competing drawer-close animation")
 for required in (
@@ -226,7 +226,7 @@ for forbidden in ("ActivityOptions", "makeScaleUpAnimation", "awaitingHomeReturn
     if forbidden in main_activity:
         fail(f"synthetic app/HOME window motion must remain disabled: {forbidden}")
 
-if "versionCode = 36" not in app_build or 'versionName = "0.22.0-dev"' not in app_build:
+if "versionCode = 37" not in app_build or 'versionName = "0.23.0-dev"' not in app_build:
     fail("current source version must match app versionCode 36")
 
 root_access = (ROOT / "app/src/main/java/dev/kumutuk/astra/RootAccess.kt").read_text(encoding="utf-8")
@@ -249,6 +249,44 @@ for required in (
         fail(f"root animation state is not connected to the launcher UI: {required}")
 if "SystemAnimationDialog(" not in home_screen or "Sistem animasyonlarını yönet" not in home_screen:
     fail("root-gated system animation controls are missing from Astra settings")
+
+gesture_contract = (ROOT / "app/src/main/java/dev/kumutuk/astra/GestureNavContract.kt").read_text(encoding="utf-8")
+for required in (
+    "EXTRA_GESTURE_CONTRACT",
+    "EXTRA_ICON_POSITION",
+    "EXTRA_ICON_SURFACE",
+    "EXTRA_ON_FINISH_CALLBACK",
+    "class GestureNavReturnSurfaceView",
+    "gestureNavContractEnabledByDefault",
+    "HANDOFF_TIMEOUT_MS",
+):
+    if required not in gesture_contract:
+        fail(f"GestureNavContract return handoff is missing required behavior: {required}")
+for required in (
+    "GestureNavContract.fromIntent(intent)",
+    "gestureNavContractEnabledByDefault(",
+    "onGestureNavEnabledChange = ::setGestureNavEnabled",
+):
+    if required not in main_activity:
+        fail(f"GestureNavContract state is not wired into MainActivity: {required}")
+for required in (
+    "GestureNavReturnOverlay(",
+    "onIconBoundsChanged = onDesktopIconBoundsChanged",
+    "onIconBoundsChanged = onDockIconBoundsChanged",
+    "onIconBoundsChanged = onFolderIconBoundsChanged",
+):
+    if required not in home_screen:
+        fail(f"GestureNavContract icon return target is missing: {required}")
+gesture_nav_test = ROOT / "app/src/test/java/dev/kumutuk/astra/GestureNavCompatibilityTest.kt"
+if not gesture_nav_test.exists():
+    fail("GestureNavContract OEM-default regression tests are missing")
+for required in (
+    "xiaomiDeviceDisablesGestureContractByDefault",
+    "colorOsBuildDisablesGestureContractByDefault",
+    "aospLikeBuildKeepsGestureContractAvailableByDefault",
+):
+    if required not in gesture_nav_test.read_text(encoding="utf-8"):
+        fail(f"GestureNavContract compatibility test is missing: {required}")
 
 favorites_logic = (ROOT / "app/src/main/java/dev/kumutuk/astra/Favorites.kt").read_text(encoding="utf-8")
 favorites_store = (ROOT / "app/src/main/java/dev/kumutuk/astra/FavoritesStore.kt").read_text(encoding="utf-8")
@@ -324,8 +362,10 @@ if "RuntimeShader" in home_screen or "RenderEffect" in home_screen:
     fail("the standard home path must not use custom shader transition effects")
 if "graphicsLayer" in home_screen and "return graphicsLayer" not in home_screen:
     fail("per-page and per-card graphics layers must not remain after removing Roll")
-if "onGloballyPositioned" in home_screen or "androidBoundsInWindow" in home_screen:
-    fail("icon-coordinate tracking must be removed when ActivityOptions transitions are disabled")
+if "ActivityOptions" in home_screen or "makeScaleUpAnimation" in home_screen:
+    fail("system window transitions must not use app-icon ActivityOptions")
+if "onGloballyPositioned" not in home_screen or "boundsInWindow()" not in home_screen:
+    fail("GestureNavContract must track icon positions for the system return handoff")
 if "scaleIn(tween(210" in home_screen or "scaleIn(tween(220" in home_screen:
     fail("folder and dock content updates should use simple fades, not scale-pop transitions")
 for required in ("private fun HomeServiceCards(", ".drawBehind {", "currentPage = { pagerState.currentPage }", "val largeFolders = remember(folderApps)"):
@@ -428,7 +468,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.22.0-dev" not in validation_doc:
+if "Required checks for 0.23.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")

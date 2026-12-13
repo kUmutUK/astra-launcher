@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.content.SharedPreferences
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.os.Handler
@@ -30,6 +31,8 @@ class MainActivity : ComponentActivity() {
     private val folderNames = mutableStateOf<List<String>>(emptyList())
     private val launcherMode = mutableStateOf(LauncherMode.STANDARD)
     private val homeLaunchSerial = mutableStateOf(0)
+    private val gestureNavRequest = mutableStateOf<GestureNavRequest?>(null)
+    private val gestureNavEnabled = mutableStateOf(false)
     private val loader = Executors.newSingleThreadExecutor()
     private val rootProbeExecutor = Executors.newSingleThreadExecutor()
     private val rootAccessResult = mutableStateOf(RootAccessResult.notChecked())
@@ -46,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private var callbackRegistered = false
     private var homeRoleRequestInFlight = false
     private var jankStats: JankStats? = null
+    private lateinit var motionPreferences: SharedPreferences
 
     // Debug-only frame reporting. Healthy frames do not allocate log messages.
     private val jankFrameListener = JankStats.OnFrameListener { frameData ->
@@ -104,6 +108,19 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightNavigationBars = false
         }
 
+        motionPreferences = getSharedPreferences(MOTION_PREFERENCES, MODE_PRIVATE)
+        gestureNavEnabled.value = motionPreferences.getBoolean(
+            GESTURE_NAV_ENABLED_KEY,
+            gestureNavContractEnabledByDefault(
+                manufacturer = android.os.Build.MANUFACTURER,
+                brand = android.os.Build.BRAND,
+                display = android.os.Build.DISPLAY,
+            ),
+        )
+        if (isHomeIntent(intent) && gestureNavEnabled.value) {
+            gestureNavRequest.value = GestureNavContract.fromIntent(intent)
+        }
+
         launcherApps = getSystemService(LauncherApps::class.java)
         repository = LauncherRepository(launcherApps, packageName)
         favoritesStore = FavoritesStore(this)
@@ -128,6 +145,10 @@ class MainActivity : ComponentActivity() {
                     onReadSystemAnimationScales = ::readSystemAnimationScales,
                     onApplySystemAnimationScales = ::applySystemAnimationScales,
                     homeLaunchSerial = homeLaunchSerial.value,
+                    gestureNavEnabled = gestureNavEnabled.value,
+                    gestureNavRequest = gestureNavRequest.value,
+                    onGestureNavEnabledChange = ::setGestureNavEnabled,
+                    onGestureNavFinished = { gestureNavRequest.value = null },
                     onLaunchApp = ::launchApp,
                     onToggleFavorite = ::toggleFavorite,
                     onTogglePinned = ::togglePinned,
@@ -149,8 +170,13 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         when {
             isLauncherSetupIntent(intent) -> window.decorView.post { beginHomeRoleSetup() }
-            intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME) -> {
+            isHomeIntent(intent) -> {
                 homeLaunchSerial.value += 1
+                gestureNavRequest.value = if (gestureNavEnabled.value) {
+                    GestureNavContract.fromIntent(intent)
+                } else {
+                    null
+                }
             }
         }
     }
@@ -191,6 +217,16 @@ class MainActivity : ComponentActivity() {
         rootProbeExecutor.shutdownNow()
         super.onDestroy()
     }
+
+    private fun setGestureNavEnabled(enabled: Boolean) {
+        gestureNavEnabled.value = enabled
+        motionPreferences.edit().putBoolean(GESTURE_NAV_ENABLED_KEY, enabled).apply()
+        if (!enabled) gestureNavRequest.value = null
+    }
+
+    private fun isHomeIntent(intent: Intent?): Boolean =
+        intent?.action == Intent.ACTION_MAIN &&
+            intent.hasCategory(Intent.CATEGORY_HOME)
 
     private fun checkRootAccess() {
         if (
@@ -445,5 +481,7 @@ class MainActivity : ComponentActivity() {
         const val TAG = "AstraLauncher"
         const val JANK_TAG = "AstraJank"
         const val APP_REFRESH_DEBOUNCE_MS = 180L
+        const val MOTION_PREFERENCES = "astra_motion_preferences"
+        const val GESTURE_NAV_ENABLED_KEY = "gesture_nav_contract_enabled"
     }
 }

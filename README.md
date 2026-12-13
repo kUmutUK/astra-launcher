@@ -1,5 +1,13 @@
 # Astra Launcher
 
+## 0.23.0-dev — Experimental gesture return handoff
+
+- Add an optional GestureNavContract implementation for the app-to-home icon return path, based on Lawnchair's non-Quickstep fallback.
+- Reuse the actual visible desktop, favorites-dock or large-folder preview icon position and a short-lived SurfaceControl-backed icon surface.
+- Keep the feature off by default on Xiaomi/Redmi/POCO, Oppo/ColorOS, OnePlus, Samsung, Huawei/Honor and Meizu builds; manual opt-in remains available.
+- Keep Android/ColorOS as the owner of app-opening and Recents task transitions. This is not QuickSwitch/Quickstep support.
+- Add compatibility policy tests; increment Android versionCode to 37.
+
 ## 0.22.0-dev — System handoff motion isolation
 
 - Keep the drawer fade/slide and wallpaper scrim for user-driven navigation only.
@@ -32,7 +40,7 @@
 - Keep root access out of the launcher’s normal app-launch and home-screen paths.
 
 
-**Current source snapshot: 0.22.0-dev**  
+**Current source snapshot: 0.23.0-dev**  
 Target device: Xiaomi Mi 11 Lite · Target ROM: ColorOS-based Android 13 (API 33) · Root: user-authorized su
 
 ## 0.18.2-dev — App launch and return motion

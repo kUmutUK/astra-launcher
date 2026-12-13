@@ -12,7 +12,7 @@
 - JVM unit tests for this revision: pending CI
 - Debug and preview APK builds and SHA-256 values for this revision: pending CI
 - Debug frame diagnostics: JankStats (debug builds only), tagged with `home_swipe`, `drawer` and `idle` interaction state
-- HONOR 200 runtime verification: pending
+- Mi 11 Lite ColorOS runtime verification: pending
 
 ## Previous evidence (0.3.x)
 
@@ -33,7 +33,7 @@ The previous 0.3.1-dev source record explicitly marked its exact APK build and H
 9. On the clock/date page, confirm vertical swipes do not scroll the page. Verify the widget page remains fully visible with 12 loose apps, or 4 when one/two folders are present, while subsequent pages continue to hold up to 16 apps. Repeat with portrait, landscape and enlarged font scale. Test slow horizontal drags, fast flicks, direction reversals and page edges; confirm the pager stays a flat horizontal slide with no Y-axis rotation, perspective fold, icon/card/folder split, black gap or forced scaling. Confirm wallpaper and grid margins remain stable and page settling feels consistent in both directions. Also verify desktop/drawer and Back transitions, large-list filtering, dock reordering and folder-cell changes.
 10. Launch apps from desktop, drawer, large-folder preview and favorites dock. Confirm Astra supplies no ActivityOptions transition or icon source bounds; Android/ColorOS controls the app-window animation. Specifically launch from the drawer and confirm the drawer and wallpaper scrim snap away rather than running a competing Compose fade/slide over the app-opening transition. Verify rapid taps do not queue duplicate launches.
 11. Return from launched apps with Back, HOME and Recents. Confirm the HOME surface stays at its existing scale, opacity and vertical position; a HOME intent must close any open drawer and reset the pager to page zero without an animated pager/drawer/scrim transition. It must not replay a synthetic HOME entrance animation or grow icons merely because Recents opened/closed. Confirm the target app's own close and predictive-back transition remains Android-controlled.
-12. Record exact source SHA, APK SHA-256, full MagicOS build string, Android API, date, tested steps and pass/fail results. Do not infer device compatibility from compileSdk, CI or a previous APK.
+12. Record exact source SHA, APK SHA-256, full installed ColorOS build string, Android API, date, tested steps and pass/fail results. Do not infer device compatibility from compileSdk, CI or a previous APK.
 
 Verify that a simulated LauncherApps enumeration failure leaves the last known app list, favorites, pinned shortcuts and folder contents untouched; a later successful scan must still prune genuinely unavailable launcher components. Confirm that icon-cache invalidation does not hold the cache monitor during drawable rasterization and that repeated search keystrokes use the precomputed normalized label/package fields.
 

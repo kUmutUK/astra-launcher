@@ -144,8 +144,8 @@ if not greeting_test.exists():
 home_screen = (ROOT / "app/src/main/java/dev/kumutuk/astra/AstraHomeScreen.kt").read_text(encoding="utf-8")
 if "PerformanceMetricsState.getHolderForHierarchy(view)" not in home_screen or "snapshotFlow {" not in home_screen or '"home_swipe"' not in home_screen:
     fail("frame diagnostics must distinguish flat home swipes and drawer interactions without per-frame recomposition")
-if "pagerState.animateScrollToPage(0)" in home_screen or "pagerState.scrollToPage(0)" not in home_screen:
-    fail("HOME restoration must snap the pager without a second Compose page animation")
+if "pagerState.animateScrollToPage(" in home_screen or "pagerState.scrollToPage(homeRestorePage)" not in home_screen:
+    fail("HOME restoration must snap directly to the target icon page without a second Compose page animation")
 if "launchFromDrawer(first)" not in home_screen or "onClick = { launchFromDrawer(app) }" not in home_screen:
     fail("drawer app launches must hand off without a competing drawer-close animation")
 for required in (

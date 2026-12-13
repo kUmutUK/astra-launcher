@@ -8,6 +8,8 @@ import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,6 +21,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -117,6 +120,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withFrameNanos
 
 private val TurkishLocale = Locale("tr", "TR")
 private val AstraText = Color(0xFFF0F2F7)
@@ -196,9 +200,17 @@ fun AstraHomeScreen(
     var focusSearch by remember { mutableStateOf(false) }
     var showModeDialog by remember { mutableStateOf(false) }
     var showSystemAnimationDialog by remember { mutableStateOf(false) }
+    var transitionOrigin by remember {
+        mutableStateOf(LauncherTransitionOrigin.USER_INTERACTION)
+    }
+    val animateLauncherMotion = shouldAnimateLauncherMotion(transitionOrigin)
     val drawerScrimProgress = animateFloatAsState(
         targetValue = if (isDrawerOpen) 1f else 0f,
-        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        animationSpec = if (animateLauncherMotion) {
+            tween(durationMillis = 260, easing = FastOutSlowInEasing)
+        } else {
+            snap()
+        },
         label = "drawer-scrim-progress",
     )
     val favoriteComponents = remember(favorites) {
@@ -252,16 +264,39 @@ fun AstraHomeScreen(
         }
     }
 
+    // External task transitions belong to Android/ColorOS, not to a second
+    // launcher-owned drawer/scrim animation. Keep the suppression through the
+    // first composed frame, then restore normal user-driven drawer motion.
+    LaunchedEffect(transitionOrigin) {
+        if (transitionOrigin != LauncherTransitionOrigin.USER_INTERACTION) {
+            withFrameNanos { }
+            transitionOrigin = LauncherTransitionOrigin.USER_INTERACTION
+        }
+    }
+
     // Android reuses this singleTask activity for the system HOME intent.
-    // Restore the surface selected in the persistent launcher mode.
+    // Restore the desktop synchronously while Quickstep performs the task
+    // transition. Never animate the pager or drawer on top of that transition.
     LaunchedEffect(homeLaunchSerial) {
         if (homeLaunchSerial > 0) {
+            transitionOrigin = LauncherTransitionOrigin.SYSTEM_HOME_HANDOFF
             isDrawerOpen = false
             query = ""
             keyboardController?.hide()
             focusManager.clearFocus()
-            pagerState.animateScrollToPage(0)
+            pagerState.scrollToPage(0)
         }
+    }
+
+    // Drawer-origin app launches are another system handoff: close the drawer
+    // without a competing Compose fade/slide while Android opens the app.
+    val launchFromDrawer: (LauncherApp) -> Unit = { app ->
+        transitionOrigin = LauncherTransitionOrigin.APP_LAUNCH_HANDOFF
+        isDrawerOpen = false
+        query = ""
+        keyboardController?.hide()
+        focusManager.clearFocus()
+        onLaunchApp(app)
     }
 
     // Keep the root HOME activity alive. Back clears search, closes the
@@ -364,15 +399,19 @@ fun AstraHomeScreen(
                 targetState = isDrawerOpen,
                 modifier = Modifier.weight(1f),
                 transitionSpec = {
-                    val enter = fadeIn(tween(160)) +
-                        slideInVertically(tween(180, easing = FastOutSlowInEasing)) {
-                            if (targetState) it / 18 else -it / 24
-                        }
-                    val exit = fadeOut(tween(120)) +
-                        slideOutVertically(tween(140, easing = FastOutSlowInEasing)) {
-                            if (targetState) -it / 28 else it / 18
-                        }
-                    enter togetherWith exit
+                    if (animateLauncherMotion) {
+                        val enter = fadeIn(tween(160)) +
+                            slideInVertically(tween(180, easing = FastOutSlowInEasing)) {
+                                if (targetState) it / 18 else -it / 24
+                            }
+                        val exit = fadeOut(tween(120)) +
+                            slideOutVertically(tween(140, easing = FastOutSlowInEasing)) {
+                                if (targetState) -it / 28 else it / 18
+                            }
+                        enter togetherWith exit
+                    } else {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    }
                 },
                 label = "home-drawer-transition",
             ) { drawerOpen ->
@@ -397,11 +436,7 @@ fun AstraHomeScreen(
                         onSearch = {
                             val first = visibleApps.firstOrNull()
                             if (query.isNotBlank() && first != null) {
-                                isDrawerOpen = false
-                                query = ""
-                                keyboardController?.hide()
-                                focusManager.clearFocus()
-                                onLaunchApp(first)
+                                launchFromDrawer(first)
                             }
                         },
                         autoFocus = focusSearch,
@@ -462,13 +497,7 @@ fun AstraHomeScreen(
                                 showPinAction = launcherMode == LauncherMode.DRAWER,
                                 isFavorite = app.componentName in favoriteComponents,
                                 isInFolder = app.componentName in folderComponents,
-                                onClick = {
-                                    isDrawerOpen = false
-                                    query = ""
-                                    keyboardController?.hide()
-                                    focusManager.clearFocus()
-                                    onLaunchApp(app)
-                                },
+                                onClick = { launchFromDrawer(app) },
                                 onTogglePinned = { onTogglePinned(app) },
                                 onToggleFavorite = { onToggleFavorite(app) },
                                 onToggleFolder = { onToggleFolder(app) },

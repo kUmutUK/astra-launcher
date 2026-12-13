@@ -164,7 +164,10 @@ internal class GestureNavReturnSurfaceView(
         sendIconInfo()
     }
 
-    override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        lastSentRequest = null
+        lastSentPosition = null
+    }
 
     override fun surfaceRedrawNeeded(holder: SurfaceHolder) {
         drawIcon()

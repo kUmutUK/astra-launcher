@@ -260,9 +260,13 @@ fun AstraHomeScreen(
     val homePageCount = homePages.size
     val largeFolders = remember(folderApps) { splitIntoLargeFolders(folderApps) }
     val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
-    val iconBounds = remember { mutableStateMapOf<String, RectF>() }
-    val onIconBoundsChanged: (String, RectF) -> Unit = { key, bounds ->
-        if (iconBounds[key] != bounds) iconBounds[key] = RectF(bounds)
+    val desktopIconBounds = remember { mutableStateMapOf<String, RectF>() }
+    val dockIconBounds = remember { mutableStateMapOf<String, RectF>() }
+    val onDesktopIconBoundsChanged: (String, RectF) -> Unit = { key, bounds ->
+        if (desktopIconBounds[key] != bounds) desktopIconBounds[key] = RectF(bounds)
+    }
+    val onDockIconBoundsChanged: (String, RectF) -> Unit = { key, bounds ->
+        if (dockIconBounds[key] != bounds) dockIconBounds[key] = RectF(bounds)
     }
     val gestureTarget = remember(gestureNavRequest, apps) {
         gestureNavRequest?.let { request ->
@@ -271,7 +275,16 @@ fun AstraHomeScreen(
             }
         }
     }
-    val gestureTargetBounds = gestureTarget?.let { iconBounds[it.listKey] }
+    val gestureTargetBounds = gestureTarget?.let {
+        desktopIconBounds[it.listKey] ?: dockIconBounds[it.listKey]
+    }
+    val hiddenDesktopIconKey = gestureTarget?.listKey?.takeIf {
+        desktopIconBounds[it] != null && gestureNavEnabled && gestureNavRequest != null
+    }
+    val hiddenDockIconKey = gestureTarget?.listKey?.takeIf {
+        desktopIconBounds[it] == null && dockIconBounds[it] != null &&
+            gestureNavEnabled && gestureNavRequest != null
+    }
     val gestureTargetPage = gestureTarget?.let { target ->
         homePages.indexOfFirst { page -> page.any { it.listKey == target.listKey } }
     } ?: -1
@@ -322,7 +335,8 @@ fun AstraHomeScreen(
     // transition. Never animate the pager or drawer on top of that transition.
     LaunchedEffect(homeLaunchSerial) {
         if (homeLaunchSerial > 0) {
-            iconBounds.clear()
+            desktopIconBounds.clear()
+            dockIconBounds.clear()
             transitionOrigin = LauncherTransitionOrigin.SYSTEM_HOME_HANDOFF
             isDrawerOpen = false
             query = ""
@@ -609,8 +623,8 @@ fun AstraHomeScreen(
                                     isFavorite = app.componentName in favoriteComponents,
                                     isInFolder = app.componentName in folderComponents,
                                     onClick = { onLaunchApp(app) },
-                                    onIconBoundsChanged = onIconBoundsChanged,
-                                    hideIcon = hiddenGestureIconKey == app.listKey,
+                                    onIconBoundsChanged = onDesktopIconBoundsChanged,
+                                    hideIcon = hiddenDesktopIconKey == app.listKey,
                                     onTogglePinned = { onTogglePinned(app) },
                                     onToggleFavorite = { onToggleFavorite(app) },
                                     onToggleFolder = { onToggleFolder(app) },
@@ -643,8 +657,8 @@ fun AstraHomeScreen(
                         onToggleFavorite = onToggleFavorite,
                         onMoveFavorite = onMoveFavorite,
                         onOpenDrawer = { isDrawerOpen = true },
-                        onIconBoundsChanged = onIconBoundsChanged,
-                        hiddenIconKey = hiddenGestureIconKey,
+                        onIconBoundsChanged = onDockIconBoundsChanged,
+                        hiddenIconKey = hiddenDockIconKey,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                     )
                     }

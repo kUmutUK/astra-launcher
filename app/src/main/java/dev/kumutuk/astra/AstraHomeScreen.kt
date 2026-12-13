@@ -670,6 +670,8 @@ fun AstraHomeScreen(
         LauncherModeDialog(
             selectedMode = launcherMode,
             rootAccessResult = rootAccessResult,
+            gestureNavEnabled = gestureNavEnabled,
+            onGestureNavEnabledChange = onGestureNavEnabledChange,
             onCheckRootAccess = onCheckRootAccess,
             onOpenSystemAnimations = {
                 showModeDialog = false
@@ -690,8 +692,6 @@ fun AstraHomeScreen(
     if (showSystemAnimationDialog) {
         SystemAnimationDialog(
             result = rootAnimationResult,
-            gestureNavEnabled = gestureNavEnabled,
-            onGestureNavEnabledChange = onGestureNavEnabledChange,
             onRead = onReadSystemAnimationScales,
             onApply = onApplySystemAnimationScales,
             onDismiss = { showSystemAnimationDialog = false },
@@ -703,6 +703,8 @@ fun AstraHomeScreen(
 private fun LauncherModeDialog(
     selectedMode: LauncherMode,
     rootAccessResult: RootAccessResult,
+    gestureNavEnabled: Boolean,
+    onGestureNavEnabledChange: (Boolean) -> Unit,
     onCheckRootAccess: () -> Unit,
     onOpenSystemAnimations: () -> Unit,
     onSelect: (LauncherMode) -> Unit,
@@ -736,6 +738,29 @@ private fun LauncherModeDialog(
                     color = AstraMuted,
                     fontSize = 11.sp,
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "GestureNavContract dönüş animasyonu",
+                            color = AstraText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = "Root gerektirmez. Uygulamadan ana ekrana dönüşte simge yüzeyini Android'e bildirir; Quickstep değildir ve ColorOS gibi ROM'larda uyumsuz olabilir.",
+                            color = AstraMuted,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Switch(
+                        checked = gestureNavEnabled,
+                        onCheckedChange = onGestureNavEnabledChange,
+                    )
+                }
                 Text(
                     text = "Root yalnızca dokunduğunda istenir. Astra, serbest shell komutu çalıştırmaz; sistem animasyonları için yalnızca üç sabit Android ayarını yönetir.",
                     color = AstraMuted.copy(alpha = 0.8f),
@@ -771,8 +796,6 @@ private fun LauncherModeDialog(
 @Composable
 private fun SystemAnimationDialog(
     result: RootAnimationResult,
-    gestureNavEnabled: Boolean,
-    onGestureNavEnabledChange: (Boolean) -> Unit,
     onRead: () -> Unit,
     onApply: (SystemAnimationScales) -> Unit,
     onDismiss: () -> Unit,
@@ -799,29 +822,6 @@ private fun SystemAnimationDialog(
                     color = AstraMuted,
                     fontSize = 11.sp,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "GestureNavContract dönüş animasyonu",
-                            color = AstraText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            text = "Uygulamadan ana ekrana dönerken simge yüzeyini Android'e bildirir. Quickstep değildir; üretici ROM'larında sorun çıkarabilir.",
-                            color = AstraMuted,
-                            fontSize = 10.sp,
-                        )
-                    }
-                    Switch(
-                        checked = gestureNavEnabled,
-                        onCheckedChange = onGestureNavEnabledChange,
-                    )
-                }
                 SystemAnimationScaleSlider(
                     title = "Pencere animasyonu",
                     value = values.window,

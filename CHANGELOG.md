@@ -1,3 +1,12 @@
+## 0.22.0-dev
+
+- Reserve Compose drawer fade/slide and wallpaper-scrim animation for user-driven navigation.
+- Snap the drawer closed when launching an app from the drawer so it does not animate over Android/ColorOS app-window opening.
+- On reused HOME intents, reset drawer/search and snap the pager to page zero without a second animation competing with Quickstep/Recents.
+- Keep Android/ColorOS as the sole owner of app-window open/close transitions.
+- Add unit regression tests for user navigation versus system transition handoffs.
+- Increment Android versionCode to 36.
+
 ## 0.21.0-dev
 
 - Add a root-gated System animations panel for Android's window, activity-transition and animator-duration scale values.

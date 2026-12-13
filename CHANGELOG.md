@@ -1,3 +1,12 @@
+## 0.23.0-dev
+
+- Add an opt-in Android GestureNavContract return surface, following Lawnchair's non-Quickstep fallback.
+- Report the visible desktop, favorites-dock or large-folder icon bounds with a temporary SurfaceControl-backed icon surface.
+- Keep OEM-customised ROMs (including Xiaomi/ColorOS families) disabled by default; the user can explicitly enable the experimental handoff.
+- Keep app-opening and Recents/Quickstep task transitions under Android/ColorOS; this does not add QuickSwitch or a Quickstep provider.
+- Add compatibility-default regression tests and preserve the existing no-double-animation HOME/drawer policy.
+- Increment Android versionCode to 37.
+
 ## 0.22.0-dev
 
 - Reserve Compose drawer fade/slide and wallpaper-scrim animation for user-driven navigation.

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
+import android.graphics.RectF
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -78,12 +80,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -96,6 +100,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
@@ -107,6 +112,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -114,11 +121,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.sp
 import androidx.metrics.performance.PerformanceMetricsState
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.withFrameNanos
 
@@ -181,6 +191,10 @@ fun AstraHomeScreen(
     onReadSystemAnimationScales: () -> Unit,
     onApplySystemAnimationScales: (SystemAnimationScales) -> Unit,
     homeLaunchSerial: Int,
+    gestureNavEnabled: Boolean,
+    gestureNavRequest: GestureNavRequest?,
+    onGestureNavEnabledChange: (Boolean) -> Unit,
+    onGestureNavFinished: () -> Unit,
     onLaunchApp: (LauncherApp) -> Unit,
     onToggleFavorite: (LauncherApp) -> Unit,
     onTogglePinned: (LauncherApp) -> Unit,
@@ -246,6 +260,25 @@ fun AstraHomeScreen(
     val homePageCount = homePages.size
     val largeFolders = remember(folderApps) { splitIntoLargeFolders(folderApps) }
     val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
+    val iconBounds = remember { mutableStateMapOf<String, RectF>() }
+    val onIconBoundsChanged: (String, RectF) -> Unit = { key, bounds ->
+        if (iconBounds[key] != bounds) iconBounds[key] = RectF(bounds)
+    }
+    val gestureTarget = remember(gestureNavRequest, apps) {
+        gestureNavRequest?.let { request ->
+            apps.firstOrNull {
+                it.componentName == request.componentName && it.user == request.user
+            }
+        }
+    }
+    val gestureTargetBounds = gestureTarget?.let { iconBounds[it.listKey] }
+    val hiddenGestureIconKey = if (
+        gestureNavEnabled && gestureNavRequest != null && gestureTargetBounds != null
+    ) {
+        gestureTarget?.listKey
+    } else {
+        null
+    }
 
     // Attach interaction labels without reading animated progress every frame.
     val view = LocalView.current
@@ -279,6 +312,7 @@ fun AstraHomeScreen(
     // transition. Never animate the pager or drawer on top of that transition.
     LaunchedEffect(homeLaunchSerial) {
         if (homeLaunchSerial > 0) {
+            iconBounds.clear()
             transitionOrigin = LauncherTransitionOrigin.SYSTEM_HOME_HANDOFF
             isDrawerOpen = false
             query = ""
@@ -565,6 +599,8 @@ fun AstraHomeScreen(
                                     isFavorite = app.componentName in favoriteComponents,
                                     isInFolder = app.componentName in folderComponents,
                                     onClick = { onLaunchApp(app) },
+                                    onIconBoundsChanged = onIconBoundsChanged,
+                                    hideIcon = hiddenGestureIconKey == app.listKey,
                                     onTogglePinned = { onTogglePinned(app) },
                                     onToggleFavorite = { onToggleFavorite(app) },
                                     onToggleFolder = { onToggleFolder(app) },
@@ -597,11 +633,26 @@ fun AstraHomeScreen(
                         onToggleFavorite = onToggleFavorite,
                         onMoveFavorite = onMoveFavorite,
                         onOpenDrawer = { isDrawerOpen = true },
+                        onIconBoundsChanged = onIconBoundsChanged,
+                        hiddenIconKey = hiddenGestureIconKey,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                     )
                     }
                 }
             }
+        }
+        if (
+            gestureNavEnabled &&
+            gestureNavRequest != null &&
+            gestureTarget != null &&
+            gestureTargetBounds != null
+        ) {
+            GestureNavReturnOverlay(
+                request = gestureNavRequest,
+                icon = gestureTarget.icon,
+                bounds = gestureTargetBounds,
+                onFinished = onGestureNavFinished,
+            )
         }
     }
 
@@ -629,6 +680,8 @@ fun AstraHomeScreen(
     if (showSystemAnimationDialog) {
         SystemAnimationDialog(
             result = rootAnimationResult,
+            gestureNavEnabled = gestureNavEnabled,
+            onGestureNavEnabledChange = onGestureNavEnabledChange,
             onRead = onReadSystemAnimationScales,
             onApply = onApplySystemAnimationScales,
             onDismiss = { showSystemAnimationDialog = false },
@@ -708,6 +761,8 @@ private fun LauncherModeDialog(
 @Composable
 private fun SystemAnimationDialog(
     result: RootAnimationResult,
+    gestureNavEnabled: Boolean,
+    onGestureNavEnabledChange: (Boolean) -> Unit,
     onRead: () -> Unit,
     onApply: (SystemAnimationScales) -> Unit,
     onDismiss: () -> Unit,
@@ -734,6 +789,29 @@ private fun SystemAnimationDialog(
                     color = AstraMuted,
                     fontSize = 11.sp,
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "GestureNavContract dönüş animasyonu",
+                            color = AstraText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = "Uygulamadan ana ekrana dönerken simge yüzeyini Android'e bildirir. Quickstep değildir; üretici ROM'larında sorun çıkarabilir.",
+                            color = AstraMuted,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Switch(
+                        checked = gestureNavEnabled,
+                        onCheckedChange = onGestureNavEnabledChange,
+                    )
+                }
                 SystemAnimationScaleSlider(
                     title = "Pencere animasyonu",
                     value = values.window,
@@ -788,6 +866,42 @@ private fun SystemAnimationDialog(
             TextButton(onClick = onDismiss) {
                 Text("Kapat")
             }
+        },
+    )
+}
+
+
+@Composable
+private fun GestureNavReturnOverlay(
+    request: GestureNavRequest,
+    icon: androidx.compose.ui.graphics.ImageBitmap,
+    bounds: RectF,
+    onFinished: () -> Unit,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val width = with(density) { bounds.width().coerceAtLeast(1f).toDp() }
+    val height = with(density) { bounds.height().coerceAtLeast(1f).toDp() }
+    val surfaceView = remember(context) { GestureNavReturnSurfaceView(context) }
+
+    androidx.compose.runtime.DisposableEffect(surfaceView) {
+        onDispose { surfaceView.release() }
+    }
+
+    AndroidView(
+        factory = { surfaceView },
+        modifier = Modifier
+            .offset {
+                IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt())
+            }
+            .size(width, height),
+        update = { view ->
+            view.bind(
+                request = request,
+                bitmap = icon.asAndroidBitmap(),
+                position = bounds,
+                onFinished = onFinished,
+            )
         },
     )
 }
@@ -1350,6 +1464,8 @@ private fun AppTile(
     onTogglePinned: () -> Unit,
     onToggleFavorite: () -> Unit,
     onToggleFolder: () -> Unit,
+    onIconBoundsChanged: ((String, RectF) -> Unit)? = null,
+    hideIcon: Boolean = false,
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -1373,7 +1489,15 @@ private fun AppTile(
                 contentDescription = app.label,
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(IconShape),
+                    .clip(IconShape)
+                    .graphicsLayer { alpha = if (hideIcon) 0f else 1f }
+                    .onGloballyPositioned { coordinates ->
+                        val bounds = coordinates.boundsInWindow()
+                        onIconBoundsChanged?.invoke(
+                            app.listKey,
+                            RectF(bounds.left, bounds.top, bounds.right, bounds.bottom),
+                        )
+                    },
             )
             if (isFavorite) {
                 Surface(
@@ -1641,6 +1765,8 @@ private fun FavoriteDock(
     onMoveFavorite: (LauncherApp, Int) -> Unit,
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier,
+    onIconBoundsChanged: ((String, RectF) -> Unit)? = null,
+    hiddenIconKey: String? = null,
 ) {
     Surface(
         modifier = modifier
@@ -1668,6 +1794,8 @@ private fun FavoriteDock(
                     },
                     onMove = { offset -> app?.let { onMoveFavorite(it, offset) } },
                     onRemove = { app?.let(onToggleFavorite) },
+                    onIconBoundsChanged = onIconBoundsChanged,
+                    hideIcon = hiddenIconKey == app?.listKey,
                 )
             }
         }
@@ -1683,6 +1811,8 @@ private fun FavoriteDockItem(
     onClick: () -> Unit,
     onMove: (Int) -> Unit,
     onRemove: () -> Unit,
+    onIconBoundsChanged: ((String, RectF) -> Unit)? = null,
+    hideIcon: Boolean = false,
 ) {
     var menuExpanded by remember(app?.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -1715,7 +1845,15 @@ private fun FavoriteDockItem(
                         contentDescription = displayedApp.label,
                         modifier = Modifier
                             .size(52.dp)
-                            .clip(IconShape),
+                            .clip(IconShape)
+                            .graphicsLayer { alpha = if (hideIcon) 0f else 1f }
+                            .onGloballyPositioned { coordinates ->
+                                val bounds = coordinates.boundsInWindow()
+                                onIconBoundsChanged?.invoke(
+                                    displayedApp.listKey,
+                                    RectF(bounds.left, bounds.top, bounds.right, bounds.bottom),
+                                )
+                            },
                     )
                 } else {
                     Box(

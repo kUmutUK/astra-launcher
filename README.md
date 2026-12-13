@@ -1,5 +1,13 @@
 # Astra Launcher
 
+## 0.22.0-dev — System handoff motion isolation
+
+- Keep the drawer fade/slide and wallpaper scrim for user-driven navigation only.
+- Snap the drawer closed when an app is launched from the drawer, leaving the app-window transition entirely to Android/ColorOS.
+- Restore HOME and the first desktop page without a second Compose drawer, scrim or pager animation during Quickstep/Recents handoff.
+- Add regression tests for the distinction between user navigation and system-owned transitions.
+- Increment Android versionCode to 36.
+
 ## 0.21.0-dev — Root-controlled system animations
 
 - Add a dedicated panel for reading and changing Android's three global animation scales.
@@ -24,7 +32,7 @@
 - Keep root access out of the launcher’s normal app-launch and home-screen paths.
 
 
-**Current source snapshot: 0.21.0-dev**  
+**Current source snapshot: 0.22.0-dev**  
 Target device: Xiaomi Mi 11 Lite · Target ROM: ColorOS-based Android 13 (API 33) · Root: user-authorized su
 
 ## 0.18.2-dev — App launch and return motion

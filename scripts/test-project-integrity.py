@@ -89,7 +89,7 @@ if "implementation(libs.androidx.metrics.performance)" not in app_build:
 if 'create("preview")' not in app_build or 'initWith(getByName("release"))' not in app_build:
     fail("preview must inherit release optimisation")
 source_version = (ROOT / "SOURCE_VERSION").read_text(encoding="utf-8").strip()
-if source_version != "0.21.0-dev":
+if source_version != "0.22.0-dev":
     fail("SOURCE_VERSION must match the current app source snapshot")
 if "kotlin.android" in root_build or "kotlin.android" in app_build:
     fail("remove separate kotlin-android plugin when using AGP built-in Kotlin")
@@ -144,6 +144,29 @@ if not greeting_test.exists():
 home_screen = (ROOT / "app/src/main/java/dev/kumutuk/astra/AstraHomeScreen.kt").read_text(encoding="utf-8")
 if "PerformanceMetricsState.getHolderForHierarchy(view)" not in home_screen or "snapshotFlow {" not in home_screen or '"home_swipe"' not in home_screen:
     fail("frame diagnostics must distinguish flat home swipes and drawer interactions without per-frame recomposition")
+if "pagerState.animateScrollToPage(0)" in home_screen or "pagerState.scrollToPage(0)" not in home_screen:
+    fail("HOME restoration must snap the pager without a second Compose page animation")
+if "launchFromDrawer(first)" not in home_screen or "onClick = { launchFromDrawer(app) }" not in home_screen:
+    fail("drawer app launches must hand off without a competing drawer-close animation")
+for required in (
+    "LauncherTransitionOrigin.APP_LAUNCH_HANDOFF",
+    "LauncherTransitionOrigin.SYSTEM_HOME_HANDOFF",
+    "EnterTransition.None togetherWith ExitTransition.None",
+    "withFrameNanos { }",
+    "animationSpec = if (animateLauncherMotion)",
+):
+    if required not in home_screen:
+        fail(f"system transition handoff motion policy is missing: {required}")
+motion_policy_test = ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherMotionPolicyTest.kt"
+if not motion_policy_test.exists():
+    fail("launcher system-handoff motion regression tests are missing")
+for required in (
+    "userNavigationKeepsDrawerMotion",
+    "appLaunchDoesNotCompeteWithSystemWindowTransition",
+    "homeRestoreDoesNotCompeteWithQuickstepTransition",
+):
+    if required not in motion_policy_test.read_text(encoding="utf-8"):
+        fail(f"launcher system-handoff motion test is missing: {required}")
 if "modifier = Modifier.weight(1f).fillMaxWidth()" not in home_screen:
     fail("the desktop pager viewport must span the full available width")
 if "contentPadding = PaddingValues(\n                                start = 16.dp,\n                                top = 16.dp,\n                                end = 16.dp," not in home_screen:
@@ -203,8 +226,8 @@ for forbidden in ("ActivityOptions", "makeScaleUpAnimation", "awaitingHomeReturn
     if forbidden in main_activity:
         fail(f"synthetic app/HOME window motion must remain disabled: {forbidden}")
 
-if "versionCode = 35" not in app_build or 'versionName = "0.21.0-dev"' not in app_build:
-    fail("current source version must match app versionCode 34")
+if "versionCode = 36" not in app_build or 'versionName = "0.22.0-dev"' not in app_build:
+    fail("current source version must match app versionCode 36")
 
 root_access = (ROOT / "app/src/main/java/dev/kumutuk/astra/RootAccess.kt").read_text(encoding="utf-8")
 for required in (
@@ -405,7 +428,7 @@ if not (ROOT / "app/src/test/java/dev/kumutuk/astra/LauncherModeTest.kt").exists
     fail("launcher mode default and persistence regression tests are missing")
 
 validation_doc = (ROOT / "docs/VALIDATION.md").read_text(encoding="utf-8")
-if "Required checks for 0.21.0-dev" not in validation_doc:
+if "Required checks for 0.22.0-dev" not in validation_doc:
     fail("validation checklist must match the current source version")
 if "Required checks for 0.12.0-dev" in validation_doc:
     fail("validation checklist must not retain the previous source version")

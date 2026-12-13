@@ -262,11 +262,15 @@ fun AstraHomeScreen(
     val pagerState = rememberPagerState(pageCount = { homePageCount.coerceAtLeast(1) })
     val desktopIconBounds = remember { mutableStateMapOf<String, RectF>() }
     val dockIconBounds = remember { mutableStateMapOf<String, RectF>() }
+    val folderIconBounds = remember { mutableStateMapOf<String, RectF>() }
     val onDesktopIconBoundsChanged: (String, RectF) -> Unit = { key, bounds ->
         if (desktopIconBounds[key] != bounds) desktopIconBounds[key] = RectF(bounds)
     }
     val onDockIconBoundsChanged: (String, RectF) -> Unit = { key, bounds ->
         if (dockIconBounds[key] != bounds) dockIconBounds[key] = RectF(bounds)
+    }
+    val onFolderIconBoundsChanged: (String, RectF) -> Unit = { key, bounds ->
+        if (folderIconBounds[key] != bounds) folderIconBounds[key] = RectF(bounds)
     }
     val gestureTarget = remember(gestureNavRequest, apps) {
         gestureNavRequest?.let { request ->
@@ -276,7 +280,9 @@ fun AstraHomeScreen(
         }
     }
     val gestureTargetBounds = gestureTarget?.let {
-        desktopIconBounds[it.listKey] ?: dockIconBounds[it.listKey]
+        desktopIconBounds[it.listKey]
+            ?: dockIconBounds[it.listKey]
+            ?: folderIconBounds[it.listKey]
     }
     val hiddenDesktopIconKey = gestureTarget?.listKey?.takeIf {
         desktopIconBounds[it] != null && gestureNavEnabled && gestureNavRequest != null
@@ -284,6 +290,10 @@ fun AstraHomeScreen(
     val hiddenDockIconKey = gestureTarget?.listKey?.takeIf {
         desktopIconBounds[it] == null && dockIconBounds[it] != null &&
             gestureNavEnabled && gestureNavRequest != null
+    }
+    val hiddenFolderIconKey = gestureTarget?.listKey?.takeIf {
+        desktopIconBounds[it] == null && dockIconBounds[it] == null &&
+            folderIconBounds[it] != null && gestureNavEnabled && gestureNavRequest != null
     }
     val gestureTargetPage = gestureTarget?.let { target ->
         homePages.indexOfFirst { page -> page.any { it.listKey == target.listKey } }
@@ -294,13 +304,6 @@ fun AstraHomeScreen(
         gestureTargetPage
     } else {
         0
-    }
-    val hiddenGestureIconKey = if (
-        gestureNavEnabled && gestureNavRequest != null && gestureTargetBounds != null
-    ) {
-        gestureTarget?.listKey
-    } else {
-        null
     }
 
     // Attach interaction labels without reading animated progress every frame.
@@ -337,6 +340,7 @@ fun AstraHomeScreen(
         if (homeLaunchSerial > 0) {
             desktopIconBounds.clear()
             dockIconBounds.clear()
+            folderIconBounds.clear()
             transitionOrigin = LauncherTransitionOrigin.SYSTEM_HOME_HANDOFF
             isDrawerOpen = false
             query = ""
@@ -600,7 +604,9 @@ fun AstraHomeScreen(
                                         onLaunchApp = onLaunchApp,
                                         onRemove = onToggleFolder,
                                         onRenameFolder = onRenameFolder,
-                                                                                )
+                                        onIconBoundsChanged = onFolderIconBoundsChanged,
+                                        hiddenIconKey = hiddenFolderIconKey,
+                                    )
                                 }
                             }
                             if (pageApps.isEmpty() && (page != 0 || folderApps.isEmpty())) {
@@ -1590,6 +1596,8 @@ private fun LargeFolderRow(
     onLaunchApp: (LauncherApp) -> Unit,
     onRemove: (LauncherApp) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
+    onIconBoundsChanged: ((String, RectF) -> Unit)? = null,
+    hiddenIconKey: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -1612,7 +1620,9 @@ private fun LargeFolderRow(
                     onRemove = onRemove,
                     onRenameFolder = onRenameFolder,
                     modifier = Modifier.weight(1f),
-                                    )
+                    onIconBoundsChanged = onIconBoundsChanged,
+                    hiddenIconKey = hiddenIconKey,
+                )
             }
         }
     }
@@ -1627,6 +1637,8 @@ private fun LargeFolder(
     onRemove: (LauncherApp) -> Unit,
     onRenameFolder: (Int, String) -> Unit,
     modifier: Modifier = Modifier,
+    onIconBoundsChanged: ((String, RectF) -> Unit)? = null,
+    hiddenIconKey: String? = null,
 ) {
     var renameDialogOpen by remember(folderIndex) { mutableStateOf(false) }
     var editedName by remember(folderIndex, folderName) { mutableStateOf(folderName) }
@@ -1670,6 +1682,8 @@ private fun LargeFolder(
                                         app = displayedApp,
                                         onClick = { onLaunchApp(displayedApp) },
                                         onRemove = { onRemove(displayedApp) },
+                                        onIconBoundsChanged = onIconBoundsChanged,
+                                        hideIcon = hiddenIconKey == displayedApp.listKey,
                                     )
                                 }
                             }
@@ -1747,6 +1761,8 @@ private fun LargeFolderIcon(
     app: LauncherApp,
     onClick: () -> Unit,
     onRemove: () -> Unit,
+    onIconBoundsChanged: ((String, RectF) -> Unit)? = null,
+    hideIcon: Boolean = false,
 ) {
     var menuExpanded by remember(app.componentName) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -1759,6 +1775,14 @@ private fun LargeFolderIcon(
                 .padding(4.dp)
                 .aspectRatio(1f)
                 .clip(IconShape)
+                .graphicsLayer { alpha = if (hideIcon) 0f else 1f }
+                .onGloballyPositioned { coordinates ->
+                    val bounds = coordinates.boundsInWindow()
+                    onIconBoundsChanged?.invoke(
+                        app.listKey,
+                        RectF(bounds.left, bounds.top, bounds.right, bounds.bottom),
+                    )
+                }
                 .pressScale(interactionSource)
                 .combinedClickable(
                     interactionSource = interactionSource,
